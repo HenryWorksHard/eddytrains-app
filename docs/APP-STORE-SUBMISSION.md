@@ -406,6 +406,32 @@ straight to Apple. Upload is a separate, deliberate command.
   It is not needed for 1.0: it only makes password-reset emails open the app
   instead of Safari. Leave it for 1.1 and rebase it then.
 
+- **1.0 (1) was rejected under Guideline 2.1, "crashed on launch" (4 Dec
+  2026).** Real crash, every launch, iPhone and iPad. The crash report:
+  `EXC_BREAKPOINT` in UIKit's
+  `_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`. iOS 27
+  refuses to launch an app built with the iOS 27 SDK that has not adopted the
+  UIScene lifecycle. iOS 26 only logs a warning, which is exactly why it
+  passed on the iOS 26.4 simulator used before submission and failed on
+  Apple's iOS 27 devices. The `ios/` folder dated from April and had never
+  been regenerated when Capacitor moved to scenes. Fixed in build 1.0 (2) by
+  adopting Capacitor 8's own template: `SceneDelegate.swift`, the
+  `configurationForConnecting` hook on `AppDelegate`, and the
+  `UIApplicationSceneManifest` in `Info.plist`. Verified on iOS 27.2 iPhone
+  and iPad simulators: the broken build wrote a crash report on every launch,
+  the fixed one stays alive and renders the login screen.
+  **Lesson: always test on the newest iOS runtime installed, not whichever
+  simulator is already booted.** A runtime one major version behind is
+  exactly where this class of bug hides.
+- **Two false leads worth not chasing again.** The near-empty
+  `ios/App/App/public/` (two empty cordova stubs, no `index.html`) looks like
+  Capacitor's `fatalLoadError()` exit, but with no `server.appStartPath` the
+  guard only checks that the `public` *directory* exists, and it does. And
+  `simctl launch --console-pty` returning early with `launchctl list` showing
+  nothing is not proof of a crash: it read the same for the fixed build. Use
+  `kill -0 <pid>` on the launched pid, a screenshot, and
+  `~/Library/Logs/DiagnosticReports/App-*.ips`.
+
 ---
 
 ## After 1.0 ships
