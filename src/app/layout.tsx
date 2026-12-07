@@ -3,6 +3,7 @@ import { Sora } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import NativeShell from "@/components/NativeShell";
+import ViewportReset from "@/components/ViewportReset";
 
 // Self-hosted at build time rather than fetched from Google at runtime.
 // The <link> version cost a DNS lookup, a TLS handshake and two round trips
@@ -62,6 +63,7 @@ export default function RootLayout({
       <body className="antialiased min-h-screen">
         <ThemeProvider>
           <NativeShell />
+          <ViewportReset />
           {children}
         </ThemeProvider>
       </body>
