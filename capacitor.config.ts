@@ -18,7 +18,15 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 2000,
+      // A backstop, not a delay. NativeShell calls SplashScreen.hide() the
+      // moment the web app mounts, which fades the splash out early; this
+      // timer then finds nothing to hide. It only decides what a slow load
+      // looks like: 2s left a black screen between the splash and the live
+      // site on a cold start (up to 35s on a fresh simulator), which on slow
+      // review Wi-Fi reads as a broken app. 15s covers the slow tail and
+      // still lets go if the site is genuinely unreachable.
+      launchShowDuration: 15000,
+      launchAutoHide: true,
       backgroundColor: '#000000',
       showSpinner: false
     },
