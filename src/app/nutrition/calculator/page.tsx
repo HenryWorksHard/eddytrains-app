@@ -179,7 +179,7 @@ export default function NutritionCalculatorPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       <header className="bg-black border-b border-zinc-800">
         <div className="px-6 py-4 flex items-center gap-4">
           <Link href="/nutrition" className="p-2 -ml-2 hover:bg-zinc-800 rounded-lg">

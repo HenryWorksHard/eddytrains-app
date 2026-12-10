@@ -5,7 +5,7 @@
  */
 export default function ProfileLoading() {
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       {/* Header */}
       <div className="sticky top-0 z-20 bg-black/95 backdrop-blur-lg border-b border-zinc-800">
         <div className="flex items-center gap-3 px-4 py-4">

@@ -495,7 +495,7 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   return (
     <div 
       ref={containerRef}
-      className="min-h-screen bg-black"
+      className="min-h-screen"
     >
       {/* Header with date navigation */}
       <header className="sticky top-0 bg-black/95 backdrop-blur-lg border-b border-zinc-800 z-40">

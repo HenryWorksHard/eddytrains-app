@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import BottomNav from '../components/BottomNav'
 import PageHeader from '../components/PageHeader'
 import Link from 'next/link'
-import { Calculator, User, UserCheck, Users } from 'lucide-react'
+import { Calculator, Users } from 'lucide-react'
 import Sidebar from '@/components/Sidebar'
 import TrainerNutritionView from './TrainerNutritionView'
 import MealTracker from './MealTracker'
@@ -145,7 +145,7 @@ export default async function NutritionPage() {
 
   if (!profile?.can_access_nutrition) {
     return (
-      <div className="min-h-screen bg-black pb-nav">
+      <div className="min-h-screen pb-nav">
         <PageHeader title="Nutrition" />
         <main className="px-6 py-6">
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
@@ -185,123 +185,86 @@ export default async function NutritionPage() {
   // that's the plan the coach is holding them to, otherwise from their own.
   const mealTarget = trainerNutrition ?? clientNutrition
 
+  const planCard = (
+    title: string,
+    plan: { calories: number; protein: number; carbs: number; fats: number },
+    extra?: { name?: string | null; notes?: string | null; edit?: boolean },
+  ) => (
+    <section>
+      <div className="flex items-baseline justify-between px-1 mb-3">
+        <h2 className="text-[17px] font-semibold text-white">{title}</h2>
+        {extra?.edit ? (
+          <Link href="/nutrition/calculator" className="text-sm text-yellow-400">Edit</Link>
+        ) : extra?.name ? (
+          <span className="text-sm text-zinc-500 truncate ml-3">{extra.name}</span>
+        ) : null}
+      </div>
+      <div className="rounded-3xl bg-white/[0.075] p-5">
+        <div className="flex items-baseline justify-between">
+          <span className="text-zinc-400">Calories</span>
+          <span className="text-2xl font-bold text-white tabular-nums">{Number(plan.calories).toLocaleString()}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5 mt-4">
+          {([['Protein', plan.protein], ['Carbs', plan.carbs], ['Fat', plan.fats]] as const).map(([label, value]) => (
+            <div key={label} className="rounded-2xl bg-white/[0.08] py-3 text-center">
+              <div className="text-lg font-bold text-white tabular-nums">{value} g</div>
+              <p className="text-[13px] text-zinc-400">{label}</p>
+            </div>
+          ))}
+        </div>
+        {extra?.notes && (
+          <div className="mt-4 pt-4 border-t border-white/10">
+            <p className="text-[13px] text-zinc-500 mb-1.5">Notes from your coach</p>
+            <p className="text-zinc-300 text-sm whitespace-pre-wrap">{extra.notes}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+
   return (
-    <div className="min-h-screen bg-black pb-nav">
-      <PageHeader 
-        title="Nutrition" 
-        rightElement={
-          <Link href="/nutrition/calculator" className="p-2 bg-yellow-400/10 rounded-lg hover:bg-yellow-400/20 transition-colors">
-            <Calculator className="w-5 h-5 text-yellow-400" />
-          </Link>
-        }
-      />
+    <div className="min-h-screen pb-nav">
+      <header className="px-5 pt-4 flex items-center justify-between">
+        <h1 className="text-[26px] font-bold tracking-tight text-white">Nutrition</h1>
+        <Link
+          href="/nutrition/calculator"
+          aria-label="Macro calculator"
+          className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 active:scale-95 transition-transform"
+        >
+          <Calculator className="w-[18px] h-[18px]" />
+        </Link>
+      </header>
 
-      <main className="px-6 py-6 space-y-6">
-        {clientNutrition && (
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-                <User className="w-5 h-5 text-green-400" />
-                My Plan
-              </h2>
-              <Link href="/nutrition/calculator" className="text-yellow-400 text-sm hover:underline">Edit</Link>
-            </div>
-            
-            <div className="bg-zinc-900 border border-green-500/30 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full">Created by you</span>
-              </div>
-              <div className="bg-zinc-800/50 rounded-xl p-4 mb-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Calories</span>
-                  <span className="text-2xl font-bold text-white">{clientNutrition.calories}</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-blue-500/10 rounded-xl p-3 text-center">
-                  <div className="text-lg font-bold text-white">{clientNutrition.protein}g</div>
-                  <p className="text-blue-400 text-xs">Protein</p>
-                </div>
-                <div className="bg-yellow-500/10 rounded-xl p-3 text-center">
-                  <div className="text-lg font-bold text-white">{clientNutrition.carbs}g</div>
-                  <p className="text-yellow-400 text-xs">Carbs</p>
-                </div>
-                <div className="bg-red-500/10 rounded-xl p-3 text-center">
-                  <div className="text-lg font-bold text-white">{clientNutrition.fats}g</div>
-                  <p className="text-red-400 text-xs">Fats</p>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {trainerNutrition && (
-          <section>
-            <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-blue-400" />
-              Coach Plan
-            </h2>
-            
-            <div className="bg-zinc-900 border border-blue-500/30 rounded-2xl p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded-full">Assigned by coach</span>
-                {trainerNutrition.planName && <span className="text-zinc-500 text-sm">{trainerNutrition.planName}</span>}
-              </div>
-              <div className="bg-zinc-800/50 rounded-xl p-4 mb-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-400">Calories</span>
-                  <span className="text-2xl font-bold text-white">{trainerNutrition.calories}</span>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-blue-500/10 rounded-xl p-3 text-center">
-                  <div className="text-lg font-bold text-white">{trainerNutrition.protein}g</div>
-                  <p className="text-blue-400 text-xs">Protein</p>
-                </div>
-                <div className="bg-yellow-500/10 rounded-xl p-3 text-center">
-                  <div className="text-lg font-bold text-white">{trainerNutrition.carbs}g</div>
-                  <p className="text-yellow-400 text-xs">Carbs</p>
-                </div>
-                <div className="bg-red-500/10 rounded-xl p-3 text-center">
-                  <div className="text-lg font-bold text-white">{trainerNutrition.fats}g</div>
-                  <p className="text-red-400 text-xs">Fats</p>
-                </div>
-              </div>
-              {trainerNutrition.notes && (
-                <div className="mt-4 pt-4 border-t border-zinc-800">
-                  <p className="text-sm text-zinc-400 mb-2">Coach Notes</p>
-                  <p className="text-zinc-300 text-sm whitespace-pre-wrap">{trainerNutrition.notes}</p>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
+      <main className="px-4 pt-5 pb-4 space-y-8">
         {hasAnyPlan && <MealTracker target={mealTarget} />}
 
         {!hasAnyPlan && (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
-            <div className="w-16 h-16 bg-yellow-400/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Calculator className="w-8 h-8 text-yellow-400" />
+          <div className="rounded-3xl bg-white/[0.075] p-7 text-center">
+            <div className="w-14 h-14 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Calculator className="w-7 h-7 text-yellow-400" />
             </div>
-            <h2 className="text-xl font-semibold text-white mb-2">No Nutrition Plan Yet</h2>
-            <p className="text-zinc-400 mb-6">Calculate your own macros or wait for your coach to assign a plan.</p>
-            <Link href="/nutrition/calculator" className="inline-flex items-center gap-2 bg-yellow-400 text-black px-6 py-3 rounded-xl font-semibold">
+            <h2 className="text-xl font-semibold text-white mb-2">No nutrition plan yet</h2>
+            <p className="text-zinc-400 mb-6">Work out your own macros, or wait for your coach to set a plan.</p>
+            <Link href="/nutrition/calculator" className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-yellow-400 text-black font-semibold">
               <Calculator className="w-5 h-5" />
-              Create My Plan
+              Create my plan
             </Link>
           </div>
         )}
 
         {!hasAnyPlan && <MealTracker target={null} />}
 
+        {trainerNutrition && planCard("Coach's plan", trainerNutrition, { name: trainerNutrition.planName, notes: trainerNutrition.notes })}
+
+        {clientNutrition && planCard('My plan', clientNutrition, { edit: true })}
+
         {trainerNutrition && !clientNutrition && (
-          <Link href="/nutrition/calculator" className="block bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-center hover:border-yellow-400/30 transition-colors">
-            <div className="flex items-center justify-center gap-3">
-              <Calculator className="w-5 h-5 text-yellow-400" />
-              <span className="text-white font-medium">Create My Own Plan</span>
-            </div>
-            <p className="text-zinc-500 text-sm mt-2">Calculate macros based on your goals</p>
+          <Link href="/nutrition/calculator" className="flex items-center justify-between rounded-3xl bg-white/[0.075] p-5">
+            <span>
+              <span className="block text-white font-medium">Create my own plan</span>
+              <span className="block text-zinc-500 text-sm mt-0.5">Work out macros for your goals</span>
+            </span>
+            <Calculator className="w-5 h-5 text-yellow-400 shrink-0" />
           </Link>
         )}
       </main>

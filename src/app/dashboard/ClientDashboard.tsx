@@ -62,7 +62,7 @@ export default function ClientDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       <ClientDashboardContent
         firstName={data.firstName}
         workoutsByDay={data.workoutsByDay}

@@ -103,7 +103,7 @@ function AcceptInviteForm() {
 
   if (validating) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6">
+      <div className="min-h-screen flex flex-col items-center justify-center p-6">
         <Loader2 className="w-8 h-8 text-yellow-400 animate-spin" />
         <p className="text-zinc-500 text-sm mt-4">Verifying invite...</p>
       </div>
@@ -112,7 +112,7 @@ function AcceptInviteForm() {
 
   if (validityError) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-6">
+      <div className="min-h-screen flex items-center justify-center p-6">
         <div className="w-full max-w-md text-center">
           <div className="w-16 h-16 mx-auto rounded-full bg-red-500/10 flex items-center justify-center mb-6">
             <AlertCircle className="w-8 h-8 text-red-400" />
@@ -132,7 +132,7 @@ function AcceptInviteForm() {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-6">
+      <div className="min-h-screen flex items-center justify-center p-6">
         <div className="w-full max-w-md text-center">
           <div className="w-16 h-16 mx-auto rounded-full bg-green-500/10 flex items-center justify-center mb-6">
             <CheckCircle className="w-8 h-8 text-green-400" />
@@ -145,7 +145,7 @@ function AcceptInviteForm() {
   }
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-6">
+    <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <BrandMark size="lg" className="mx-auto mb-4" priority />
@@ -217,7 +217,7 @@ export default function AcceptInvitePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="min-h-screen flex items-center justify-center">
           <Loader2 className="w-8 h-8 text-yellow-400 animate-spin" />
         </div>
       }

@@ -14,7 +14,7 @@
  */
 export default function DashboardSkeleton() {
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       {/* Top bar: hamburger + streak pill */}
       <div className="sticky top-0 z-20 bg-black/95 backdrop-blur-lg border-b border-zinc-800">
         <div className="flex items-center justify-between px-4 py-3">

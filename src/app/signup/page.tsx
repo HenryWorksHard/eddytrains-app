@@ -58,7 +58,7 @@ export default function SignupPage() {
   // Success state — trainer has been provisioned, email is on the way.
   if (success) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center px-6 py-12">
+      <div className="min-h-screen flex flex-col items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <div className="inline-block mb-4">
@@ -129,7 +129,7 @@ export default function SignupPage() {
 
   // Form state
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center px-6 py-12">
+    <div className="min-h-screen flex flex-col items-center justify-center px-6 py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-block mb-4">

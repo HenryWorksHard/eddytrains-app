@@ -112,7 +112,7 @@ export default async function OneRMPage() {
   })
 
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       <OneRMClient initialOneRMs={oneRMs || []} progressData={progressData} />
       <BottomNav />
     </div>

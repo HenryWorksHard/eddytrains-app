@@ -1,14 +1,15 @@
 'use client'
 import { getVerifiedUser } from '@/app/lib/auth-claims'
 
-import { memo, useState, useEffect, useCallback, useRef } from 'react'
-import { ChevronDown, ChevronUp, RefreshCw, X, Check, Trophy, Search, ArrowLeftRight, History, Loader2, Ban, RotateCcw } from 'lucide-react'
+import { memo, useState, useEffect, useRef, type FocusEvent, type Ref } from 'react'
+import { flushSync } from 'react-dom'
+import { ChevronUp, ChevronLeft, X, Search, ArrowLeftRight, History, Loader2, Ban, RotateCcw, CircleCheck, Plus } from 'lucide-react'
 import TutorialModal from './TutorialModal'
 import { createClient } from '../../lib/supabase/client'
-import WheelPicker from '../../components/WheelPicker'
 import PRCelebration from '../../components/PRCelebration'
 import { estimateOneRm } from '../../lib/tonnage'
 import { hapticImpact, hapticNotify } from '@/lib/native'
+import { isCardioExercise as isCardioExerciseFor, isSetLogged, isStepsExerciseName } from './exerciseStatus'
 
 interface ExerciseSet {
   set_number: number
@@ -82,6 +83,111 @@ interface ExerciseCardProps {
   // Keeps the UI consistent with set_logs.swapped_exercise_name after a
   // page reload.
   existingSwap?: { newName: string; isCustom: boolean } | null
+  // The first exercise not yet complete (WorkoutClient decides). It opens on
+  // its own as the focus card; everything else starts as a compact row.
+  isCurrent?: boolean
+}
+
+// Shared tokens for the workout screen.
+const PILL = 'h-[34px] px-3.5 rounded-full bg-white/10 text-[13.5px] font-medium inline-flex items-center gap-1.5 active:scale-95 transition-transform'
+const PRIMARY_BUTTON = 'w-full h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-40 disabled:active:scale-100'
+
+// Typed set entry. Each pattern is checked on every keystroke so the box can
+// only ever hold something we can parse: weight up to 4 digits with up to 2
+// decimals ("," accepted as the decimal mark), reps and steps whole numbers.
+const WEIGHT_PATTERN = /^\d{0,4}([.,]\d{0,2})?$/
+const REPS_PATTERN = /^\d{0,4}$/
+const STEPS_PATTERN = /^\d{0,6}$/
+const MAX_WEIGHT_KG = 1000
+const MAX_REPS = 1000
+const MAX_STEPS = 100000
+
+interface SetDraft {
+  setNumber: number
+  weight: string
+  reps: string
+  steps: string
+}
+
+// Empty weight is allowed (bodyweight). Returns value null for empty.
+function parseWeight(raw: string): { value: number | null; valid: boolean } {
+  const t = raw.trim()
+  if (t === '') return { value: null, valid: true }
+  const n = Number(t.replace(',', '.'))
+  if (!Number.isFinite(n) || n < 0 || n > MAX_WEIGHT_KG) return { value: null, valid: false }
+  return { value: Math.round(n * 100) / 100, valid: true }
+}
+
+// Reps and steps are required whole numbers.
+function parseWhole(raw: string, max: number): { value: number | null; valid: boolean } {
+  const t = raw.trim()
+  if (!/^\d+$/.test(t)) return { value: null, valid: false }
+  const n = parseInt(t, 10)
+  if (n > max) return { value: null, valid: false }
+  return { value: n, valid: true }
+}
+
+// Select the whole value when a box is tapped, so typing replaces the
+// prefilled number instead of appending to it.
+function selectOnFocus(e: FocusEvent<HTMLInputElement>) {
+  const el = e.currentTarget
+  requestAnimationFrame(() => {
+    try {
+      el.setSelectionRange(0, el.value.length)
+    } catch {
+      // Some input types don't support selection; nothing to do.
+    }
+  })
+}
+
+// One big number box. Defined at module level (not inside the card) so the
+// input keeps its identity, and its focus, across re-renders while typing.
+function EntryBox({
+  inputRef,
+  value,
+  unit,
+  label,
+  inputMode,
+  enterKeyHint,
+  onChange,
+  onEnter,
+}: {
+  inputRef?: Ref<HTMLInputElement>
+  value: string
+  unit: string
+  label: string
+  inputMode: 'decimal' | 'numeric'
+  enterKeyHint: 'next' | 'done'
+  onChange: (value: string) => void
+  onEnter: () => void
+}) {
+  return (
+    <label className="flex-1 min-w-0 h-[66px] rounded-2xl bg-white/10 flex items-center justify-between gap-2 px-4 cursor-text transition-colors focus-within:bg-yellow-400/10 focus-within:shadow-[inset_0_0_0_2px_#facc15]">
+      <input
+        ref={inputRef}
+        type="text"
+        inputMode={inputMode}
+        pattern={inputMode === 'numeric' ? '[0-9]*' : undefined}
+        enterKeyHint={enterKeyHint}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        aria-label={label}
+        placeholder="0"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={selectOnFocus}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            onEnter()
+          }
+        }}
+        className="w-full min-w-0 bg-transparent text-[28px] font-bold tracking-[-0.01em] tabular-nums text-white placeholder:text-zinc-600 outline-none"
+      />
+      <span className="text-[15px] text-zinc-400 shrink-0">{unit}</span>
+    </label>
+  )
 }
 
 // Exercise Swap Modal Component
@@ -166,18 +272,18 @@ function SwapExerciseModal({
       onClick={onClose}
     >
       <div
-        className="bg-zinc-900 border-t border-zinc-700 rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+        className="bg-white/[0.075] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle */}
         <div className="flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 bg-zinc-700 rounded-full" />
+          <div className="w-10 h-1 bg-white/20 rounded-full" />
         </div>
         {/* Header */}
-        <div className="p-4 border-b border-zinc-800 shrink-0">
+        <div className="px-5 pt-2 pb-4 shrink-0">
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-semibold text-white">Swap Exercise</h3>
-            <button onClick={onClose} className="p-2 text-zinc-400 hover:text-white">
+            <h3 className="text-[17px] font-semibold text-white">Swap exercise</h3>
+            <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 text-zinc-400 hover:text-white">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -189,15 +295,15 @@ function SwapExerciseModal({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search exercises..."
-                className="w-full pl-10 pr-4 py-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                placeholder="Search exercises"
+                className="w-full h-12 pl-10 pr-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
               />
             </div>
           )}
         </div>
         
         {/* Content */}
-        <div className="p-4 overflow-y-auto flex-1 min-h-0">
+        <div className="px-5 pb-5 overflow-y-auto flex-1 min-h-0">
           {loading ? (
             <div className="flex justify-center py-8">
               <div className="w-8 h-8 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
@@ -206,27 +312,28 @@ function SwapExerciseModal({
             <div className="space-y-4">
               <button
                 onClick={() => setShowCustomInput(false)}
-                className="text-yellow-400 text-sm font-medium"
+                className="inline-flex items-center gap-1 text-yellow-400 text-[14px] font-medium"
               >
-                ← Back to list
+                <ChevronLeft className="w-4 h-4" />
+                Back to list
               </button>
               <div>
-                <label className="text-sm text-zinc-400 mb-2 block">Custom Exercise Name</label>
+                <label className="text-[13.5px] text-zinc-400 mb-2 block">Exercise name</label>
                 <input
                   type="text"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  placeholder="Enter exercise name..."
-                  className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                  placeholder="Enter exercise name"
+                  className="w-full h-12 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
                   autoFocus
                 />
               </div>
               <button
                 onClick={handleSaveCustom}
                 disabled={!customName.trim()}
-                className="w-full py-3 bg-yellow-400 hover:bg-yellow-500 disabled:bg-zinc-700 disabled:text-zinc-500 text-black font-semibold rounded-xl transition-colors"
+                className={PRIMARY_BUTTON}
               >
-                Use This Exercise
+                Use this exercise
               </button>
             </div>
           ) : (
@@ -234,14 +341,14 @@ function SwapExerciseModal({
               {/* Client's custom exercises first */}
               {filteredCustom.length > 0 && (
                 <>
-                  <div className="text-xs text-zinc-500 uppercase tracking-wider mb-2 px-1">
-                    Your Custom Exercises
+                  <div className="text-[13.5px] font-medium text-zinc-400 mb-2 px-1">
+                    Your custom exercises
                   </div>
                   {filteredCustom.map((ex) => (
                     <button
                       key={ex.id}
                       onClick={() => onSelect(ex.name, true, ex.id)}
-                      className="w-full text-left px-4 py-3 bg-zinc-800/50 hover:bg-zinc-800 rounded-xl text-white transition-colors flex items-center gap-2"
+                      className="w-full text-left px-4 py-3.5 bg-white/10 hover:bg-white/15 rounded-2xl text-[15px] text-white transition-colors flex items-center gap-2"
                     >
                       <span className="text-yellow-400">★</span>
                       {ex.name}
@@ -252,15 +359,15 @@ function SwapExerciseModal({
               
               {/* Standard exercises */}
               {filteredCustom.length > 0 && filteredExercises.length > 0 && (
-                <div className="text-xs text-zinc-500 uppercase tracking-wider mt-4 mb-2 px-1">
-                  {muscleGroup} Exercises
+                <div className="text-[13.5px] font-medium text-zinc-400 mt-4 mb-2 px-1">
+                  {muscleGroup.charAt(0).toUpperCase() + muscleGroup.slice(1)} exercises
                 </div>
               )}
               {filteredExercises.map((ex) => (
                 <button
                   key={ex.id}
                   onClick={() => onSelect(ex.name, false)}
-                  className="w-full text-left px-4 py-3 bg-zinc-800/50 hover:bg-zinc-800 rounded-xl text-white transition-colors"
+                  className="w-full text-left px-4 py-3.5 bg-white/10 hover:bg-white/15 rounded-2xl text-[15px] text-white transition-colors"
                 >
                   {ex.name}
                 </button>
@@ -269,19 +376,20 @@ function SwapExerciseModal({
               {/* Other option */}
               <button
                 onClick={() => setShowCustomInput(true)}
-                className="w-full text-left px-4 py-3 bg-yellow-400/10 hover:bg-yellow-400/20 border border-yellow-400/30 rounded-xl text-yellow-400 transition-colors mt-4"
+                className="w-full text-left px-4 py-3.5 bg-white/10 hover:bg-white/15 rounded-2xl text-[15px] font-medium text-yellow-400 transition-colors mt-4 inline-flex items-center gap-2"
               >
-                + Add Custom Exercise
+                <Plus className="w-4 h-4" />
+                Add a custom exercise
               </button>
               
               {filteredExercises.length === 0 && filteredCustom.length === 0 && searchQuery && (
-                <p className="text-zinc-500 text-center py-4">
+                <p className="text-zinc-500 text-[14px] text-center py-4">
                   No exercises found for "{searchQuery}"
                 </p>
               )}
               
               {exercises.length === 0 && customExercises.length === 0 && !searchQuery && (
-                <p className="text-zinc-500 text-center py-4">
+                <p className="text-zinc-500 text-[14px] text-center py-4">
                   No alternative exercises found for this muscle group.
                 </p>
               )}
@@ -324,27 +432,25 @@ function SkipExerciseModal({
       onClick={onClose}
     >
       <div
-        className="bg-zinc-900 border-t border-zinc-700 rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+        className="bg-white/[0.075] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-center pt-2.5 pb-1 shrink-0">
-          <div className="w-10 h-1 bg-zinc-700 rounded-full" />
+          <div className="w-10 h-1 bg-white/20 rounded-full" />
         </div>
-        <div className="p-4 border-b border-zinc-800 shrink-0">
+        <div className="px-5 pt-2 pb-3 shrink-0">
           <div className="flex items-center justify-between mb-1">
-            <h3 className="text-lg font-semibold text-white">Skip exercise</h3>
-            <button onClick={onClose} className="p-2 -mr-1 text-zinc-400 hover:text-white">
+            <h3 className="text-[17px] font-semibold text-white">Skip exercise</h3>
+            <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 text-zinc-400 hover:text-white">
               <X className="w-5 h-5" />
             </button>
           </div>
-          <p className="text-sm text-zinc-400 truncate">
-            <span className="text-white">{exerciseName}</span>
-          </p>
+          <p className="text-[15px] text-zinc-400 truncate">{exerciseName}</p>
         </div>
 
-        <div className="p-4 overflow-y-auto flex-1 space-y-4">
+        <div className="px-5 py-3 overflow-y-auto flex-1 space-y-5">
           <div>
-            <label className="block text-xs text-zinc-500 uppercase tracking-wider mb-2">Reason (optional)</label>
+            <label className="block text-[13.5px] font-medium text-zinc-400 mb-2">Reason (optional)</label>
             <div className="flex flex-wrap gap-2">
               {chips.map((c) => {
                 const selected = category === c.value
@@ -352,10 +458,10 @@ function SkipExerciseModal({
                   <button
                     key={c.value}
                     onClick={() => setCategory(selected ? null : c.value)}
-                    className={`px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+                    className={`h-[34px] px-3.5 rounded-full text-[13.5px] font-medium transition-colors ${
                       selected
                         ? 'bg-yellow-400 text-black'
-                        : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                        : 'bg-white/10 text-zinc-300 hover:bg-white/15'
                     }`}
                   >
                     {c.label}
@@ -366,29 +472,29 @@ function SkipExerciseModal({
           </div>
 
           <div>
-            <label className="block text-xs text-zinc-500 uppercase tracking-wider mb-2">Details (optional)</label>
+            <label className="block text-[13.5px] font-medium text-zinc-400 mb-2">Details (optional)</label>
             <textarea
               value={details}
               onChange={(e) => setDetails(e.target.value.slice(0, 500))}
               placeholder="What happened? (visible to your coach)"
               rows={3}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-xl text-white text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none"
+              className="w-full px-4 py-3 bg-white/10 rounded-2xl text-white text-base placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400 resize-none"
             />
-            <p className="text-[11px] text-zinc-600 mt-1">{details.length}/500</p>
+            <p className="text-[12.5px] text-zinc-500 mt-1">{details.length}/500</p>
           </div>
         </div>
 
-        <div className="p-4 border-t border-zinc-800 flex gap-2 shrink-0">
+        <div className="px-5 pt-3 pb-5 flex gap-2.5 shrink-0">
           <button
             onClick={onClose}
-            className="flex-1 px-4 py-3 bg-zinc-800 hover:bg-zinc-700 text-white font-medium rounded-xl transition-colors"
+            className="flex-1 h-14 bg-white/10 hover:bg-white/15 text-white font-semibold text-[17px] rounded-full transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={() => onConfirm({ reasonCategory: category, reasonDetails: details.trim() || null })}
             disabled={submitting}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-bold rounded-xl transition-colors"
+            className="flex-1 h-14 inline-flex items-center justify-center gap-2 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-black font-semibold text-[17px] rounded-full transition-colors"
           >
             {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
             Skip exercise
@@ -402,7 +508,6 @@ function SkipExerciseModal({
 function ExerciseCardInner({
   exerciseId,
   exerciseName,
-  index,
   sets,
   notes,
   supersetGroup,
@@ -422,8 +527,20 @@ function ExerciseCardInner({
   existingSkip,
   onSkipChange,
   existingSwap,
+  isCurrent = false,
 }: ExerciseCardProps) {
-  const [expanded, setExpanded] = useState(false)
+  // Expansion: the current exercise opens on its own as the focus card and
+  // everything else starts as a compact row. A tap overrides that until the
+  // exercise stops (or starts) being current, then it follows focus again,
+  // so a finished exercise folds away and the next one opens.
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null)
+  const [prevIsCurrent, setPrevIsCurrent] = useState(isCurrent)
+  if (prevIsCurrent !== isCurrent) {
+    setPrevIsCurrent(isCurrent)
+    setUserExpanded(null)
+  }
+  const expanded = userExpanded ?? isCurrent
+
   const [skip, setSkip] = useState<SkipState | null>(existingSkip ?? null)
   const [showSkipModal, setShowSkipModal] = useState(false)
   const [skipSubmitting, setSkipSubmitting] = useState(false)
@@ -453,13 +570,15 @@ function ExerciseCardInner({
   const [historyLoaded, setHistoryLoaded] = useState(false)
   const [clientId, setClientId] = useState<string | null>(null)
   const [muscleGroup, setMuscleGroup] = useState<string>('other')
-  const [wheelPicker, setWheelPicker] = useState<{ 
-    open: boolean; 
-    setNumber: number; 
-    targetReps: string;
-    restBracket?: string;
-    mode: 'weight-reps' | 'steps';
-  }>({ open: false, setNumber: 0, targetReps: '', mode: 'weight-reps' })
+  // Typed set entry. editingSet is a set the client tapped on purpose (to fix
+  // a logged one, or jump ahead); null means "the next open set". draft holds
+  // what is typed in the boxes for one set; null means "use the prefill".
+  const [editingSet, setEditingSet] = useState<number | null>(null)
+  const [draft, setDraft] = useState<SetDraft | null>(null)
+  const entryRef = useRef<HTMLDivElement>(null)
+  const weightInputRef = useRef<HTMLInputElement>(null)
+  const repsInputRef = useRef<HTMLInputElement>(null)
+  const stepsInputRef = useRef<HTMLInputElement>(null)
   const [prCelebration, setPRCelebration] = useState<{
     show: boolean
     weight: number
@@ -520,43 +639,9 @@ function ExerciseCardInner({
   }, [existingSwap?.newName, exerciseName])
 
   // NOTE: We intentionally do NOT copy previousLogs into localLogs
-  // previousLogs is historical data (last session) - for "Last: Xkg" display only
+  // previousLogs is historical data (last session) - for "Last week" display only
   // localLogs should only contain data entered in THIS session
   // This prevents old workout data from showing as "logged" when viewing future dates
-
-  const handleWeightChange = (setNumber: number, value: string) => {
-    // Allow empty, numbers, and decimal point
-    if (value !== '' && !/^[0-9]*\.?[0-9]*$/.test(value)) return
-    
-    const weight = value === '' ? null : parseFloat(value)
-    const weightToStore = value === '' ? null : (isNaN(weight!) ? null : weight)
-    
-    setLocalLogs(prev => {
-      const current = prev.get(setNumber) || { set_number: setNumber, weight_kg: null, reps_completed: null }
-      const updated = { ...current, weight_kg: weightToStore }
-      const newMap = new Map(prev)
-      newMap.set(setNumber, updated)
-      onLogUpdate(exerciseId, setNumber, weightToStore, current.reps_completed)
-      return newMap
-    })
-  }
-
-  const handleRepsChange = (setNumber: number, value: string, restBracket?: string) => {
-    // Allow empty and numbers only
-    if (value !== '' && !/^[0-9]*$/.test(value)) return
-    
-    const reps = value === '' ? null : parseInt(value)
-    const repsToStore = value === '' ? null : (isNaN(reps!) ? null : reps)
-    
-    setLocalLogs(prev => {
-      const current = prev.get(setNumber) || { set_number: setNumber, weight_kg: null, reps_completed: null }
-      const updated = { ...current, reps_completed: repsToStore }
-      const newMap = new Map(prev)
-      newMap.set(setNumber, updated)
-      onLogUpdate(exerciseId, setNumber, current.weight_kg, repsToStore)
-      return newMap
-    })
-  }
 
   // Check if this is a new PR (compare estimated 1RM using Epley formula)
   const isNewPR = (weight: number, reps: number): boolean => {
@@ -583,22 +668,23 @@ function ExerciseCardInner({
     return false
   }
 
-  // Handle wheel picker confirmation
-  const handleWheelPickerConfirm = (weight: number | null, reps: number | null, steps?: number | null) => {
-    const setNumber = wheelPicker.setNumber
+  // Log one set. This is what the wheel picker's confirm used to do, now fed
+  // by the typed boxes: update THIS set only (no cascade), autosave through
+  // onLogUpdate, then the haptic.
+  const commitSet = (setNumber: number, weight: number | null, reps: number | null, steps?: number | null) => {
     if (!setNumber) return // Safety check
     
-    // Create updated log
+    // Create updated log. Logging a value clears a per-set skip, the same
+    // way WorkoutClient's handleLogUpdate does, so the two stay in step.
     const current = localLogs.get(setNumber) || { set_number: setNumber, weight_kg: null, reps_completed: null, steps_completed: null }
     const updated = (steps !== undefined && steps !== null)
-      ? { ...current, steps_completed: steps }
-      : { ...current, weight_kg: weight, reps_completed: reps }
+      ? { ...current, steps_completed: steps, is_skipped: false }
+      : { ...current, weight_kg: weight, reps_completed: reps, is_skipped: false }
     
     // Update local state for THIS set only — no cascade. Subsequent sets
-    // stay empty until the user opens them. When they do, the picker
-    // defaults to the most recently logged set's values via
-    // getPreviousSetValues, so they get a one-tap confirm if they're
-    // grinding the same weight, or can change it for drop/pyramid sets.
+    // stay unlogged; their boxes prefill from the most recently logged set
+    // via getPreviousSetValues, so a repeat is one tap on Log and a drop or
+    // pyramid set is a quick edit.
     const newMap = new Map(localLogs)
     newMap.set(setNumber, updated)
     setLocalLogs(newMap)
@@ -630,40 +716,45 @@ function ExerciseCardInner({
     }
     if (isSessionBest) hapticNotify('success')
     else hapticImpact('light')
-
-    setWheelPicker({ open: false, setNumber: 0, targetReps: '', mode: 'weight-reps' })
   }
 
-  // Check if exercise is steps-based
-  // Only "Steps" exercise uses steps-only mode (not walking/running)
-  const isStepsExercise = currentExerciseName.toLowerCase() === 'steps'
-  
-  // Check if exercise is cardio-based (duration/distance, no weight tracking)
-  // Cardio exercises: have cardio_type set OR are bodyweight cardio activities
-  const isCardioExercise = (() => {
-    // Check if any set has cardio_type
-    const hasCardioType = sets.some(s => s.cardio_type && s.cardio_type !== '')
-    if (hasCardioType) return true
-    
-    // Check if bodyweight cardio exercise (running, cycling, rowing, etc.)
-    const cardioKeywords = ['running', 'run', 'cycling', 'bike', 'rowing', 'row machine', 'treadmill', 'elliptical', 'walking', 'swim', 'cardio']
-    const nameLower = currentExerciseName.toLowerCase()
-    const isCardioName = cardioKeywords.some(k => nameLower.includes(k))
-    const isBodyweight = sets.some(s => s.weight_type === 'bodyweight')
-    
-    return isCardioName && isBodyweight
-  })()
+  // Per-set skip toggle. WorkoutClient owns persistence; mirror the change
+  // here too, because localLogs only seeds from existingLogs once and would
+  // otherwise never see a skip made after the first set was logged.
+  const toggleSetSkip = (setNumber: number, skipped: boolean) => {
+    if (!onSetSkipToggle) return
+    setLocalLogs(prev => {
+      const m = new Map(prev)
+      const cur = prev.get(setNumber)
+      m.set(setNumber, skipped
+        ? { set_number: setNumber, weight_kg: null, reps_completed: null, steps_completed: null, is_skipped: true }
+        : {
+            set_number: setNumber,
+            weight_kg: cur?.weight_kg ?? null,
+            reps_completed: cur?.reps_completed ?? null,
+            steps_completed: cur?.steps_completed ?? null,
+            is_skipped: false,
+          })
+      return m
+    })
+    onSetSkipToggle(exerciseId, setNumber, skipped)
+    setDraft(null)
+    // Skipping moves on to the next open set; undoing keeps this set open
+    // so it can be logged straight away.
+    setEditingSet(skipped ? null : setNumber)
+  }
 
-  // Get previous set's logged values to pre-fill the wheel picker.
+  const isStepsExercise = isStepsExerciseName(currentExerciseName)
+  const isCardioExercise = isCardioExerciseFor(sets, currentExerciseName)
+
+  // Get previous set's logged values to pre-fill the set entry boxes.
   // Priority order:
   //   1. This set's own log (re-editing)
   //   2. The prior set in THIS session (most common — matches muscle memory)
   //   3. Any earlier set in THIS session (fallback for gaps)
   //   4. Last week's data for THE SAME set_number (previousLogs, keyed by
   //      exercise name — swap-aware in WorkoutClient.loadPreviousLogs).
-  //      This is what "carries last week's weight forward" — the display
-  //      already SHOWED last week's number on the button as a placeholder,
-  //      but the picker used to open blank without this fallback. Client
+  //      This is what "carries last week's weight forward". Client
   //      report 2026-08-23: "no weights from last week carried over to the
   //      current week" — this was the missing piece.
   //   5. Any last-week set_number's data as a final fallback (e.g. if this
@@ -720,12 +811,6 @@ function ExerciseCardInner({
     return null
   }
 
-  // Open wheel picker for a set
-  const openWheelPicker = (setNumber: number, targetReps: string, restBracket?: string) => {
-    const mode = isStepsExercise ? 'steps' : 'weight-reps'
-    setWheelPicker({ open: true, setNumber, targetReps, restBracket, mode })
-  }
-
   const handleExerciseSwap = async (newExerciseName: string, isCustom: boolean, customExerciseId?: string) => {
     if (!clientId) return
 
@@ -780,12 +865,32 @@ function ExerciseCardInner({
       case 'rpe': return `RPE ${value}`
       case 'percentage': return `${value}%`
       case 'time': return `${value}s`
-      case 'failure': return 'To Failure'
+      case 'failure': return 'to failure'
       default: return value
     }
   }
 
-  const hasTutorial = tutorialUrl || (tutorialSteps && tutorialSteps.length > 0)
+  // Exercise history drawer: last 5 sessions, fetched on first open.
+  const toggleHistory = async () => {
+    const next = !historyOpen
+    setHistoryOpen(next)
+    if (next && !historyLoaded) {
+      setHistoryLoading(true)
+      try {
+        const res = await fetch(
+          `/api/exercise-history?exercise=${encodeURIComponent(currentExerciseName)}&limit=5`
+        )
+        if (res.ok) {
+          const json = await res.json()
+          setHistorySessions(json.sessions || [])
+        }
+      } catch {
+        // silent; drawer just shows empty
+      }
+      setHistoryLoaded(true)
+      setHistoryLoading(false)
+    }
+  }
 
   // ---------- Skip handlers ----------
   const handleConfirmSkip = async (next: SkipState) => {
@@ -813,7 +918,7 @@ function ExerciseCardInner({
       setShowSkipModal(false)
     } catch (e) {
       console.error('[skip] save failed:', e)
-      alert('Could not save skip — please try again.')
+      alert('Could not save skip. Please try again.')
     } finally {
       setSkipSubmitting(false)
     }
@@ -838,46 +943,38 @@ function ExerciseCardInner({
     }
   }
 
-  // Skipped card — slim, distinct, with undo. Bypasses the normal sets UI.
+  // Skipped card — compact, distinct, with undo. Bypasses the normal sets UI.
   if (skip) {
     const categoryLabel =
       skip.reasonCategory === 'time'
-        ? 'Short on time'
+        ? 'short on time'
         : skip.reasonCategory
-        ? skip.reasonCategory.charAt(0).toUpperCase() + skip.reasonCategory.slice(1)
+        ? skip.reasonCategory
         : null
     return (
       <>
-        <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3">
-          <div className="flex items-start gap-2">
-            <span className="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-500 flex items-center justify-center font-bold text-xs flex-shrink-0">
-              {index + 1}
-            </span>
+        <div id={`exercise-${exerciseId}`} className="scroll-mt-4">
+          <div className="bg-white/[0.075] rounded-3xl px-5 py-3.5 flex items-center gap-3">
+            <Ban className="w-5 h-5 text-orange-400 shrink-0" />
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h3 className="font-semibold text-sm text-zinc-400 line-through decoration-zinc-600 break-words">
-                  {currentExerciseName}
-                </h3>
-                <span className="px-1.5 py-0.5 bg-orange-500/20 text-orange-400 text-[10px] rounded shrink-0 inline-flex items-center gap-1">
-                  <Ban className="w-3 h-3" />
-                  Skipped
-                </span>
-              </div>
-              {(categoryLabel || skip.reasonDetails) && (
-                <p className="text-xs text-zinc-500 mt-1">
-                  {categoryLabel && <span className="text-zinc-400">{categoryLabel}</span>}
-                  {categoryLabel && skip.reasonDetails && <span className="text-zinc-600"> · </span>}
-                  {skip.reasonDetails && <span className="italic">{skip.reasonDetails}</span>}
-                </p>
+              <h3 className="text-[15px] text-zinc-400 line-through decoration-zinc-600 break-words leading-snug">
+                {currentExerciseName}
+              </h3>
+              <p className="text-[13px] mt-0.5">
+                <span className="text-orange-400">Skipped</span>
+                {categoryLabel && <span className="text-zinc-500">, {categoryLabel}</span>}
+              </p>
+              {skip.reasonDetails && (
+                <p className="text-[13px] text-zinc-500 italic mt-0.5 break-words">{skip.reasonDetails}</p>
               )}
             </div>
             <button
               onClick={handleUndoSkip}
               disabled={skipSubmitting}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-xs font-medium transition-colors shrink-0 disabled:opacity-50"
+              className={`${PILL} text-zinc-300 shrink-0 disabled:opacity-50`}
               aria-label="Undo skip"
             >
-              {skipSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+              {skipSubmitting ? <Loader2 className="w-[15px] h-[15px] animate-spin" /> : <RotateCcw className="w-[15px] h-[15px]" />}
               Undo
             </button>
           </div>
@@ -896,436 +993,515 @@ function ExerciseCardInner({
     )
   }
 
-  return (
-    <>
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-        {/* Main Row - Always visible */}
-        <div 
-          className="p-3 cursor-pointer"
-          onClick={() => setExpanded(!expanded)}
-        >
-          {/* Top Row: Number + Name + Actions */}
-          <div className="flex items-center gap-2">
-            {/* Exercise Number */}
-            <span className="w-7 h-7 rounded-lg bg-yellow-400/10 text-yellow-400 flex items-center justify-center font-bold text-xs flex-shrink-0">
-              {index + 1}
-            </span>
-            
-            {/* Exercise Name */}
-            <div className="flex-1 min-w-0 flex items-center gap-1.5">
-              <h3 className="font-semibold text-white text-sm leading-tight line-clamp-2 break-words">{currentExerciseName}</h3>
-              {currentExerciseName !== exerciseName && (
-                <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 text-[10px] rounded flex-shrink-0">
-                  Swapped
-                </span>
-              )}
-              {supersetGroup && (
-                <span className="px-1.5 py-0.5 bg-purple-500/20 text-purple-400 text-[10px] rounded flex-shrink-0">
-                  SS{supersetGroup}
-                </span>
-              )}
-            </div>
-            
-            {/* History Button — opens drawer with last 5 sessions */}
-            <button
-              onClick={async (e) => {
-                e.stopPropagation()
-                const next = !historyOpen
-                setHistoryOpen(next)
-                if (next && !historyLoaded) {
-                  setHistoryLoading(true)
-                  try {
-                    const res = await fetch(
-                      `/api/exercise-history?exercise=${encodeURIComponent(currentExerciseName)}&limit=5`
-                    )
-                    if (res.ok) {
-                      const json = await res.json()
-                      setHistorySessions(json.sessions || [])
-                    }
-                  } catch {
-                    // silent; drawer just shows empty
-                  }
-                  setHistoryLoaded(true)
-                  setHistoryLoading(false)
-                }
-              }}
-              className={`flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-colors flex-shrink-0 ${
-                historyOpen
-                  ? 'bg-yellow-400/20 text-yellow-400'
-                  : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-yellow-400'
-              }`}
-              title="Your past sessions of this exercise"
-              aria-label="Show exercise history"
-              aria-expanded={historyOpen}
-            >
-              <History className="w-3 h-3" />
-              <span className="hidden sm:inline">History</span>
-            </button>
+  // ---------- Derived set state ----------
+  const isSwapped = currentExerciseName !== exerciseName
+  const setIsDone = (setNumber: number) => {
+    const log = localLogs.get(setNumber)
+    return log?.is_skipped === true || isSetLogged(log, isStepsExercise)
+  }
+  const doneCount = isCardioExercise ? 0 : sets.filter(s => setIsDone(s.set_number)).length
+  const cardioDone = isCardioExercise && !!localLogs.get(1)?.reps_completed
+  const allDone = isCardioExercise ? cardioDone : sets.length > 0 && doneCount === sets.length
 
-            {/* Swap Button — more prominent so clients know they can swap */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                setShowSwapModal(true)
-              }}
-              className="flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-yellow-400 text-[10px] font-medium transition-colors flex-shrink-0"
-              title="Swap this exercise for another"
-              aria-label="Swap exercise"
-            >
-              <ArrowLeftRight className="w-3 h-3" />
-              <span className="hidden sm:inline">Swap</span>
-            </button>
+  // Do the sets differ (pyramids, per-set RPE)? Then each set shows its own
+  // target; otherwise the line under the name covers them all.
+  const setsVary = sets.some(s =>
+    s.reps !== sets[0]?.reps ||
+    s.intensity_type !== sets[0]?.intensity_type ||
+    s.intensity_value !== sets[0]?.intensity_value
+  )
+  const setTarget = (set: ExerciseSet) => {
+    if (isStepsExercise) return set.reps ? `${set.reps} steps` : ''
+    const reps = set.reps ? `${set.reps} reps` : ''
+    if (!setsVary) return reps
+    const intensity = set.intensity_value || set.intensity_type === 'failure'
+      ? formatIntensity(set.intensity_type, set.intensity_value)
+      : ''
+    return [reps, intensity].filter(Boolean).join(', ')
+  }
 
-            {/* Skip Button — "I can't / didn't do this exercise today" */}
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                setShowSkipModal(true)
-              }}
-              className="flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-orange-400 text-[10px] font-medium transition-colors flex-shrink-0"
-              title="Skip this exercise (e.g. injury, equipment, time)"
-              aria-label="Skip exercise"
-            >
-              <Ban className="w-3 h-3" />
-              <span className="hidden sm:inline">Skip</span>
-            </button>
+  // Targets in plain words, e.g. "3 sets of 6-10, 1-2 RIR".
+  const targetsLine = (() => {
+    if (isCardioExercise) {
+      const first = sets[0]
+      const parts: string[] = []
+      if (first?.cardio_value) parts.push(`${first.cardio_value} ${first.cardio_unit || 'min'}`)
+      if (first?.heart_rate_zone) parts.push(first.heart_rate_zone)
+      return parts.length > 0 ? parts.join(', ') : 'Mark it complete when you finish'
+    }
+    const n = sets.length
+    if (n === 0) return null
+    const setWord = n === 1 ? 'set' : 'sets'
+    const firstReps = sets[0].reps
+    const sameReps = sets.every(s => s.reps === firstReps)
+    if (isStepsExercise) {
+      return sameReps && firstReps ? `${n} ${setWord} of ${firstReps} steps` : `${n} ${setWord}`
+    }
+    const repsPart = sameReps
+      ? (firstReps ? `${n} ${setWord} of ${firstReps}` : `${n} ${setWord}`)
+      : `${n} ${setWord}: ${sets.map(s => s.reps || '-').join(', ')}`
+    const intensity = intensitySummary === 'To Failure' ? 'to failure' : intensitySummary
+    return intensity ? `${repsPart}, ${intensity}` : repsPart
+  })()
 
-            {/* Tutorial Icon Button */}
-            <div onClick={e => e.stopPropagation()}>
-              <TutorialModal
-                exerciseName={currentExerciseName}
-                videoUrl={tutorialUrl}
-                steps={tutorialSteps}
+  // Right side of the compact row, e.g. "3 × 8-12".
+  const compactSummary = (() => {
+    if (isCardioExercise) {
+      return sets[0]?.cardio_value ? `${sets[0].cardio_value} ${sets[0].cardio_unit || 'min'}` : ''
+    }
+    if (isStepsExercise) return sets[0]?.reps ? `${sets[0].reps} steps` : ''
+    return `${sets.length} × ${sets[0]?.reps || '-'}`
+  })()
+
+  const formatLoggedSet = (log: SetLog) => {
+    if (isStepsExercise) return `${(log.steps_completed ?? 0).toLocaleString()} steps`
+    const reps = log.reps_completed ?? 0
+    if (log.weight_kg && log.weight_kg > 0) return `${log.weight_kg} kg × ${reps}`
+    return `${reps} reps`
+  }
+
+  // "Last week" for the same set, else the coach's calculated weight.
+  const entryHint = (setNumber: number) => {
+    if (isStepsExercise) return null
+    const prev = previousLogs.find(p => p.set_number === setNumber)
+    if (prev && prev.weight_kg && prev.weight_kg > 0) {
+      return `Last week ${prev.weight_kg} kg${prev.reps_completed !== null && prev.reps_completed !== undefined ? ` × ${prev.reps_completed}` : ''}`
+    }
+    if (prev && prev.reps_completed) return `Last week ${prev.reps_completed} reps`
+    if (calculatedWeight) return `Suggested ${calculatedWeight} kg`
+    return null
+  }
+
+  // Which set has the entry boxes: the one the client tapped, else the
+  // first set that is neither logged nor skipped.
+  const firstOpenSet = isCardioExercise
+    ? null
+    : (sets.find(s => !setIsDone(s.set_number))?.set_number ?? null)
+  const activeSetNumber = editingSet !== null && sets.some(s => s.set_number === editingSet)
+    ? editingSet
+    : firstOpenSet
+
+  // Box prefill: getPreviousSetValues, so repeating a set is one tap. A
+  // bodyweight set (logged as 0 kg) leaves the weight box empty. With no
+  // history at all, fall back to the coach's calculated weight and the low
+  // end of the rep target, the same defaults the old wheel picker used.
+  const draftDefaults = (setNumber: number): SetDraft => {
+    const prev = getPreviousSetValues(setNumber)
+    const target = sets.find(s => s.set_number === setNumber)?.reps || ''
+    const targetLead = target.match(/^(\d+)/)?.[1] ?? ''
+    const prevWeight = prev?.weight_kg
+    let weight = ''
+    if (prevWeight !== null && prevWeight !== undefined && prevWeight > 0) weight = String(prevWeight)
+    else if (!prev && calculatedWeight) weight = String(calculatedWeight)
+    return {
+      setNumber,
+      weight,
+      reps: prev?.reps_completed !== null && prev?.reps_completed !== undefined ? String(prev.reps_completed) : targetLead,
+      steps: prev?.steps_completed !== null && prev?.steps_completed !== undefined ? String(prev.steps_completed) : targetLead,
+    }
+  }
+  const activeDraft: SetDraft | null = activeSetNumber === null
+    ? null
+    : (draft && draft.setNumber === activeSetNumber ? draft : draftDefaults(activeSetNumber))
+
+  const weightCheck = parseWeight(activeDraft?.weight ?? '')
+  const repsCheck = parseWhole(activeDraft?.reps ?? '', MAX_REPS)
+  const stepsCheck = parseWhole(activeDraft?.steps ?? '', MAX_STEPS)
+  const canLog = !!activeDraft && (isStepsExercise ? stepsCheck.valid : weightCheck.valid && repsCheck.valid)
+  let entryError: string | null = null
+  if (activeDraft) {
+    if (isStepsExercise) {
+      if (activeDraft.steps.trim() !== '' && !stepsCheck.valid) entryError = 'Steps must be 100,000 or less'
+    } else if (!weightCheck.valid) {
+      entryError = 'Enter a weight from 0 to 1000 kg'
+    } else if (activeDraft.reps.trim() !== '' && !repsCheck.valid) {
+      entryError = 'Enter reps from 0 to 1000'
+    }
+  }
+
+  const updateDraft = (field: 'weight' | 'reps' | 'steps', value: string) => {
+    if (!activeDraft) return
+    const pattern = field === 'weight' ? WEIGHT_PATTERN : field === 'reps' ? REPS_PATTERN : STEPS_PATTERN
+    if (!pattern.test(value)) return
+    setDraft({ ...activeDraft, [field]: value })
+  }
+
+  const handleLogSet = (setNumber: number) => {
+    if (!activeDraft || activeDraft.setNumber !== setNumber || !canLog) return
+    const active = document.activeElement
+    const wasTyping = active instanceof HTMLInputElement && !!entryRef.current?.contains(active)
+
+    // Same values the wheel picker handed over: an empty weight logs as 0.
+    if (isStepsExercise) commitSet(setNumber, null, null, stepsCheck.value)
+    else commitSet(setNumber, weightCheck.value ?? 0, repsCheck.value)
+
+    if (wasTyping) {
+      // The keyboard is up, so carry it to the next set's first box. Render
+      // the next set inside this tap (flushSync) so iOS lets the focus move
+      // without dropping the keyboard. No next set: put the keyboard away.
+      flushSync(() => {
+        setDraft(null)
+        setEditingSet(null)
+      })
+      const next = isStepsExercise ? stepsInputRef.current : weightInputRef.current
+      if (next && next.isConnected) next.focus()
+      else if (active instanceof HTMLElement) active.blur()
+    } else {
+      setDraft(null)
+      setEditingSet(null)
+    }
+  }
+
+  // Cardio: one "Mark complete" for the whole exercise, stored as set 1
+  // with reps 1. Tapping again clears it.
+  const toggleCardioComplete = () => {
+    const log = localLogs.get(1)
+    const newValue = log?.reps_completed ? null : 1
+    setLocalLogs(prev => {
+      const newMap = new Map(prev)
+      newMap.set(1, { set_number: 1, weight_kg: null, reps_completed: newValue })
+      return newMap
+    })
+    onLogUpdate(exerciseId, 1, null, newValue)
+    if (newValue) hapticImpact('light')
+  }
+
+  // ---------- Set rows ----------
+  const renderActiveSet = (set: ExerciseSet) => {
+    const n = set.set_number
+    const log = localLogs.get(n)
+    const skippedActive = log?.is_skipped === true
+    const editingLogged = isSetLogged(log, isStepsExercise)
+    const hint = entryHint(n)
+    const perSetTarget = setsVary ? setTarget(set) : null
+    const showCancel = editingSet !== null && editingSet !== firstOpenSet
+    const draftValues = activeDraft ?? draftDefaults(n)
+
+    return (
+      <div key={n} ref={entryRef} className="py-4 border-b border-white/10 last:border-b-0">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-[15px] font-semibold text-white shrink-0">
+            Set {n}
+            {skippedActive && <span className="ml-2 text-[13px] font-medium text-orange-400">Skipped</span>}
+            {!skippedActive && perSetTarget && <span className="ml-2 text-[13px] font-normal text-zinc-500">{perSetTarget}</span>}
+          </span>
+          {hint && <span className="text-[13px] text-zinc-500 tabular-nums truncate">{hint}</span>}
+        </div>
+
+        <div className="flex gap-2.5 mt-3">
+          {isStepsExercise ? (
+            <EntryBox
+              inputRef={stepsInputRef}
+              value={draftValues.steps}
+              unit="steps"
+              label={`Set ${n} steps`}
+              inputMode="numeric"
+              enterKeyHint="done"
+              onChange={(v) => updateDraft('steps', v)}
+              onEnter={() => handleLogSet(n)}
+            />
+          ) : (
+            <>
+              <EntryBox
+                inputRef={weightInputRef}
+                value={draftValues.weight}
+                unit="kg"
+                label={`Set ${n} weight in kg`}
+                inputMode="decimal"
+                enterKeyHint="next"
+                onChange={(v) => updateDraft('weight', v)}
+                onEnter={() => repsInputRef.current?.focus()}
               />
-            </div>
-            
-            {/* Expand Arrow */}
-            <button className="p-1 text-zinc-500 hover:text-white transition-colors flex-shrink-0">
-              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-          </div>
-          
-          {/* Bottom Row: Sets × Reps | Intensity | Weight (or duration for cardio) */}
-          <div className="flex items-center gap-1.5 mt-1.5 ml-9 text-xs flex-wrap">
-            {isCardioExercise ? (
-              /* Cardio: show duration/distance + zone if set */
-              <>
-                {sets[0]?.cardio_value && (
-                  <span className="text-yellow-400 font-medium">
-                    {sets[0].cardio_value} {sets[0].cardio_unit || 'min'}
-                  </span>
-                )}
-                {sets[0]?.heart_rate_zone && (
-                  <>
-                    {sets[0]?.cardio_value && <span className="text-zinc-600">•</span>}
-                    <span className="text-orange-400 font-medium">
-                      {sets[0].heart_rate_zone}
-                    </span>
-                  </>
-                )}
-                {!sets[0]?.cardio_value && !sets[0]?.heart_rate_zone && (
-                  <span className="text-yellow-400 font-medium">Complete</span>
-                )}
-              </>
-            ) : (
-              /* Strength: show sets × reps · intensity · weight + previous */
-              <>
-                <span className="text-white font-medium">
-                  {sets.length} × {sets[0]?.reps || '-'}
-                </span>
-                <span className="text-zinc-600">•</span>
-                <span className="text-yellow-400">
-                  {intensitySummary}
-                </span>
-                {/* Show logged weight (green) or previous weight (gray) or calculated weight */}
-                {(() => {
-                  // Check if any set is logged this session
-                  const loggedWeight = Array.from(localLogs.values()).find(l => l.weight_kg !== null)?.weight_kg
-                  // Get previous session weight
-                  const prevWeight = previousLogs.find(p => p.weight_kg)?.weight_kg
-                  
-                  if (loggedWeight) {
-                    return (
-                      <>
-                        <span className="text-zinc-600">•</span>
-                        <span className="text-green-400 font-medium">{loggedWeight}kg ✓</span>
-                      </>
-                    )
-                  } else if (prevWeight) {
-                    return (
-                      <>
-                        <span className="text-zinc-600">•</span>
-                        <span className="text-zinc-400">Last: {prevWeight}kg</span>
-                      </>
-                    )
-                  } else if (calculatedWeight) {
-                    return (
-                      <>
-                        <span className="text-zinc-600">•</span>
-                        <span className="text-zinc-500">{calculatedWeight}kg</span>
-                      </>
-                    )
-                  }
-                  return null
-                })()}
-              </>
-            )}
-          </div>
-          
-          {notes && !expanded && (
-            <p className="text-zinc-500 text-[10px] mt-1 ml-9 line-clamp-1">{notes}</p>
+              <EntryBox
+                inputRef={repsInputRef}
+                value={draftValues.reps}
+                unit="reps"
+                label={`Set ${n} reps`}
+                inputMode="numeric"
+                enterKeyHint="done"
+                onChange={(v) => updateDraft('reps', v)}
+                onEnter={() => handleLogSet(n)}
+              />
+            </>
           )}
         </div>
-        
-        {/* Exercise history drawer */}
-        {historyOpen && (
-          <div className="border-t border-zinc-800 bg-zinc-950/70 px-3 py-3">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-semibold text-yellow-400 uppercase tracking-wider">
-                Last sessions
-              </span>
+
+        {entryError && <p className="text-[13px] text-zinc-400 mt-2">{entryError}</p>}
+
+        <button
+          type="button"
+          // Keep focus in the box being typed in (desktop and Android move
+          // focus to the button on press), so Log can carry the keyboard on
+          // to the next set.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => handleLogSet(n)}
+          disabled={!canLog}
+          className={`${PRIMARY_BUTTON} mt-4`}
+        >
+          {editingLogged ? `Update set ${n}` : `Log set ${n}`}
+        </button>
+
+        {(onSetSkipToggle || showCancel) && (
+          <div className="flex items-center justify-between mt-1.5 -mb-2">
+            {onSetSkipToggle ? (
               <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setHistoryOpen(false)
-                }}
-                className="p-1 text-zinc-500 hover:text-white"
-                aria-label="Close history"
+                type="button"
+                onClick={() => toggleSetSkip(n, !skippedActive)}
+                className="h-10 px-1 text-[13.5px] font-medium text-zinc-400 active:text-white"
               >
-                <X className="w-3.5 h-3.5" />
+                {skippedActive ? 'Undo skip' : 'Skip set'}
               </button>
-            </div>
-            {historyLoading ? (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="w-4 h-4 animate-spin text-zinc-500" />
-              </div>
-            ) : historySessions.length === 0 ? (
-              <p className="text-xs text-zinc-500 py-2">
-                No previous sessions logged for this exercise yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {historySessions.map((s) => {
-                  const dateStr = s.date
-                    ? new Date(s.date).toLocaleDateString(undefined, {
-                        weekday: 'short',
-                        day: 'numeric',
-                        month: 'short',
-                      })
-                    : 'Earlier'
-                  const bestSet = s.sets.reduce(
-                    (best, cur) =>
-                      cur.weight * cur.reps > best.weight * best.reps ? cur : best,
-                    s.sets[0]
-                  )
-                  return (
-                    <div
-                      key={s.workoutLogId}
-                      className="flex items-center justify-between gap-3 bg-zinc-900 rounded-lg px-2.5 py-1.5"
-                    >
-                      <span className="text-[11px] text-zinc-500 flex-shrink-0 w-20">
-                        {dateStr}
-                      </span>
-                      <div className="flex-1 flex flex-wrap gap-1 justify-end">
-                        {s.sets.map((set) => (
-                          <span
-                            key={set.setNumber}
-                            className={`px-1.5 py-0.5 rounded text-[10px] tabular-nums ${
-                              set === bestSet
-                                ? 'bg-yellow-400/15 text-yellow-400 font-semibold'
-                                : 'bg-zinc-800 text-zinc-300'
-                            }`}
-                          >
-                            {set.weight}×{set.reps}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+            ) : <span />}
+            {showCancel && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(null)
+                  setEditingSet(null)
+                }}
+                className="h-10 px-1 text-[13.5px] font-medium text-zinc-400 active:text-white"
+              >
+                Cancel
+              </button>
             )}
           </div>
         )}
+      </div>
+    )
+  }
 
-        {/* Expanded Sets */}
-        {expanded && (
-          <div className="border-t border-zinc-800 bg-zinc-950/50">
-            {/* Cardio-only display - single completion button instead of multiple sets */}
-            {isCardioExercise && (
-              <div className="px-3 py-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-zinc-400 text-sm flex items-center gap-2">
-                    {sets[0]?.cardio_value && (
-                      <span>{sets[0].cardio_value} {sets[0].cardio_unit || 'min'}</span>
-                    )}
-                    {sets[0]?.heart_rate_zone && (
-                      <span className="px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded text-xs font-medium">
-                        {sets[0].heart_rate_zone}
-                      </span>
-                    )}
-                    {!sets[0]?.cardio_value && !sets[0]?.heart_rate_zone && (
-                      <span>Complete workout</span>
-                    )}
-                  </div>
+  const renderSetRow = (set: ExerciseSet) => {
+    const n = set.set_number
+    const log = localLogs.get(n)
+    const skipped = log?.is_skipped === true
+    const logged = isSetLogged(log, isStepsExercise)
+    return (
+      <button
+        key={n}
+        type="button"
+        onClick={() => {
+          setDraft(null)
+          setEditingSet(n)
+        }}
+        className="w-full flex items-center gap-3 py-3 text-left border-b border-white/10 last:border-b-0"
+        aria-label={logged ? `Edit set ${n}` : skipped ? `Set ${n}, skipped` : `Log set ${n}`}
+      >
+        <span className="w-12 shrink-0 text-[13px] text-zinc-500">Set {n}</span>
+        {skipped ? (
+          <span className="flex-1 min-w-0 text-[15px] font-medium text-orange-400">Skipped</span>
+        ) : logged && log ? (
+          <span className="flex-1 min-w-0 text-[17px] font-semibold text-white tabular-nums">{formatLoggedSet(log)}</span>
+        ) : (
+          <span className="flex-1 min-w-0 text-[15px] text-zinc-500">{setTarget(set) || 'Not logged yet'}</span>
+        )}
+        {skipped ? (
+          <Ban className="w-5 h-5 text-orange-400 shrink-0" />
+        ) : logged ? (
+          <CircleCheck className="w-[22px] h-[22px] text-yellow-400 shrink-0" />
+        ) : null}
+      </button>
+    )
+  }
+
+  const pillIcon = 'w-[15px] h-[15px]'
+  const partial = !allDone && doneCount > 0
+
+  return (
+    <>
+      <div id={`exercise-${exerciseId}`} className="scroll-mt-4">
+        {expanded ? (
+          <div className="pt-3 pb-2">
+            {/* Focus header: name, targets in plain words, actions */}
+            <div className="px-1">
+              <button
+                type="button"
+                onClick={() => setUserExpanded(false)}
+                className="w-full flex items-start justify-between gap-3 text-left"
+                aria-expanded="true"
+              >
+                <h3 className="min-w-0 text-[27px] font-bold tracking-[-0.02em] leading-[1.15] text-white break-words">
+                  {currentExerciseName}
+                </h3>
+                <ChevronUp className="w-5 h-5 text-zinc-500 shrink-0 mt-1.5" aria-hidden="true" />
+              </button>
+              {targetsLine && <p className="text-[15px] text-zinc-400 mt-2">{targetsLine}</p>}
+              {(isSwapped || supersetGroup) && (
+                <p className="text-[13px] text-zinc-500 mt-1">
+                  {isSwapped && `Swapped from ${exerciseName}`}
+                  {isSwapped && supersetGroup && ' · '}
+                  {supersetGroup && `Superset ${supersetGroup}`}
+                </p>
+              )}
+              {notes && <p className="text-[14px] text-zinc-500 mt-2 whitespace-pre-wrap">{notes}</p>}
+
+              <div className="flex flex-wrap gap-2 mt-4">
+                <TutorialModal
+                  variant="pill"
+                  exerciseName={currentExerciseName}
+                  videoUrl={tutorialUrl}
+                  steps={tutorialSteps}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowSwapModal(true)}
+                  className={`${PILL} text-zinc-300`}
+                  title="Swap this exercise for another"
+                >
+                  <ArrowLeftRight className={pillIcon} />
+                  Swap
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleHistory}
+                  className={`${PILL} ${historyOpen ? 'text-yellow-400' : 'text-zinc-300'}`}
+                  title="Your past sessions of this exercise"
+                  aria-expanded={historyOpen}
+                >
+                  <History className={pillIcon} />
+                  History
+                </button>
+              </div>
+            </div>
+
+            {/* Exercise history drawer */}
+            {historyOpen && (
+              <div className="bg-white/[0.075] rounded-3xl mt-4 px-[18px] py-4">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[15px] font-semibold text-white">Last sessions</span>
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      // Mark as done by setting reps to 1
-                      const log = localLogs.get(1)
-                      const newValue = log?.reps_completed ? null : 1
-                      setLocalLogs(prev => {
-                        const newMap = new Map(prev)
-                        newMap.set(1, { set_number: 1, weight_kg: null, reps_completed: newValue })
-                        return newMap
-                      })
-                      onLogUpdate(exerciseId, 1, null, newValue)
-                    }}
-                    className={`px-6 py-3 rounded-xl font-semibold transition-all active:scale-95 ${
-                      localLogs.get(1)?.reps_completed
-                        ? 'bg-green-500/20 border border-green-500/30 text-green-400'
-                        : 'bg-yellow-400 text-black'
-                    }`}
+                    type="button"
+                    onClick={() => setHistoryOpen(false)}
+                    className="w-8 h-8 -mr-2 rounded-full flex items-center justify-center text-zinc-500 hover:text-white"
+                    aria-label="Close history"
                   >
-                    {localLogs.get(1)?.reps_completed ? (
-                      <span className="flex items-center gap-2">
-                        <Check className="w-5 h-5" />
-                        Done
-                      </span>
-                    ) : (
-                      'Mark Complete'
-                    )}
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-              </div>
-            )}
-            
-            {/* Regular Set Rows (non-cardio) */}
-            {!isCardioExercise && sets.map((set) => {
-              const log = localLogs.get(set.set_number)
-              // previousLogs is keyed by the EFFECTIVE exercise name in
-              // WorkoutClient (swap-aware), so this prop already reflects
-              // the swapped exercise's history when applicable.
-              const prevLog = previousLogs.find(p => p.set_number === set.set_number)
-              const setSkipped = log?.is_skipped === true
-              const isLogged = !setSkipped && (isStepsExercise
-                ? (log?.steps_completed !== null && log?.steps_completed !== undefined)
-                : (log?.reps_completed !== null && log?.reps_completed !== undefined))
-
-              // Display values: logged > previous > calculated > placeholder
-              const displayWeight = log?.weight_kg ?? prevLog?.weight_kg ?? calculatedWeight ?? null
-              const displayReps = log?.reps_completed ?? prevLog?.reps_completed ?? null
-              const displaySteps = log?.steps_completed ?? null
-
-              // Has previous data to show (but not logged yet)
-              const hasPreviousData = !isLogged && !setSkipped && (prevLog?.weight_kg || prevLog?.reps_completed)
-
-              return (
-                <div
-                  key={set.set_number}
-                  className={`px-3 py-2 border-t border-zinc-800/50 first:border-t-0 ${
-                    setSkipped ? 'bg-orange-500/5' : isLogged ? 'bg-green-500/5' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    {/* Set number + status */}
-                    <div className="flex items-center gap-1.5 min-w-[40px]">
-                      <span className={`w-6 h-6 rounded-md flex items-center justify-center font-semibold text-xs ${
-                        setSkipped ? 'bg-zinc-800 text-zinc-500 line-through decoration-zinc-600' : 'bg-zinc-800 text-white'
-                      }`}>
-                        {set.set_number}
-                      </span>
-                      {isLogged && <Check className="w-3.5 h-3.5 text-green-500" />}
-                      {setSkipped && <Ban className="w-3.5 h-3.5 text-orange-400" />}
-                    </div>
-
-                    {/* Target info — dimmed when skipped */}
-                    <div className={`text-[10px] flex-1 ${setSkipped ? 'text-zinc-600 line-through decoration-zinc-700' : 'text-zinc-500'}`}>
-                      {isStepsExercise ? `${set.reps} steps` : `${set.reps} @ ${formatIntensity(set.intensity_type, set.intensity_value)}`}
-                    </div>
-
-                    {/* Right cluster: per-set Skip button + log/skipped state */}
-                    <div className="flex items-center gap-1.5">
-                      {/* Per-set skip toggle. Logging a value clears it; tapping
-                          this clears any logged value. Mutually exclusive. */}
-                      {onSetSkipToggle && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onSetSkipToggle(exerciseId, set.set_number, !setSkipped)
-                          }}
-                          aria-label={setSkipped ? 'Undo skip set' : 'Skip set'}
-                          title={setSkipped ? 'Undo skip' : 'Skip this set'}
-                          className={`p-2 rounded-md transition-colors ${
-                            setSkipped
-                              ? 'bg-orange-500/20 text-orange-400'
-                              : 'text-zinc-500 hover:text-orange-400 hover:bg-zinc-800'
-                          }`}
-                        >
-                          {setSkipped ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-                        </button>
-                      )}
-
-                      {/* Tappable log button / skipped state with last weight */}
-                      <div className="flex flex-col items-end">
-                        {setSkipped ? (
-                          <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-500/10 border border-orange-500/30">
-                            <Ban className="w-3.5 h-3.5 text-orange-400" />
-                            <span className="text-xs font-medium text-orange-400">Skipped</span>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              openWheelPicker(set.set_number, set.reps, set.rest_bracket)
-                            }}
-                            className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all active:scale-95 ${
-                              isLogged
-                                ? 'bg-green-500/20 border border-green-500/30'
-                                : 'bg-zinc-700/50 border border-zinc-600/50 hover:bg-zinc-700'
-                            }`}
-                          >
-                            {isStepsExercise ? (
-                              <div className="text-center min-w-[60px]">
-                                <span className={`font-bold text-sm ${isLogged ? 'text-green-400' : 'text-zinc-400'}`}>
-                                  {displaySteps ?? '—'}
-                                </span>
-                                <span className="text-zinc-500 text-[10px] ml-0.5">steps</span>
-                              </div>
-                            ) : (
-                              <>
-                                <div className="text-center min-w-[40px]">
-                                  <span className={`font-bold text-sm ${isLogged ? 'text-green-400' : 'text-zinc-400'}`}>
-                                    {displayWeight ?? '—'}
-                                  </span>
-                                  <span className="text-zinc-500 text-[10px] ml-0.5">kg</span>
-                                </div>
-                                <span className="text-zinc-600 text-xs">×</span>
-                                <div className="text-center min-w-[24px]">
-                                  <span className={`font-bold text-sm ${isLogged ? 'text-green-400' : 'text-zinc-400'}`}>
-                                    {displayReps ?? '—'}
-                                  </span>
-                                </div>
-                              </>
-                            )}
-                          </button>
-                        )}
-                        {hasPreviousData && (
-                          <span className="text-[9px] text-zinc-500 mt-0.5">Last week</span>
-                        )}
-                      </div>
-                    </div>
+                {historyLoading ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="w-4 h-4 animate-spin text-zinc-500" />
                   </div>
-                </div>
-              )
-            })}
-            
-            {notes && (
-              <div className="px-3 py-2 border-t border-zinc-800/50">
-                <p className="text-zinc-500 text-[10px]">{notes}</p>
+                ) : historySessions.length === 0 ? (
+                  <p className="text-[14px] text-zinc-500 py-2">
+                    No previous sessions logged for this exercise yet.
+                  </p>
+                ) : (
+                  <div>
+                    {historySessions.map((s) => {
+                      const dateStr = s.date
+                        ? new Date(s.date).toLocaleDateString(undefined, {
+                            weekday: 'short',
+                            day: 'numeric',
+                            month: 'short',
+                          })
+                        : 'Earlier'
+                      const bestSet = s.sets.reduce(
+                        (best, cur) =>
+                          cur.weight * cur.reps > best.weight * best.reps ? cur : best,
+                        s.sets[0]
+                      )
+                      return (
+                        <div
+                          key={s.workoutLogId}
+                          className="flex items-center justify-between gap-3 py-2.5 border-b border-white/10 last:border-b-0"
+                        >
+                          <span className="text-[13px] text-zinc-400 flex-shrink-0 w-24">
+                            {dateStr}
+                          </span>
+                          <div className="flex-1 flex flex-wrap gap-1.5 justify-end">
+                            {s.sets.map((set) => (
+                              <span
+                                key={set.setNumber}
+                                className={`px-2 py-0.5 rounded-full text-[13px] tabular-nums ${
+                                  set === bestSet
+                                    ? 'bg-yellow-400/15 text-yellow-400 font-semibold'
+                                    : 'bg-white/10 text-zinc-300'
+                                }`}
+                              >
+                                {set.weight}×{set.reps}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )}
+
+            {/* Sets */}
+            {isCardioExercise ? (
+              <div className="bg-white/[0.075] rounded-3xl mt-4 p-[18px]">
+                {cardioDone ? (
+                  <div className="flex items-center gap-3">
+                    <CircleCheck className="w-[22px] h-[22px] text-yellow-400 shrink-0" />
+                    <span className="flex-1 text-[17px] font-semibold text-white">Done</span>
+                    <button
+                      type="button"
+                      onClick={toggleCardioComplete}
+                      className={`${PILL} text-zinc-300`}
+                    >
+                      <RotateCcw className={pillIcon} />
+                      Undo
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={toggleCardioComplete} className={PRIMARY_BUTTON}>
+                    Mark complete
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="bg-white/[0.075] rounded-3xl mt-4 px-[18px] py-1.5">
+                {sets.length === 0 ? (
+                  <p className="py-3 text-[14px] text-zinc-500">Your coach hasn&apos;t added sets to this exercise yet.</p>
+                ) : (
+                  sets.map((set) =>
+                    set.set_number === activeSetNumber ? renderActiveSet(set) : renderSetRow(set)
+                  )
+                )}
+              </div>
+            )}
+
+            {/* Skipping the whole exercise lives under the sets, so the pill
+                row stays at three and fits on one line on any phone. */}
+            <div className="flex justify-center mt-2">
+              <button
+                type="button"
+                onClick={() => setShowSkipModal(true)}
+                className="h-10 px-3 inline-flex items-center gap-1.5 text-[13.5px] font-medium text-zinc-500 active:text-white"
+                title="Skip this exercise (e.g. injury, equipment, time)"
+              >
+                <Ban className="w-[14px] h-[14px]" />
+                Skip exercise
+              </button>
+            </div>
           </div>
+        ) : (
+          /* Compact row: done (yellow check, muted name) or still to do */
+          <button
+            type="button"
+            onClick={() => setUserExpanded(true)}
+            className="w-full min-h-[56px] bg-white/[0.075] rounded-3xl px-5 py-3.5 flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
+            aria-expanded="false"
+          >
+            {allDone && <CircleCheck className="w-[22px] h-[22px] text-yellow-400 shrink-0" />}
+            <span
+              className={`flex-1 min-w-0 text-[15px] leading-snug line-clamp-2 break-words ${
+                allDone ? 'text-zinc-400' : 'text-white font-medium'
+              }`}
+            >
+              {currentExerciseName}
+            </span>
+            {partial ? (
+              <span className="text-[13px] text-zinc-400 shrink-0 tabular-nums">
+                {doneCount} of {sets.length} sets
+              </span>
+            ) : compactSummary ? (
+              <span className="text-[13px] text-zinc-500 shrink-0 tabular-nums">{compactSummary}</span>
+            ) : null}
+          </button>
         )}
       </div>
       
@@ -1350,27 +1526,6 @@ function ExerciseCardInner({
           onClose={() => setShowSkipModal(false)}
         />
       )}
-      
-      {/* Wheel Picker Modal */}
-      {(() => {
-        const prevValues = getPreviousSetValues(wheelPicker.setNumber)
-        return (
-          <WheelPicker
-            isOpen={wheelPicker.open}
-            onClose={() => setWheelPicker({ open: false, setNumber: 0, targetReps: '', mode: 'weight-reps' })}
-            onConfirm={handleWheelPickerConfirm}
-            initialWeight={prevValues?.weight_kg}
-            initialReps={prevValues?.reps_completed}
-            initialSteps={prevValues?.steps_completed}
-            targetReps={wheelPicker.targetReps}
-            targetSteps={wheelPicker.targetReps}
-            suggestedWeight={calculatedWeight}
-            exerciseName={currentExerciseName}
-            setNumber={wheelPicker.setNumber}
-            mode={wheelPicker.mode}
-          />
-        )
-      })()}
       
       {/* PR Celebration */}
       <PRCelebration

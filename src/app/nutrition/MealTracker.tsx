@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, Utensils, X } from 'lucide-react'
+import { Camera, Check, History, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
 import { compressImage } from '@/app/lib/imageUtils'
 import { MAX_ITEMS, cleanItems, cleanMealName, clip, sumItems } from '@/app/lib/meal-items'
@@ -387,11 +387,8 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
   if (status === 'error') {
     return (
-      <section>
-        <SectionTitle />
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-zinc-400 text-sm">
-          Meal tracking isn&apos;t available right now. Pull down to refresh, or try again later.
-        </div>
+      <section className="rounded-3xl bg-white/[0.075] p-5 text-zinc-400 text-sm">
+        Meal tracking isn&apos;t available right now. Pull down to refresh, or try again later.
       </section>
     )
   }
@@ -399,43 +396,54 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   return (
     <>
       <section>
-        <SectionTitle />
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-          {status === 'loading' ? (
-            <div className="h-28 flex items-center justify-center">
-              <Loader2 className="w-6 h-6 text-zinc-600 animate-spin" />
-            </div>
-          ) : target && target.calories > 0 ? (
-            <RemainingView eaten={eaten} target={target} />
-          ) : (
-            <EatenOnlyView eaten={eaten} />
-          )}
+        {status === 'loading' ? (
+          <div className="h-[206px] flex items-center justify-center">
+            <Loader2 className="w-6 h-6 text-zinc-600 animate-spin" />
+          </div>
+        ) : target && target.calories > 0 ? (
+          <RemainingView eaten={eaten} target={target} />
+        ) : (
+          <EatenOnlyView eaten={eaten} />
+        )}
 
+        <div className="mt-6 flex gap-2.5">
           <button
             onClick={openAdd}
             disabled={status !== 'ready'}
-            className="mt-5 w-full flex items-center justify-center gap-2 bg-yellow-400 text-black py-3 rounded-xl font-semibold disabled:opacity-50"
+            className="flex-1 h-14 flex items-center justify-center gap-2 bg-yellow-400 text-black rounded-full font-semibold text-[17px] active:scale-[0.98] transition-transform disabled:opacity-50"
           >
             <Camera className="w-5 h-5" />
             Add a meal
           </button>
+          {status === 'ready' && saved.length > 0 && (
+            <a
+              href="#my-meals"
+              aria-label="My meals"
+              className="w-14 h-14 shrink-0 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-95 transition-transform"
+            >
+              <History className="w-5 h-5" />
+            </a>
+          )}
         </div>
       </section>
 
       {status === 'ready' && logs.length > 0 && (
         <section>
-          <h3 className="text-base font-semibold text-white mb-3">Eaten today</h3>
-          <ul className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+          <div className="flex items-baseline justify-between px-1 mb-3">
+            <h3 className="text-[17px] font-semibold text-white">Eaten today</h3>
+            <span className="text-sm text-zinc-400 tabular-nums">{r(eaten.calories).toLocaleString()} cal</span>
+          </div>
+          <ul className="space-y-2">
             {logs.map((log) => (
-              <li key={log.id} className="flex items-center gap-3 px-4 py-3">
+              <li key={log.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.075] pl-4 pr-2 py-3.5">
                 <div className="flex-1 min-w-0">
-                  <p className="text-white truncate">{log.name}</p>
-                  <p className="text-zinc-500 text-xs tabular-nums">{macroLine(log)}</p>
+                  <p className="text-[15px] font-medium text-white truncate">{log.name}</p>
+                  <p className="text-zinc-500 text-[13px] tabular-nums mt-0.5">{macroLine(log)}</p>
                 </div>
                 <button
                   onClick={() => removeLog(log)}
                   aria-label={`Remove ${log.name}`}
-                  className="p-2 -mr-2 text-zinc-600 hover:text-red-400"
+                  className="p-2.5 text-zinc-600 hover:text-red-400"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -446,22 +454,22 @@ export default function MealTracker({ target }: { target: Macros | null }) {
       )}
 
       {status === 'ready' && (
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-base font-semibold text-white">My meals</h3>
-            {saved.length > 0 && <span className="text-zinc-500 text-xs">Tap + to log it again</span>}
+        <section id="my-meals" className="scroll-mt-20">
+          <div className="flex items-baseline justify-between px-1 mb-3">
+            <h3 className="text-[17px] font-semibold text-white">My meals</h3>
+            {saved.length > 0 && <span className="text-zinc-500 text-[13px]">Tap + to log it again</span>}
           </div>
           {saved.length === 0 ? (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-zinc-500 text-sm">
+            <div className="rounded-2xl bg-white/[0.075] p-4 text-zinc-500 text-sm">
               Meals you log with a photo are saved here, so next time it&apos;s one tap.
             </div>
           ) : (
-            <ul className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+            <ul className="rounded-3xl bg-white/[0.075] divide-y divide-white/10">
               {saved.map((meal) => (
-                <li key={meal.id} className="flex items-center gap-2 px-4 py-3">
+                <li key={meal.id} className="flex items-center gap-2 pl-4 pr-3 py-3">
                   <div className="flex-1 min-w-0">
-                    <p className="text-white truncate">{meal.name}</p>
-                    <p className="text-zinc-500 text-xs tabular-nums">{macroLine(meal)}</p>
+                    <p className="text-[15px] font-medium text-white truncate">{meal.name}</p>
+                    <p className="text-zinc-500 text-[13px] tabular-nums mt-0.5">{macroLine(meal)}</p>
                   </div>
                   <button
                     onClick={() => removeSaved(meal)}
@@ -474,14 +482,14 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     onClick={() => tick(meal)}
                     disabled={busyIds.has(meal.id)}
                     aria-label={`Log ${meal.name} today`}
-                    className="w-10 h-10 rounded-full bg-yellow-400/10 text-yellow-400 flex items-center justify-center hover:bg-yellow-400/20 disabled:opacity-60"
+                    className="w-10 h-10 rounded-full bg-yellow-400 text-black flex items-center justify-center active:scale-95 transition-transform disabled:opacity-60"
                   >
                     {busyIds.has(meal.id) ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : justLogged === meal.id ? (
-                      <Check className="w-5 h-5" />
+                      <Check className="w-5 h-5" strokeWidth={2.6} />
                     ) : (
-                      <Plus className="w-5 h-5" />
+                      <Plus className="w-5 h-5" strokeWidth={2.4} />
                     )}
                   </button>
                 </li>
@@ -490,10 +498,10 @@ export default function MealTracker({ target }: { target: Macros | null }) {
           )}
 
           {consented && (
-            <p className="text-zinc-600 text-xs mt-3">
+            <p className="text-zinc-500 text-[13px] mt-3 px-1">
               Photo estimates are on. Photos aren&apos;t stored.
               {photosLeft !== null && photosLeft < 10 && ` ${photosLeft} left today.`}{' '}
-              <button onClick={turnOff} className="underline hover:text-zinc-400">Turn off</button>
+              <button onClick={turnOff} className="underline hover:text-zinc-300">Turn off</button>
             </p>
           )}
         </section>
@@ -744,81 +752,79 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   )
 }
 
-function SectionTitle() {
+function CalorieRing({ percent, children }: { percent: number; children: React.ReactNode }) {
+  const size = 206
+  const stroke = 16
+  const radius = (size - stroke) / 2
+  const c = 2 * Math.PI * radius
+  const p = Math.max(0, Math.min(100, percent))
   return (
-    <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-      <Utensils className="w-5 h-5 text-yellow-400" />
-      Today
-    </h2>
+    <div className="relative mx-auto" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="#facc15"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${(c * p) / 100} ${c}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
+    </div>
   )
 }
 
 function RemainingView({ eaten, target }: { eaten: Macros; target: Macros }) {
   const left = r(target.calories - eaten.calories)
-  const pct = Math.min(100, (eaten.calories / target.calories) * 100)
   return (
     <>
-      <div className="flex items-end justify-between mb-3">
-        <div>
-          <div className={`text-3xl font-bold tabular-nums ${left < 0 ? 'text-red-400' : 'text-white'}`}>
-            {Math.abs(left)}
-          </div>
-          <p className="text-zinc-400 text-sm">{left < 0 ? 'calories over' : 'calories left'}</p>
-        </div>
-        <p className="text-zinc-500 text-sm text-right tabular-nums">
-          {r(eaten.calories)} eaten
-          <br />
-          of {r(target.calories)}
-        </p>
-      </div>
-      <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full ${left < 0 ? 'bg-red-400' : 'bg-yellow-400'}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <div className="grid grid-cols-3 gap-3 mt-4">
-        <MacroLeft label="Protein" eaten={eaten.protein} target={target.protein} tone="blue" />
-        <MacroLeft label="Carbs" eaten={eaten.carbs} target={target.carbs} tone="yellow" />
-        <MacroLeft label="Fats" eaten={eaten.fats} target={target.fats} tone="red" />
+      <CalorieRing percent={(eaten.calories / target.calories) * 100}>
+        <span className={`text-[42px] font-extrabold tracking-tight tabular-nums leading-none ${left < 0 ? 'text-red-400' : 'text-white'}`}>
+          {Math.abs(left).toLocaleString()}
+        </span>
+        <span className="text-sm text-zinc-400 mt-2 tabular-nums">
+          {left < 0 ? `over ${r(target.calories).toLocaleString()}` : `left of ${r(target.calories).toLocaleString()}`}
+        </span>
+      </CalorieRing>
+      <div className="grid grid-cols-3 gap-3.5 mt-7 px-2">
+        <MacroLeft label="protein" eaten={eaten.protein} target={target.protein} />
+        <MacroLeft label="carbs" eaten={eaten.carbs} target={target.carbs} />
+        <MacroLeft label="fat" eaten={eaten.fats} target={target.fats} />
       </div>
     </>
   )
 }
 
-const TONES = {
-  blue: { bg: 'bg-blue-500/10', text: 'text-blue-400', bar: 'bg-blue-400' },
-  yellow: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', bar: 'bg-yellow-400' },
-  red: { bg: 'bg-red-500/10', text: 'text-red-400', bar: 'bg-red-400' },
-}
-
-function MacroLeft({ label, eaten, target, tone }: { label: string; eaten: number; target: number; tone: keyof typeof TONES }) {
-  const t = TONES[tone]
+function MacroLeft({ label, eaten, target }: { label: string; eaten: number; target: number }) {
   const left = r(target - eaten)
   const pct = target > 0 ? Math.min(100, (eaten / target) * 100) : 0
   return (
-    <div className={`${t.bg} rounded-xl p-3 text-center`}>
-      <div className="text-lg font-bold text-white tabular-nums">{Math.abs(left)}g</div>
-      <p className={`${t.text} text-xs`}>{label} {left < 0 ? 'over' : 'left'}</p>
-      <div className="h-1 bg-zinc-800 rounded-full overflow-hidden mt-2">
-        <div className={`h-full ${t.bar}`} style={{ width: `${pct}%` }} />
+    <div>
+      <div className="h-[5px] bg-white/10 rounded-full overflow-hidden">
+        <div className={`h-full rounded-full ${left < 0 ? 'bg-red-400' : 'bg-yellow-400'}`} style={{ width: `${pct}%` }} />
       </div>
+      <div className="text-[19px] font-bold text-white tabular-nums mt-2.5">{Math.abs(left)} g</div>
+      <p className="text-[13px] text-zinc-400">{label} {left < 0 ? 'over' : 'left'}</p>
     </div>
   )
 }
 
 function EatenOnlyView({ eaten }: { eaten: Macros }) {
   return (
-    <>
-      <div className="text-3xl font-bold text-white tabular-nums">{r(eaten.calories)}</div>
-      <p className="text-zinc-400 text-sm">calories eaten today</p>
-      <p className="text-zinc-500 text-sm mt-2 tabular-nums">
-        Protein {r(eaten.protein)}g · Carbs {r(eaten.carbs)}g · Fats {r(eaten.fats)}g
+    <div className="text-center py-4">
+      <div className="text-[42px] font-extrabold tracking-tight text-white tabular-nums leading-none">{r(eaten.calories).toLocaleString()}</div>
+      <p className="text-zinc-400 text-sm mt-2">calories eaten today</p>
+      <p className="text-zinc-500 text-[13px] mt-2 tabular-nums">
+        Protein {r(eaten.protein)} g, carbs {r(eaten.carbs)} g, fat {r(eaten.fats)} g
       </p>
-      <Link href="/nutrition/calculator" className="text-yellow-400 text-sm mt-3 inline-block hover:underline">
+      <Link href="/nutrition/calculator" className="text-yellow-400 text-sm mt-3 inline-block">
         Create a plan to see what&apos;s left
       </Link>
-    </>
+    </div>
   )
 }
 

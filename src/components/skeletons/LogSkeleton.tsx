@@ -9,7 +9,7 @@
  */
 export default function LogSkeleton() {
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       {/* Sticky header: title + date pickers */}
       <div className="sticky top-0 z-20 bg-black/95 backdrop-blur-lg border-b border-zinc-800">
         <div className="flex items-center gap-3 px-4 py-3">

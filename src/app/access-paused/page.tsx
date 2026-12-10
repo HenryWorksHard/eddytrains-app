@@ -16,7 +16,7 @@ export default function AccessPausedPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center px-6">
+    <div className="min-h-screen flex items-center justify-center px-6">
       <div className="max-w-md w-full">
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
           <div className="mx-auto w-16 h-16 rounded-full bg-orange-500/15 flex items-center justify-center mb-6">

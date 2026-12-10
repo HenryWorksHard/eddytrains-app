@@ -19,6 +19,32 @@ const SAVED_COLUMNS = 'id, name, calories, protein, carbs, fats, items, times_lo
  * The day's logged meals, the caller's saved meals, whether they have allowed
  * photo analysis, and how many photos they have left in the rolling 24 hours.
  */
+type PlanRow = {
+  created_by_type: string | null
+  custom_calories: number | null
+  custom_protein: number | null
+  custom_carbs: number | null
+  custom_fats: number | null
+  nutrition_plans: { calories: number | null; protein: number | null; carbs: number | null; fats: number | null }
+    | { calories: number | null; protein: number | null; carbs: number | null; fats: number | null }[] | null
+}
+
+/** The active daily target, coach's plan first, or null when there isn't one. */
+function planTarget(rows: PlanRow[] | null) {
+  if (!rows?.length) return null
+  const row = rows.find((r) => r.created_by_type === 'trainer') ?? rows.find((r) => r.created_by_type === 'client')
+  if (!row) return null
+  const base = Array.isArray(row.nutrition_plans) ? row.nutrition_plans[0] : row.nutrition_plans
+  const calories = Number(row.custom_calories || base?.calories || 0)
+  if (!calories) return null
+  return {
+    calories,
+    protein: Number(row.custom_protein || base?.protein || 0),
+    carbs: Number(row.custom_carbs || base?.carbs || 0),
+    fats: Number(row.custom_fats || base?.fats || 0),
+  }
+}
+
 export async function GET(request: NextRequest) {
   const caller = await requireMealLogCaller()
   if (caller instanceof NextResponse) return caller
@@ -28,7 +54,7 @@ export async function GET(request: NextRequest) {
   if (!day) return NextResponse.json({ error: 'bad_day' }, { status: 400 })
 
   const since = new Date(Date.now() - 86_400_000).toISOString()
-  const [logs, saved, used] = await Promise.all([
+  const [logs, saved, used, plans] = await Promise.all([
     admin.from('meal_logs').select(LOG_COLUMNS)
       .eq('client_id', userId).eq('logged_on', day)
       .order('created_at', { ascending: true }),
@@ -39,6 +65,11 @@ export async function GET(request: NextRequest) {
       .limit(100),
     admin.from('meal_ai_requests').select('id', { count: 'exact', head: true })
       .eq('client_id', userId).gte('created_at', since),
+    // The daily target, for screens other than /nutrition (the home tile).
+    // Same rule as the nutrition page: the coach's plan wins over the client's own.
+    admin.from('client_nutrition')
+      .select('created_by_type, custom_calories, custom_protein, custom_carbs, custom_fats, nutrition_plans (calories, protein, carbs, fats)')
+      .eq('client_id', userId).eq('is_active', true),
   ])
 
   if (logs.error || saved.error || used.error) {
@@ -48,6 +79,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     day,
+    target: planTarget(plans.error ? null : (plans.data as PlanRow[] | null)),
     logs: (logs.data ?? []).map(toMealRow),
     saved: (saved.data ?? []).map(toMealRow),
     consented: !!caller.consentedAt,

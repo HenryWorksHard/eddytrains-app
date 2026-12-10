@@ -36,7 +36,7 @@ export default function ProgressPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       <PageHeader title="Progress" />
       <ProgressClient
         oneRMs={data.oneRMs}
