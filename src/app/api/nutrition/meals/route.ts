@@ -4,6 +4,7 @@ import {
   cleanItems,
   cleanMealName,
   parseDay,
+  readBody,
   requireMealLogCaller,
   sumItems,
   toMealRow,
@@ -70,12 +71,8 @@ export async function POST(request: NextRequest) {
   if (caller instanceof NextResponse) return caller
   const { admin, userId } = caller
 
-  let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'bad_request' }, { status: 400 })
-  }
+  const body = await readBody(request)
+  if (!body) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
 
   const day = parseDay(body.day)
   if (!day) return NextResponse.json({ error: 'bad_day' }, { status: 400 })

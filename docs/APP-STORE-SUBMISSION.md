@@ -488,10 +488,11 @@ Why it is held: the iOS app loads the live site, so merging this puts it in
 front of a reviewer mid-review without the disclosures below. Ship it in this
 order, after 1.0 is approved:
 
-1. Apply `supabase/migrations/20261210_ai_meal_log.sql` to production. It is
-   additive: three new tables, RLS on with no policies, and one nullable
-   column on `profiles`.
-2. Set `ANTHROPIC_API_KEY` in the Vercel production env, then merge. The
+1. Done 2026-12-10: `supabase/migrations/20261210_ai_meal_log.sql` is
+   applied to production (three new tables, RLS on with no policies, one
+   nullable column on `profiles`). Nothing reads it until the merge.
+2. Done 2026-12-10: `ANTHROPIC_API_KEY` is set in Vercel for Production and
+   for the `feat/ai-meal-log` preview only. What is left is the merge. The
    privacy policy update ships in the same deploy.
 3. App Store Connect, App Privacy: Photos (User Content) and Health & Fitness
    are already declared, which covers meal photos and meal logs, so no new

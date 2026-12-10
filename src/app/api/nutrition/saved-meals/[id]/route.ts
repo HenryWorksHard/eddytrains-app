@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireMealLogCaller } from '@/app/lib/meal-log'
+import { isUuid, requireMealLogCaller } from '@/app/lib/meal-log'
 
 /**
  * DELETE /api/nutrition/saved-meals/[id]: remove a meal from "My meals".
@@ -13,6 +13,7 @@ export async function DELETE(
   const caller = await requireMealLogCaller()
   if (caller instanceof NextResponse) return caller
   const { id } = await params
+  if (!isUuid(id)) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
 
   const { error, count } = await caller.admin
     .from('saved_meals')

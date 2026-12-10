@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextRequest, NextResponse } from 'next/server'
 import { MAX_PHOTOS, estimateMeal, type ImageMediaType } from '@/app/lib/meal-ai'
-import { DAILY_PHOTO_LIMIT, requireMealLogCaller, sumItems } from '@/app/lib/meal-log'
+import { clip } from '@/app/lib/meal-items'
+import { DAILY_PHOTO_LIMIT, readBody, requireMealLogCaller, sumItems } from '@/app/lib/meal-log'
 
 // The model call is bounded at 50s in meal-ai; leave headroom for the rest.
 export const maxDuration = 60
@@ -31,12 +32,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'consent_required' }, { status: 403 })
   }
 
-  let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'bad_request' }, { status: 400 })
-  }
+  const body = await readBody(request)
+  if (!body) return NextResponse.json({ error: 'bad_request' }, { status: 400 })
 
   const raw: unknown[] = Array.isArray(body.images)
     ? body.images
@@ -55,32 +52,43 @@ export async function POST(request: NextRequest) {
   if (images.length === 0 || images.length > MAX_PHOTOS || totalLength > MAX_TOTAL_BASE64) {
     return NextResponse.json({ error: 'bad_image' }, { status: 400 })
   }
-  const note = typeof body.note === 'string' ? body.note.replace(/\s+/g, ' ').trim().slice(0, 500) : ''
+  const note = typeof body.note === 'string' ? clip(body.note.replace(/\s+/g, ' ').trim(), 500) : ''
 
-  // Rolling 24-hour cap per client. Counted before the call so a burst of
-  // parallel requests can't all slip under it.
+  // Rolling 24-hour cap per client. The request is recorded first and then
+  // counted, this one included, so each of a burst of parallel requests sees
+  // the others and they can't all slip under the cap. One that lands over the
+  // cap is deleted again, so it doesn't count against the client.
+  const { data: requestRow, error: insertError } = await admin
+    .from('meal_ai_requests')
+    .insert({ client_id: userId })
+    .select('id')
+    .single()
+  if (insertError || !requestRow) {
+    console.error('[analyze] request insert failed:', insertError?.message)
+    return NextResponse.json({ error: 'unavailable' }, { status: 503 })
+  }
+  const discard = async () => {
+    const { error } = await admin.from('meal_ai_requests').delete().eq('id', requestRow.id)
+    if (error) console.error('[analyze] discard failed:', error.message)
+  }
+
   const since = new Date(Date.now() - 86_400_000).toISOString()
   const { count, error: countError } = await admin
     .from('meal_ai_requests')
     .select('id', { count: 'exact', head: true })
     .eq('client_id', userId)
     .gte('created_at', since)
-  if (countError) {
-    console.error('[analyze] limit check failed:', countError.message)
+  if (countError || count === null) {
+    console.error('[analyze] limit check failed:', countError?.message)
+    await discard()
     return NextResponse.json({ error: 'unavailable' }, { status: 503 })
   }
-  if ((count ?? 0) >= DAILY_PHOTO_LIMIT) {
+  if (count > DAILY_PHOTO_LIMIT) {
+    await discard()
     return NextResponse.json({ error: 'limit', limit: DAILY_PHOTO_LIMIT }, { status: 429 })
   }
 
-  const { data: requestRow } = await admin
-    .from('meal_ai_requests')
-    .insert({ client_id: userId })
-    .select('id')
-    .single()
-
   const record = async (ok: boolean, usage: { input: number; output: number } | null) => {
-    if (!requestRow) return
     await admin.from('meal_ai_requests')
       .update({ ok, input_tokens: usage?.input ?? null, output_tokens: usage?.output ?? null })
       .eq('id', requestRow.id)
@@ -108,7 +116,7 @@ export async function POST(request: NextRequest) {
       totals: sumItems(estimate.items),
       confidence: estimate.confidence,
       assumptions: estimate.assumptions,
-      photosLeft: Math.max(0, DAILY_PHOTO_LIMIT - (count ?? 0) - 1),
+      photosLeft: Math.max(0, DAILY_PHOTO_LIMIT - count),
     })
   } catch (err) {
     await record(false, null)

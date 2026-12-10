@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, Utensils, X } from 'lucide-react'
 import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
 import { compressImage } from '@/app/lib/imageUtils'
+import { MAX_ITEMS, cleanItems, cleanMealName, clip, sumItems } from '@/app/lib/meal-items'
 import { hapticNotify, pickImage } from '@/lib/native'
 
 /**
@@ -83,6 +84,29 @@ function macroLine(m: Macros): string {
   return `${r(m.calories)} kcal · P ${r(m.protein)}g · C ${r(m.carbs)}g · F ${r(m.fats)}g`
 }
 
+/**
+ * The JSON object an API route answered with, or null. When the session has
+ * expired the middleware redirects to /login and fetch follows it to a 200
+ * HTML page, so a redirect or a body that isn't a JSON object is a failure.
+ */
+async function readJson(res: Response): Promise<Record<string, unknown> | null> {
+  if (res.redirected) return null
+  const data: unknown = await res.json().catch(() => null)
+  return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : null
+}
+
+/** Items as they'll be logged: a blank name becomes "Item" instead of the item being dropped. */
+function itemsToLog(items: Item[]): Item[] {
+  return items.map((i) => (i.name.trim() ? i : { ...i, name: 'Item' }))
+}
+
+/** Puts a row back where it was after a failed delete, unless it's already there. */
+function putBack<T extends { id: string }>(list: T[], row: T, index: number): T[] {
+  if (list.some((x) => x.id === row.id)) return list
+  const at = index < 0 ? list.length : index
+  return [...list.slice(0, at), row, ...list.slice(at)]
+}
+
 export default function MealTracker({ target }: { target: Macros | null }) {
   const [day, setDay] = useState(localDay)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -98,16 +122,22 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [sheetError, setSheetError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [busyId, setBusyId] = useState<string | null>(null)
+  // Saved meals being logged right now. The ref is the guard, so a second tap
+  // before the re-render can't log the same meal twice; the state drives the
+  // spinners.
+  const inFlight = useRef(new Set<string>())
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const [justLogged, setJustLogged] = useState<string | null>(null)
 
   const load = useCallback(async (forDay: string) => {
     try {
       const res = await apiFetch(`/api/nutrition/meals?day=${forDay}`)
-      if (!res.ok) throw new Error(String(res.status))
-      const data = await res.json()
-      setLogs(data.logs ?? [])
-      setSaved(data.saved ?? [])
+      const data = await readJson(res)
+      if (!res.ok || !data || !Array.isArray(data.logs) || !Array.isArray(data.saved)) {
+        throw new Error(String(res.status))
+      }
+      setLogs(data.logs)
+      setSaved(data.saved)
       setConsented(!!data.consented)
       setPhotosLeft(typeof data.photosLeft === 'number' ? data.photosLeft : null)
       setStatus('ready')
@@ -145,7 +175,8 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   }
 
   const eaten = useMemo(() => total(logs), [logs])
-  const draftTotals = useMemo(() => total(draft?.items ?? []), [draft])
+  // Worked out exactly as the server will, so the Total shown is what gets logged.
+  const draftTotals = useMemo(() => sumItems(cleanItems(itemsToLog(draft?.items ?? []))), [draft])
 
   const closeSheet = () => {
     setStep('closed')
@@ -165,7 +196,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     setSaving(true)
     try {
       const res = await apiPost('/api/nutrition/ai-consent')
-      if (!res.ok) throw new Error(String(res.status))
+      if (!res.ok || !(await readJson(res))) throw new Error(String(res.status))
       setConsented(true)
       setStep('photo')
     } catch {
@@ -176,8 +207,14 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   }
 
   const turnOff = async () => {
-    const res = await apiDelete('/api/nutrition/ai-consent')
-    if (res.ok) setConsented(false)
+    try {
+      const res = await apiDelete('/api/nutrition/ai-consent')
+      if (!res.ok || !(await readJson(res))) throw new Error(String(res.status))
+      setConsented(false)
+    } catch {
+      hapticNotify('error')
+      alert(ERRORS.save_failed)
+    }
   }
 
   const addPhoto = async () => {
@@ -219,27 +256,25 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         return
       }
       const res = await apiPost('/api/nutrition/meals/analyze', { images, note })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        if (data.error === 'consent_required') {
+      const data: Record<string, unknown> = (await readJson(res)) ?? {}
+      if (!res.ok || !Array.isArray(data.items)) {
+        const error = typeof data.error === 'string' ? data.error : ''
+        if (error === 'consent_required') {
           setConsented(false)
           setStep('consent')
           return
         }
-        setSheetError(
-          data.error === 'not_food'
-            ? `That doesn't look like food.${data.message ? ` ${data.message}` : ''}`
-            : ERRORS[data.error] ?? ERRORS.failed,
-        )
+        const message = typeof data.message === 'string' && data.message ? ` ${data.message}` : ''
+        setSheetError(error === 'not_food' ? `That doesn't look like food.${message}` : ERRORS[error] ?? ERRORS.failed)
         setStep('photo')
         hapticNotify('error')
         return
       }
       setDraft({
-        name: data.name,
+        name: typeof data.name === 'string' ? data.name : '',
         items: data.items,
-        confidence: data.confidence,
-        assumptions: data.assumptions ?? '',
+        confidence: data.confidence === 'high' || data.confidence === 'low' ? data.confidence : 'medium',
+        assumptions: typeof data.assumptions === 'string' ? data.assumptions : '',
         save: true,
       })
       if (typeof data.photosLeft === 'number') setPhotosLeft(data.photosLeft)
@@ -252,29 +287,44 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     }
   }
 
-  const upsertSaved = (meal: SavedMeal | null) => {
-    if (!meal) return
+  const upsertSaved = (meal: SavedMeal | null | undefined) => {
+    if (!meal?.id) return
     setSaved((list) => [meal, ...list.filter((m) => m.id !== meal.id)])
+  }
+
+  // The app can sit open past midnight, so each log goes against the device's
+  // day at the moment it's made. On a new day the page moves to that day and
+  // reloads it, which brings in the meal just logged. load runs here as well
+  // as from the effect in case the day had already rolled over mid-request.
+  const showLogged = (loggedOn: string, log: MealLog) => {
+    if (loggedOn === day) {
+      setLogs((list) => [...list, log])
+      return
+    }
+    setDay(loggedOn)
+    load(loggedOn)
   }
 
   const logDraft = async () => {
     if (!draft) return
-    const items = draft.items.filter((i) => i.name.trim())
+    const items = itemsToLog(draft.items)
     if (!draft.name.trim() || items.length === 0) return
+    const today = localDay()
     setSaving(true)
     setSheetError(null)
     try {
       const res = await apiPost('/api/nutrition/meals', {
-        day,
+        day: today,
         name: draft.name,
         items,
         source: 'ai',
         save: draft.save,
       })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || String(res.status))
-      setLogs((list) => [...list, data.log])
-      upsertSaved(data.saved)
+      const data = await readJson(res)
+      const log = data?.log as MealLog | undefined
+      if (!res.ok || !log?.id) throw new Error(String(res.status))
+      showLogged(today, log)
+      upsertSaved(data?.saved as SavedMeal | null | undefined)
       hapticNotify('success')
       closeSheet()
     } catch {
@@ -286,13 +336,17 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   }
 
   const tick = async (meal: SavedMeal) => {
-    setBusyId(meal.id)
+    if (inFlight.current.has(meal.id)) return
+    inFlight.current.add(meal.id)
+    setBusyIds(new Set(inFlight.current))
+    const today = localDay()
     try {
-      const res = await apiPost('/api/nutrition/meals', { day, savedMealId: meal.id })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || String(res.status))
-      setLogs((list) => [...list, data.log])
-      upsertSaved(data.saved)
+      const res = await apiPost('/api/nutrition/meals', { day: today, savedMealId: meal.id })
+      const data = await readJson(res)
+      const log = data?.log as MealLog | undefined
+      if (!res.ok || !log?.id) throw new Error(String(res.status))
+      showLogged(today, log)
+      upsertSaved(data?.saved as SavedMeal | null | undefined)
       setJustLogged(meal.id)
       setTimeout(() => setJustLogged((id) => (id === meal.id ? null : id)), 1500)
       hapticNotify('success')
@@ -300,28 +354,36 @@ export default function MealTracker({ target }: { target: Macros | null }) {
       hapticNotify('error')
       alert(ERRORS.save_failed)
     } finally {
-      setBusyId(null)
+      inFlight.current.delete(meal.id)
+      setBusyIds(new Set(inFlight.current))
     }
   }
 
+  // On a failed delete only the removed row goes back, so anything logged or
+  // removed in the meantime isn't undone.
   const removeLog = async (log: MealLog) => {
-    const before = logs
+    const index = logs.findIndex((l) => l.id === log.id)
     setLogs((list) => list.filter((l) => l.id !== log.id))
     const res = await apiDelete(`/api/nutrition/meals/${log.id}`).catch(() => null)
-    if (!res?.ok) setLogs(before)
+    if (!res?.ok || !(await readJson(res))) setLogs((list) => putBack(list, log, index))
   }
 
   const removeSaved = async (meal: SavedMeal) => {
     if (!window.confirm(`Remove "${meal.name}" from My meals? Days you already logged it stay as they are.`)) return
-    const before = saved
+    const index = saved.findIndex((m) => m.id === meal.id)
     setSaved((list) => list.filter((m) => m.id !== meal.id))
     const res = await apiDelete(`/api/nutrition/saved-meals/${meal.id}`).catch(() => null)
-    if (!res?.ok) setSaved(before)
+    if (!res?.ok || !(await readJson(res))) setSaved((list) => putBack(list, meal, index))
   }
 
   const updateItem = (index: number, patch: Partial<Item>) => {
     setDraft((d) => d && { ...d, items: d.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) })
   }
+
+  // The server updates a saved meal with the same name rather than adding a
+  // second one, matched the same way, so the review step says so first.
+  const draftKey = draft ? cleanMealName(draft.name).toLowerCase() : ''
+  const updatesSaved = draftKey !== '' && saved.some((m) => m.name.toLowerCase() === draftKey)
 
   if (status === 'error') {
     return (
@@ -410,11 +472,11 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   </button>
                   <button
                     onClick={() => tick(meal)}
-                    disabled={busyId === meal.id}
+                    disabled={busyIds.has(meal.id)}
                     aria-label={`Log ${meal.name} today`}
                     className="w-10 h-10 rounded-full bg-yellow-400/10 text-yellow-400 flex items-center justify-center hover:bg-yellow-400/20 disabled:opacity-60"
                   >
-                    {busyId === meal.id ? (
+                    {busyIds.has(meal.id) ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : justLogged === meal.id ? (
                       <Check className="w-5 h-5" />
@@ -532,7 +594,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   <span className="text-zinc-400 text-sm">Note (optional)</span>
                   <textarea
                     value={note}
-                    onChange={(e) => setNote(e.target.value.slice(0, 500))}
+                    onChange={(e) => setNote(clip(e.target.value, 500))}
                     disabled={step === 'analyzing'}
                     rows={3}
                     placeholder="Anything the photos can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
@@ -568,7 +630,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   <span className="text-zinc-400 text-sm">Meal name</span>
                   <input
                     value={draft.name}
-                    onChange={(e) => setDraft({ ...draft, name: e.target.value.slice(0, 120) })}
+                    onChange={(e) => setDraft({ ...draft, name: clip(e.target.value, 120) })}
                     className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-base text-white"
                   />
                 </label>
@@ -580,13 +642,13 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                         <div className="flex-1 min-w-0">
                           <input
                             value={item.name}
-                            onChange={(e) => updateItem(index, { name: e.target.value.slice(0, 80) })}
+                            onChange={(e) => updateItem(index, { name: clip(e.target.value, 80) })}
                             placeholder="Food"
                             className="w-full bg-transparent text-base text-white font-medium focus:outline-none"
                           />
                           <input
                             value={item.portion}
-                            onChange={(e) => updateItem(index, { portion: e.target.value.slice(0, 80) })}
+                            onChange={(e) => updateItem(index, { portion: clip(e.target.value, 80) })}
                             placeholder="Portion"
                             className="w-full bg-transparent text-sm text-zinc-500 focus:outline-none"
                           />
@@ -607,17 +669,19 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                       </div>
                     </div>
                   ))}
-                  <button
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        items: [...draft.items, { name: '', portion: '', calories: 0, protein: 0, carbs: 0, fats: 0 }],
-                      })
-                    }
-                    className="text-yellow-400 text-sm flex items-center gap-1"
-                  >
-                    <Plus className="w-4 h-4" /> Add an item
-                  </button>
+                  {draft.items.length < MAX_ITEMS && (
+                    <button
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          items: [...draft.items, { name: '', portion: '', calories: 0, protein: 0, carbs: 0, fats: 0 }],
+                        })
+                      }
+                      className="text-yellow-400 text-sm flex items-center gap-1"
+                    >
+                      <Plus className="w-4 h-4" /> Add an item
+                    </button>
+                  )}
                 </div>
 
                 <div className="bg-zinc-900 rounded-xl px-4 py-3 flex items-center justify-between">
@@ -646,6 +710,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   />
                   Save to My meals for next time
                 </label>
+                {draft.save && updatesSaved && (
+                  <p className="text-zinc-500 text-xs -mt-2 pl-8">Updates your saved meal with this name.</p>
+                )}
 
                 {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
 
@@ -662,7 +729,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   </button>
                   <button
                     onClick={logDraft}
-                    disabled={saving || !draft.name.trim() || !draft.items.some((i) => i.name.trim())}
+                    disabled={saving || !draft.name.trim() || draft.items.length === 0}
                     className="flex-[2] py-3 rounded-xl bg-yellow-400 text-black font-semibold disabled:opacity-50"
                   >
                     {saving ? 'Logging' : 'Log meal'}
