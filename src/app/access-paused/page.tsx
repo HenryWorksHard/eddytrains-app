@@ -18,7 +18,7 @@ export default function AccessPausedPage() {
 
   // Dec 2026 redesign: the same look as the sign-in screen.
   return (
-    <div className="min-h-screen flex items-center justify-center px-6">
+    <div className="plain-black min-h-screen flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <CmpdWordmark width={132} className="mb-9" />
         <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center mb-5">

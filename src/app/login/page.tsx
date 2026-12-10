@@ -135,7 +135,7 @@ function LoginInner() {
   // Dec 2026 redesign: the form sits straight on the aurora (no card), with
   // the same glass fields and round yellow button as the rest of the app.
   return (
-    <div className="fixed inset-0 flex items-center justify-center px-6 overflow-hidden overscroll-none">
+    <div className="plain-black fixed inset-0 flex items-center justify-center px-6 overflow-hidden overscroll-none">
       <div className="w-full max-w-sm">
         <div className="mb-10">
           <CmpdWordmark width={132} className="mb-9" />

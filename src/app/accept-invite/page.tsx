@@ -108,7 +108,7 @@ function AcceptInviteForm() {
 
   if (validityError) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6">
+      <div className="plain-black min-h-screen flex items-center justify-center px-6">
         <div className="w-full max-w-sm">
           <CmpdWordmark width={132} className="mb-9" />
           <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-5">
@@ -126,7 +126,7 @@ function AcceptInviteForm() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center px-6">
+      <div className="plain-black min-h-screen flex items-center justify-center px-6">
         <div className="w-full max-w-sm">
           <CmpdWordmark width={132} className="mb-9" />
           <div className="w-14 h-14 rounded-full bg-yellow-400 flex items-center justify-center mb-5">
@@ -140,7 +140,7 @@ function AcceptInviteForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6">
+    <div className="plain-black min-h-screen flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="mb-10">
           <CmpdWordmark width={132} className="mb-9" />

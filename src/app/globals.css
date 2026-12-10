@@ -340,6 +340,14 @@ body {
 /* CMPD loader (src/components/CmpdLoader.tsx). Fades in after 150ms so quick
    loads never flash it; the yellow line fills fast, then eases towards the
    end and holds just short of full until the page is ready. */
+/* Sign-in screens are plain black, no aurora: on a phone the strip behind
+   the status bar is black, and these screens look cleanest as one black
+   field with the logo, like the splash and the loader. Any page with a
+   .plain-black element turns the aurora off. */
+html:has(.plain-black)::before {
+  display: none;
+}
+
 /* The CMPD loader (src/components/loaderOverlay.ts). One element for the
    whole app. Solid black like the native splash, so a cold start hands over
    from the splash without the logo moving. Only the yellow line shows, no

@@ -192,7 +192,7 @@ function UpdatePasswordForm() {
 
   // Dec 2026 redesign: the same look as the sign-in screen.
   return (
-    <div className="min-h-screen flex items-center justify-center px-6">
+    <div className="plain-black min-h-screen flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="mb-10">
           <CmpdWordmark width={132} className="mb-9" />
