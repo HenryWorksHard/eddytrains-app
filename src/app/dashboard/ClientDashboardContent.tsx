@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { Camera, Check, ChevronRight, CircleCheck, Flame, Moon, Play, Target } from 'lucide-react'
+import { Camera, Check, ChevronRight, CircleCheck, Flame, Moon, Play, Target, Utensils } from 'lucide-react'
 import { apiFetch } from '@/app/lib/api'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
@@ -111,24 +111,29 @@ function IconBubble({ children }: { children: React.ReactNode }) {
   )
 }
 
-function Ring({ percent, size = 48, stroke = 5 }: { percent: number; size?: number; stroke?: number }) {
+// A progress ring with an icon in the middle, so it's clear at a glance what
+// the ring is counting (food on the calories tile, the goal on the goal tile).
+function Ring({ percent, size = 48, stroke = 5, icon }: { percent: number; size?: number; stroke?: number; icon?: ReactNode }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const p = Math.max(0, Math.min(100, percent))
   return (
-    <svg width={size} height={size} className="shrink-0 -rotate-90" aria-hidden>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
-      {p > 0 && <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="#facc15"
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={`${(c * p) / 100} ${c}`}
-      />}
-    </svg>
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
+        {p > 0 && <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="#facc15"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${(c * p) / 100} ${c}`}
+        />}
+      </svg>
+      {icon && <span className="absolute inset-0 flex items-center justify-center text-yellow-400" aria-hidden>{icon}</span>}
+    </div>
   )
 }
 
@@ -379,7 +384,7 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
                 href="/nutrition"
                 title={calLeft >= 0 ? calLeft.toLocaleString() : `${Math.abs(calLeft).toLocaleString()} over`}
                 subtitle={calLeft >= 0 ? 'cal left' : 'calories today'}
-                leading={<Ring percent={(calEaten / calTarget) * 100} />}
+                leading={<Ring percent={(calEaten / calTarget) * 100} icon={<Utensils className="w-[18px] h-[18px]" />} />}
               />,
             )
           }
@@ -404,7 +409,7 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
                   subtitle={goalHasTarget ? `${topGoal.current_value} of ${topGoal.target_value}` : 'Your goal'}
                   leading={
                     goalHasTarget ? (
-                      <Ring percent={(topGoal.current_value / (topGoal.target_value as number)) * 100} />
+                      <Ring percent={(topGoal.current_value / (topGoal.target_value as number)) * 100} icon={<Target className="w-[18px] h-[18px]" />} />
                     ) : (
                       <IconBubble><Target className="w-[22px] h-[22px]" /></IconBubble>
                     )

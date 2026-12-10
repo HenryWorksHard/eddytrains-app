@@ -52,7 +52,7 @@ export default function PrivacyPage() {
               <li>
                 Meals you log: the meal name and its calories, protein, carbs and fat. If you use
                 photo estimates, the meal photo and any note you add are used once to make the
-                estimate and are not stored.
+                estimate, and we don&apos;t keep them.
               </li>
               <li>Goal data and training schedule</li>
               <li>Your timezone, used to render your schedule correctly</li>
@@ -87,7 +87,8 @@ export default function PrivacyPage() {
             <p>
               Meal photo estimates are optional. If you turn them on, each meal photo and any note
               you add is sent to Anthropic, the company behind the Claude AI model, to estimate that
-              meal&apos;s calories and macros, and is used for that estimate only. We ask for your
+              meal&apos;s calories and macros. We don&apos;t keep the photo or the note, and Anthropic
+              handles them under its commercial terms for API customers. We ask for your
               permission in the app before the first photo is sent, and you can turn it off at any
               time on the Nutrition screen.
             </p>

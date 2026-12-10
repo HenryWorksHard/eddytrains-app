@@ -3,8 +3,9 @@
 import { useEffect, useState, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
-import { Loader2, AlertCircle, Eye, EyeOff, CheckCircle } from 'lucide-react'
-import BrandMark from '@/components/BrandMark'
+import { Loader2, AlertCircle, Eye, EyeOff, Check } from 'lucide-react'
+import CmpdWordmark from '@/components/CmpdWordmark'
+import CmpdLoader from '@/components/CmpdLoader'
 
 function AcceptInviteForm() {
   const router = useRouter()
@@ -101,29 +102,22 @@ function AcceptInviteForm() {
     }
   }
 
-  if (validating) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-6">
-        <Loader2 className="w-8 h-8 text-yellow-400 animate-spin" />
-        <p className="text-zinc-500 text-sm mt-4">Verifying invite...</p>
-      </div>
-    )
-  }
+  // Dec 2026 redesign: the same look as the sign-in screen. This is the
+  // first screen a new client sees, so it matches the app from the start.
+  if (validating) return <CmpdLoader />
 
   if (validityError) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="w-full max-w-md text-center">
-          <div className="w-16 h-16 mx-auto rounded-full bg-red-500/10 flex items-center justify-center mb-6">
-            <AlertCircle className="w-8 h-8 text-red-400" />
+      <div className="min-h-screen flex items-center justify-center px-6">
+        <div className="w-full max-w-sm">
+          <CmpdWordmark width={132} className="mb-9" />
+          <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-5">
+            <AlertCircle className="w-7 h-7 text-red-400" />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-3">Invite unavailable</h1>
-          <p className="text-zinc-400 mb-6">{validityError}</p>
-          <button
-            onClick={() => router.push('/login')}
-            className="inline-block px-6 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold rounded-xl transition-colors"
-          >
-            Go to Sign In
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">Invite unavailable</h1>
+          <p className="text-zinc-400 text-[15px] mt-1.5 mb-8">{validityError}</p>
+          <button onClick={() => router.push('/login')} className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform">
+            Go to sign in
           </button>
         </div>
       </div>
@@ -132,55 +126,59 @@ function AcceptInviteForm() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="w-full max-w-md text-center">
-          <div className="w-16 h-16 mx-auto rounded-full bg-green-500/10 flex items-center justify-center mb-6">
-            <CheckCircle className="w-8 h-8 text-green-400" />
+      <div className="min-h-screen flex items-center justify-center px-6">
+        <div className="w-full max-w-sm">
+          <CmpdWordmark width={132} className="mb-9" />
+          <div className="w-14 h-14 rounded-full bg-yellow-400 flex items-center justify-center mb-5">
+            <Check className="w-7 h-7 text-black" strokeWidth={3} />
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">You&apos;re in.</h1>
-          <p className="text-zinc-500">Taking you to your dashboard...</p>
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">You&apos;re in</h1>
+          <p className="text-zinc-400 text-[15px] mt-1.5">Taking you to your home screen...</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <BrandMark size="lg" className="mx-auto mb-4" priority />
-          <h1 className="text-3xl font-bold text-white mb-2">Set your password</h1>
+    <div className="min-h-screen flex items-center justify-center px-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-10">
+          <CmpdWordmark width={132} className="mb-9" />
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">Set your password</h1>
           {email && (
-            <p className="text-zinc-400">
-              Creating account for <span className="text-white font-medium">{email}</span>
+            <p className="text-zinc-400 text-[15px] mt-1.5">
+              Creating your account for <span className="text-white">{email}</span>
             </p>
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400">
+            <div className="flex items-center gap-3 bg-red-500/10 rounded-2xl px-4 py-3.5 text-red-400">
               <AlertCircle className="w-5 h-5 flex-shrink-0" />
               <p className="text-sm">{error}</p>
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-2">New Password</label>
+            <label htmlFor="new-password" className="block text-[13px] font-medium text-zinc-400 mb-1.5 pl-1">New password</label>
             <div className="relative">
               <input
+                id="new-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
                 required
                 minLength={8}
-                className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 pr-12"
+                className="w-full h-14 pl-4 pr-14 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-yellow-400"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-white"
               >
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
@@ -188,24 +186,22 @@ function AcceptInviteForm() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-2">Confirm Password</label>
+            <label htmlFor="confirm-password" className="block text-[13px] font-medium text-zinc-400 mb-1.5 pl-1">Confirm password</label>
             <input
+              id="confirm-password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter password"
+              placeholder="Type it again"
               required
               minLength={8}
-              className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400"
+              className="w-full h-14 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-yellow-400"
             />
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 py-3 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-semibold rounded-xl transition-colors"
-          >
-            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Set Password & Sign In'}
+          <button type="submit" disabled={submitting} className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform !mt-7">
+            {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Set password and sign in'}
           </button>
         </form>
       </div>
@@ -216,11 +212,7 @@ function AcceptInviteForm() {
 export default function AcceptInvitePage() {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-yellow-400 animate-spin" />
-        </div>
-      }
+      fallback={<CmpdLoader />}
     >
       <AcceptInviteForm />
     </Suspense>

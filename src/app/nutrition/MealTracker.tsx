@@ -499,7 +499,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
           {consented && (
             <p className="text-zinc-500 text-[13px] mt-3 px-1">
-              Photo estimates are on. Photos aren&apos;t stored.
+              Photo estimates are on. CMPD doesn&apos;t keep your photos.
               {photosLeft !== null && photosLeft < 10 && ` ${photosLeft} left today.`}{' '}
               <button onClick={turnOff} className="underline hover:text-zinc-300">Turn off</button>
             </p>
@@ -509,17 +509,17 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
       {step !== 'closed' && (
         <div
-          className="fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center"
           onClick={step === 'analyzing' || saving ? undefined : closeSheet}
         >
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full sm:max-w-lg max-h-[92svh] overflow-y-auto bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+            className="w-full sm:max-w-lg max-h-[92svh] overflow-y-auto bg-[rgba(24,24,24,0.85)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-[34px] sm:rounded-[34px] p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className="text-[19px] font-semibold text-white">
                 {step === 'consent' ? 'Meal photos and AI' : step === 'review' ? 'Check and log' : 'Add a meal'}
               </h2>
               {step !== 'analyzing' && !saving && (
@@ -534,7 +534,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 <p className="text-zinc-300 text-sm leading-relaxed">
                   To estimate a meal, your photos and any note you add are sent to Anthropic, the company
                   behind the Claude AI model, to work out that one meal. CMPD keeps only the meal name and
-                  the numbers. The photos and note aren&apos;t stored.
+                  the numbers, never the photos or the note.
                 </p>
                 <p className="text-zinc-400 text-sm leading-relaxed">
                   Estimates can be off, so check them before you log. You can turn this off any time.{' '}
@@ -542,13 +542,13 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 </p>
                 {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
                 <div className="flex gap-3 pt-1">
-                  <button onClick={closeSheet} className="flex-1 py-3 rounded-xl bg-zinc-800 text-white font-medium">
+                  <button onClick={closeSheet} className="flex-1 h-12 rounded-full bg-white/10 text-white font-medium">
                     Not now
                   </button>
                   <button
                     onClick={allow}
                     disabled={saving}
-                    className="flex-1 py-3 rounded-xl bg-yellow-400 text-black font-semibold disabled:opacity-60"
+                    className="flex-1 h-12 rounded-full bg-yellow-400 text-black font-semibold disabled:opacity-60"
                   >
                     {saving ? 'Saving' : 'Allow'}
                   </button>
@@ -561,7 +561,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 {photos.length === 0 ? (
                   <button
                     onClick={addPhoto}
-                    className="w-full h-44 rounded-2xl border-2 border-dashed border-zinc-700 flex flex-col items-center justify-center gap-2 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
+                    className="w-full h-44 rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-2 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
                   >
                     <ImagePlus className="w-8 h-8" />
                     <span className="font-medium">Take or choose a photo</span>
@@ -569,7 +569,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     {photos.map((p, i) => (
-                      <div key={p.url} className="relative aspect-square rounded-2xl overflow-hidden bg-zinc-900">
+                      <div key={p.url} className="relative aspect-square rounded-2xl overflow-hidden bg-white/[0.075]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.url} alt={`Meal photo ${i + 1}`} className="w-full h-full object-cover" />
                         {step === 'photo' && (
@@ -586,7 +586,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     {step === 'photo' && photos.length < MAX_PHOTOS && (
                       <button
                         onClick={addPhoto}
-                        className="aspect-square rounded-2xl border-2 border-dashed border-zinc-700 flex flex-col items-center justify-center gap-1 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
+                        className="aspect-square rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-1 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
                       >
                         <ImagePlus className="w-6 h-6" />
                         <span className="text-sm font-medium">Add photo</span>
@@ -594,7 +594,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     )}
                   </div>
                 )}
-                <p className="text-zinc-500 text-xs -mt-2">
+                <p className="text-zinc-500 text-[13px] -mt-2">
                   Up to {MAX_PHOTOS} photos of the same meal, like the plate, a side and the packet&apos;s label.
                 </p>
 
@@ -606,7 +606,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     disabled={step === 'analyzing'}
                     rows={3}
                     placeholder="Anything the photos can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
-                    className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-base text-white placeholder:text-zinc-600 resize-none"
+                    className="mt-1.5 w-full bg-white/10 rounded-2xl px-4 py-3 text-base text-white placeholder:text-zinc-500 resize-none outline-none focus:ring-2 focus:ring-yellow-400"
                   />
                 </label>
 
@@ -615,7 +615,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 <button
                   onClick={analyze}
                   disabled={photos.length === 0 || step === 'analyzing'}
-                  className="w-full flex items-center justify-center gap-2 bg-yellow-400 text-black py-3 rounded-xl font-semibold disabled:opacity-50"
+                  className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 text-black rounded-full font-semibold text-[17px] disabled:opacity-50"
                 >
                   {step === 'analyzing' ? (
                     <>
@@ -627,7 +627,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   )}
                 </button>
                 {step === 'analyzing' && (
-                  <p className="text-zinc-500 text-xs text-center">This usually takes 10 to 20 seconds.</p>
+                  <p className="text-zinc-500 text-[13px] text-center">This usually takes 10 to 20 seconds.</p>
                 )}
               </div>
             )}
@@ -639,13 +639,13 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   <input
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: clip(e.target.value, 120) })}
-                    className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-base text-white"
+                    className="mt-1.5 w-full h-12 bg-white/10 rounded-2xl px-4 text-base text-white outline-none focus:ring-2 focus:ring-yellow-400"
                   />
                 </label>
 
                 <div className="space-y-3">
                   {draft.items.map((item, index) => (
-                    <div key={index} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+                    <div key={index} className="bg-white/[0.075] rounded-2xl p-3.5">
                       <div className="flex items-start gap-2">
                         <div className="flex-1 min-w-0">
                           <input
@@ -692,7 +692,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   )}
                 </div>
 
-                <div className="bg-zinc-900 rounded-xl px-4 py-3 flex items-center justify-between">
+                <div className="bg-white/10 rounded-2xl px-4 py-3 flex items-center justify-between">
                   <span className="text-zinc-400 text-sm">Total</span>
                   <span className="text-white font-semibold tabular-nums text-sm">{macroLine(draftTotals)}</span>
                 </div>
@@ -707,7 +707,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     {draft.assumptions}
                   </p>
                 )}
-                <p className="text-zinc-600 text-xs">AI estimate. Check the numbers before you log.</p>
+                <p className="text-zinc-500 text-[13px]">AI estimate. Check the numbers before you log.</p>
 
                 <label className="flex items-center gap-3 text-sm text-zinc-300">
                   <input
@@ -719,7 +719,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   Save to My meals for next time
                 </label>
                 {draft.save && updatesSaved && (
-                  <p className="text-zinc-500 text-xs -mt-2 pl-8">Updates your saved meal with this name.</p>
+                  <p className="text-zinc-500 text-[13px] -mt-2 pl-8">Updates your saved meal with this name.</p>
                 )}
 
                 {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
@@ -731,14 +731,14 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                       setStep('photo')
                     }}
                     disabled={saving}
-                    className="flex-1 py-3 rounded-xl bg-zinc-800 text-white font-medium disabled:opacity-60"
+                    className="flex-1 h-14 rounded-full bg-white/10 text-white font-medium disabled:opacity-60"
                   >
                     Retake
                   </button>
                   <button
                     onClick={logDraft}
                     disabled={saving || !draft.name.trim() || draft.items.length === 0}
-                    className="flex-[2] py-3 rounded-xl bg-yellow-400 text-black font-semibold disabled:opacity-50"
+                    className="flex-[2] h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] disabled:opacity-50"
                   >
                     {saving ? 'Logging' : 'Log meal'}
                   </button>
@@ -850,9 +850,9 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
           const n = parseFloat(cleaned)
           onChange(Number.isFinite(n) ? n : 0)
         }}
-        className="w-full bg-zinc-800 rounded-lg px-2 py-1.5 text-base text-white text-center tabular-nums"
+        className="w-full bg-white/10 rounded-xl px-2 py-2 text-base text-white text-center tabular-nums outline-none focus:ring-2 focus:ring-yellow-400"
       />
-      <span className="block text-center text-zinc-500 text-[11px] mt-0.5">{label}</span>
+      <span className="block text-center text-zinc-500 text-[12.5px] mt-1">{label}</span>
     </label>
   )
 }

@@ -4,8 +4,8 @@ import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
-import { LogIn, Eye, EyeOff, AlertCircle } from 'lucide-react'
-import BrandMark from '@/components/BrandMark'
+import { Eye, EyeOff, AlertCircle } from 'lucide-react'
+import CmpdWordmark from '@/components/CmpdWordmark'
 import AppLoading from '@/components/AppLoading'
 import { useIsNativeApp } from '@/hooks/useIsNativeApp'
 
@@ -132,20 +132,20 @@ function LoginInner() {
     return <AppLoading message="Signing you in..." />
   }
 
+  // Dec 2026 redesign: the form sits straight on the aurora (no card), with
+  // the same glass fields and round yellow button as the rest of the app.
   return (
-    <div className="fixed inset-0 bg-black flex items-center justify-center p-4 overflow-hidden overscroll-none">
-      <div className="w-full max-w-md">
-        {/* Logo/Brand */}
-        <div className="text-center mb-8">
-          <BrandMark size="lg" className="mx-auto mb-4" priority />
-          <h1 className="text-2xl font-bold text-white">CMPD Fitness</h1>
-          <p className="text-zinc-400 mt-2">Sign in to your account</p>
+    <div className="fixed inset-0 flex items-center justify-center px-6 overflow-hidden overscroll-none">
+      <div className="w-full max-w-sm">
+        <div className="mb-10">
+          <CmpdWordmark width={132} className="mb-9" />
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">Welcome back</h1>
+          <p className="text-zinc-400 text-[15px] mt-1.5">Sign in to your account</p>
         </div>
 
-        {/* Login Form */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8">
+        <div>
           {(error || urlError) && (
-            <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400 mb-6">
+            <div className="flex items-center gap-3 bg-red-500/10 rounded-2xl px-4 py-3.5 text-red-400 mb-5">
               <AlertCircle className="w-5 h-5 flex-shrink-0" />
               <p className="text-sm">
                 {error || (urlError === 'oauth_failed' ? 'Sign in failed. Please try again.' : 'Sign in failed.')}
@@ -165,18 +165,18 @@ function LoginInner() {
                 type="button"
                 onClick={handleAppleSignIn}
                 disabled={appleLoading || loading}
-                className="w-full flex items-center justify-center gap-2 bg-black hover:bg-zinc-950 disabled:opacity-50 text-white font-semibold py-3 px-4 rounded-xl border border-zinc-700 transition-colors"
+                className="w-full h-14 flex items-center justify-center gap-2 bg-white text-black disabled:opacity-50 font-semibold rounded-full transition-colors"
                 aria-label="Sign in with Apple"
               >
                 {appleLoading ? (
-                  <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                  <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
                 ) : (
                   <>
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 384 512"
                       aria-hidden="true"
-                      className="w-5 h-5 fill-white"
+                      className="w-5 h-5 fill-black"
                     >
                       <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zM256 84.4c28.2-33.5 25.6-64 24.8-75-24.9 1.4-53.7 17-70.1 36.1-18.1 20.5-28.7 45.9-26.4 74.4 26.9 2.1 51.5-11.7 71.7-35.5z" />
                     </svg>
@@ -187,58 +187,62 @@ function LoginInner() {
 
               <div className="relative my-6">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-zinc-800"></div>
+                  <div className="w-full border-t border-white/10"></div>
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-zinc-900 px-2 text-zinc-500">or</span>
+                <div className="relative flex justify-center text-[13px]">
+                  <span className="bg-black px-3 text-zinc-500">or</span>
                 </div>
               </div>
             </>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-6">
-
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-zinc-300 mb-2">
-                Email Address
+              <label htmlFor="email" className="block text-[13px] font-medium text-zinc-400 mb-1.5 pl-1">
+                Email
               </label>
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="none"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent"
-                placeholder="admin@cmpdcollective.com"
+                className="w-full h-14 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-yellow-400"
+                placeholder="you@example.com"
                 required
               />
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-zinc-300 mb-2">
+              <label htmlFor="password" className="block text-[13px] font-medium text-zinc-400 mb-1.5 pl-1">
                 Password
               </label>
               <div className="relative">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent pr-12"
-                  placeholder="••••••••"
+                  className="w-full h-14 pl-4 pr-14 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-yellow-400"
+                  placeholder="Password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-zinc-400 hover:text-white"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
-              <div className="mt-2 text-right">
+              <div className="mt-2.5 text-right">
                 <Link
                   href="/reset-password"
-                  className="text-sm text-zinc-400 hover:text-yellow-400 transition-colors"
+                  className="text-[14px] text-zinc-400 hover:text-yellow-400 transition-colors"
                 >
                   Forgot password?
                 </Link>
@@ -248,36 +252,31 @@ function LoginInner() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-semibold py-3 px-4 rounded-xl transition-colors"
+              className="w-full h-14 !mt-7 flex items-center justify-center gap-2 bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform"
             >
               {loading ? (
-                <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-black/20 border-t-black rounded-full animate-spin" />
               ) : (
-                <>
-                  <LogIn className="w-5 h-5" />
-                  Sign In
-                </>
+                'Sign in'
               )}
             </button>
           </form>
 
           {!isNativeApp && (
-            <div className="mt-6 pt-6 border-t border-zinc-800 text-center">
-              <p className="text-zinc-400 text-sm">
-                Personal trainer?{' '}
-                <a href="/signup" className="text-yellow-400 hover:text-yellow-300">
-                  Start your free trial
-                </a>
-              </p>
-            </div>
+            <p className="mt-6 text-center text-zinc-400 text-sm">
+              Personal trainer?{' '}
+              <a href="/signup" className="text-yellow-400 hover:text-yellow-300">
+                Start your free trial
+              </a>
+            </p>
           )}
         </div>
 
         {/* Both reachable without an account on purpose: someone locked out
             needs the support page most, and App Store review opens them. */}
-        <div className="mt-6 flex items-center justify-center gap-3 text-xs text-zinc-500">
+        <div className="mt-10 flex items-center justify-center gap-3 text-[13px] text-zinc-500">
           <Link href="/privacy" className="hover:text-zinc-300">
-            Privacy Policy
+            Privacy policy
           </Link>
           <span aria-hidden="true">&middot;</span>
           <Link href="/support" className="hover:text-zinc-300">

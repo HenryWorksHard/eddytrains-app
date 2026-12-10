@@ -340,25 +340,61 @@ body {
 /* CMPD loader (src/components/CmpdLoader.tsx). Fades in after 150ms so quick
    loads never flash it; the yellow line fills fast, then eases towards the
    end and holds just short of full until the page is ready. */
-@keyframes cmpd-loader-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes cmpd-loader-fill {
-  0% { transform: scaleX(0); }
-  30% { transform: scaleX(0.55); }
-  65% { transform: scaleX(0.84); }
-  100% { transform: scaleX(0.96); }
-}
+/* The CMPD loader (src/components/loaderOverlay.ts). One element for the
+   whole app. Solid black like the native splash, so a cold start hands over
+   from the splash without the logo moving. Only the yellow line shows, no
+   track behind it, so it reads as the logo being drawn. */
 .cmpd-loader {
-  animation: cmpd-loader-in 200ms ease-out 150ms both;
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+.cmpd-loader.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cmpd-loader.is-instant {
+  transition: none;
+}
+.cmpd-loader-logo {
+  position: relative;
+  width: min(44vw, 220px);
+  aspect-ratio: 640 / 197;
+}
+.cmpd-loader-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.cmpd-loader-line {
+  position: absolute;
+  left: 0.81%;
+  top: 89.35%;
+  width: 48.79%;
+  height: 9.91%;
+  overflow: hidden;
 }
 .cmpd-loader-fill {
+  width: 100%;
+  height: 100%;
+  background: #facc15;
+  transform: scaleX(0);
   transform-origin: left center;
-  animation: cmpd-loader-fill 3.2s cubic-bezier(0.25, 0.8, 0.3, 1) 150ms both;
+  will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cmpd-loader-fill { animation: none; transform: scaleX(0.6); }
+  .cmpd-loader { transition: none; }
 }
 
 /* Something that floats at the top of the screen, level with the first line
