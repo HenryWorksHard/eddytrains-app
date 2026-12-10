@@ -81,7 +81,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 function macroLine(m: Macros): string {
-  return `${r(m.calories)} kcal · P ${r(m.protein)}g · C ${r(m.carbs)}g · F ${r(m.fats)}g`
+  return `${r(m.calories)} cal · P ${r(m.protein)}g · C ${r(m.carbs)}g · F ${r(m.fats)}g`
 }
 
 /**
@@ -670,7 +670,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                         </button>
                       </div>
                       <div className="grid grid-cols-4 gap-2 mt-2">
-                        <NumberField label="kcal" value={item.calories} onChange={(n) => updateItem(index, { calories: n })} />
+                        <NumberField label="cal" value={item.calories} onChange={(n) => updateItem(index, { calories: n })} />
                         <NumberField label="P g" value={item.protein} onChange={(n) => updateItem(index, { protein: n })} />
                         <NumberField label="C g" value={item.carbs} onChange={(n) => updateItem(index, { carbs: n })} />
                         <NumberField label="F g" value={item.fats} onChange={(n) => updateItem(index, { fats: n })} />

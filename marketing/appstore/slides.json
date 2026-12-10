@@ -18,59 +18,42 @@
   "slides": [
     {
       "n": 1,
-      "headline": "YOUR COACH'S PLAN, READY TO LIFT",
-      "subhead": "Every exercise and target laid out in your coach's exact order.",
-      "app_screen": "Today's Workout screen showing a coach-assigned session with ordered exercises, set counts, and target reps.",
-      "visual_notes": "Heavy white Sora headline stacked in the top 22 percent over a pure #000000 canvas, zinc grey subhead beneath. iPhone framed straight-on and cropped off the bottom edge below the fourth exercise card so UI typography reads clearly from search thumbnails.",
-      "accent_moment": "The #FACC15 signal yellow 'Start Workout' button at the top of the session list and the word 'COACH'S' set in yellow in the headline.",
-      "accent_word": "COACH'S"
+      "headline": "Today's session, ready to go",
+      "subhead": "Your coach's plan, your week and what's left to eat, the moment you open the app.",
+      "app_screen": "Home: today's session card with Start workout, the week, calories left and a goal"
     },
     {
       "n": 2,
-      "headline": "BEAT YOUR LAST SESSION",
-      "subhead": "Last session's numbers sit inline. Feel a haptic on every PB.",
-      "app_screen": "Active Set Logging screen on Barbell Bench Press with previous weights and reps shown inline beside current set inputs.",
-      "visual_notes": "Headline aligned top center. Device pushed down and bled off the bottom edge, with an enlarged floating UI row callout overlapping the middle of the screen at 125 percent scale to spotlight the inline zinc grey 'Last' numbers next to today's heavier logged set.",
-      "accent_moment": "A crisp #FACC15 'PB' badge illuminated on the completed top set inside the zoomed callout row.",
-      "accent_word": "BEAT"
+      "headline": "Beat last week's numbers",
+      "subhead": "Type your weight and reps. Last week's sit right above them.",
+      "app_screen": "Workout: the current exercise open, one set logged, the next set prefilled"
     },
     {
       "n": 3,
-      "headline": "WATCH YOUR NUMBERS CLIMB",
-      "subhead": "Lift charts and estimated 1RMs you and your coach both see.",
-      "app_screen": "Lift Progress detail screen showing an Estimated 1RM line chart for Squat above chronological exercise history.",
-      "visual_notes": "Clean top-down hierarchy on #000000. Straight-on iPhone frame cropped near the bottom bezel so the 1RM graph fills the upper half of the screen and full past session entries remain legible underneath.",
-      "accent_moment": "The upward #FACC15 trend line and glowing peak 1RM data point cutting across the dark zinc chart grid.",
-      "accent_word": "CLIMB"
+      "headline": "Snap your meal, get the macros",
+      "subhead": "Take a photo and get the calories, protein, carbs and fat. Check it, then log it.",
+      "app_screen": "Add a meal: the estimate to check, with the total and Log meal"
     },
     {
       "n": 4,
-      "headline": "Set your target and close the gap",
-      "subhead": "Add specific lift goals and see exactly how close you are.",
-      "app_screen": "Goals",
-      "visual_notes": "Frame the Goals header, Add goal button, and both goal cards clearly so the 117.5 / 140 Squat (84%) and 160 / 180 Deadlift (89%) yellow progress bars read at a glance.",
-      "accent_moment": "The yellow word 'target' ties directly to the 84% and 89% yellow progress bars on the goal cards.",
-      "accent_word": "target"
+      "headline": "Know what's left to eat",
+      "subhead": "Every meal counts against your daily plan. The ones you eat often are one tap.",
+      "app_screen": "Nutrition: calories and macros left, today's meals, saved meals"
     },
     {
       "n": 5,
-      "headline": "Turn up on your training days",
-      "subhead": "Set your days and time for local reminders that work offline.",
-      "app_screen": "Profile settings",
-      "visual_notes": "Crop cleanly around the Workout reminders card showing the active yellow toggle, Mon, Wed, and Fri selected in yellow, 5:30 PM, and the on-phone no-signal note below.",
-      "accent_moment": "The yellow word 'training' matches the active toggle and selected Mon, Wed, and Fri day chips.",
-      "accent_word": "training"
+      "headline": "Watch your numbers climb",
+      "subhead": "Lift charts and estimated 1RMs that you and your coach both see.",
+      "app_screen": "Progress: stats and a lift chart climbing over three months"
     },
     {
       "n": 6,
-      "headline": "YOUR COACH SEES EVERY SET",
-      "subhead": "Your coach reviews your logged history and adjusts your program.",
-      "app_screen": "Completed Workout summary and Session History view showing logged working sets alongside an updated coach-assigned training block.",
-      "visual_notes": "High-trust closing slide. Heavy white Sora headline stacked at top over a pure #000000 canvas with a zinc grey subhead. Straight-on iPhone cropped below the lower third showing completed sets recorded in history above the next adjusted workout block from the coach.",
-      "accent_moment": "The #FACC15 completed session checkmark badge in the UI and the word 'COACH' set in yellow in the headline.",
-      "accent_word": "COACH"
+      "headline": "Set a target, close the gap",
+      "subhead": "Add lift and session goals and see exactly how close you are.",
+      "app_screen": "Goals: three active goals with progress bars"
     }
   ],
-  "app_store_subtitle": "Coach-Led Gym & Workout Log",
-  "promotional_text": "Your coach builds the program. You log every set. Track PBs, 1RM charts, photos, and full lift history. Invite based for clients, with self serve for trainers."
+  "app_store_subtitle": "Coach-Led Workout & Meal Log",
+  "promotional_text": "New: snap a photo of your meal and get the calories and macros, then log it against your plan. Plus a fresh new look across the whole app.",
+  "version": "1.1"
 }
