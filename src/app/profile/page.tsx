@@ -635,7 +635,7 @@ export default function ProfilePage() {
         </section>
 
         <p className="text-center text-zinc-600 text-[13px] pt-2">
-          CMPD v1.0.0
+          CMPD v1.1
         </p>
       </main>
 

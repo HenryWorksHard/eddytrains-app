@@ -13,8 +13,8 @@
  *
  * HOW THE LINE MOVES. A route can't report real progress, so the line follows
  * time: quick at first, then slower, approaching 90% and never stopping dead.
- * When the load is done it runs the rest of the way, so the line always ends
- * as the full logo, then the screen fades in under it.
+ * The moment the load is done the screen starts fading in; the line runs the
+ * rest of the way at the same time, so nothing waits on the animation.
  *
  * It's plain DOM on <body>, not React, so it outlives any one component and
  * nothing with a blur or transform can trap it.
@@ -24,10 +24,10 @@ type State = 'idle' | 'pending' | 'showing' | 'finishing'
 
 const SHOW_DELAY = 150 // ms: quick loads never flash the loader
 const CAP = 0.9 // the line approaches this while loading
-const TAU = 1100 // ms: how fast it approaches (about 60% after 1s, 85% after 3s)
-const GRACE = 60 // ms: lets one loading state hand over to the next without finishing in between
-const FINISH_MS = 240 // the run to a full logo
-const FADE_MS = 200 // matches .cmpd-loader's opacity transition
+const TAU = 800 // ms: how fast it approaches (about 65% after 1s, 85% after 2s)
+const GRACE = 50 // ms: lets one loading state hand over to the next without finishing in between
+const FINISH_MS = 160 // the run to a full logo, while the screen fades in
+const FADE_MS = 180 // matches .cmpd-loader's opacity transition
 
 let state: State = 'idle'
 let holders = 0
@@ -107,20 +107,20 @@ function finish() {
   if (holders > 0 || !root || !fill) return
   state = 'finishing'
   cancelAnimationFrame(raf)
+  // The screen is ready: start showing it now. The line finishes while the
+  // loader fades, so the page never waits on the animation.
   fill.style.transition = `transform ${FINISH_MS}ms cubic-bezier(0.25, 0.8, 0.3, 1)`
   setFill(1)
+  root.classList.remove('is-instant')
+  root.classList.remove('is-visible')
   finishTimer = setTimeout(() => {
-    root?.classList.remove('is-instant')
-    root?.classList.remove('is-visible')
-    finishTimer = setTimeout(() => {
-      finishTimer = null
-      if (fill) {
-        fill.style.transition = 'none'
-        setFill(0)
-      }
-      state = 'idle'
-    }, FADE_MS)
-  }, FINISH_MS + 30)
+    finishTimer = null
+    if (fill) {
+      fill.style.transition = 'none'
+      setFill(0)
+    }
+    state = 'idle'
+  }, FADE_MS + 20)
 }
 
 /** Hold the loader open. `delay` is how long a load must take before it shows. */

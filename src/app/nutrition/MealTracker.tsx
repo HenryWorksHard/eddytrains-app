@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Camera, Check, History, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { useSWRConfig } from 'swr'
 import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
 import { compressImage } from '@/app/lib/imageUtils'
 import { MAX_ITEMS, cleanItems, cleanMealName, clip, sumItems } from '@/app/lib/meal-items'
@@ -107,13 +108,27 @@ function putBack<T extends { id: string }>(list: T[], row: T, index: number): T[
   return [...list.slice(0, at), row, ...list.slice(at)]
 }
 
+type MealDayCache = { logs: MealLog[]; saved: SavedMeal[]; consented?: boolean; photosLeft?: number | null; target?: unknown }
+
+const mealDayKey = (day: string) => `/api/nutrition/meals?day=${day}`
+
 export default function MealTracker({ target }: { target: Macros | null }) {
+  // Home loads the same day of meals into the shared SWR cache (same key), so
+  // coming here from Home starts with the ring already drawn; the fresh copy
+  // loads underneath. Only read on the client, after navigation, so it can't
+  // differ from the server render.
+  const { cache, mutate } = useSWRConfig()
+  const [cached] = useState<MealDayCache | null>(() => {
+    if (typeof window === 'undefined') return null
+    const c = cache.get(mealDayKey(localDay()))?.data as MealDayCache | null | undefined
+    return c && Array.isArray(c.logs) && Array.isArray(c.saved) ? c : null
+  })
   const [day, setDay] = useState(localDay)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [logs, setLogs] = useState<MealLog[]>([])
-  const [saved, setSaved] = useState<SavedMeal[]>([])
-  const [consented, setConsented] = useState(false)
-  const [photosLeft, setPhotosLeft] = useState<number | null>(null)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(cached ? 'ready' : 'loading')
+  const [logs, setLogs] = useState<MealLog[]>(cached?.logs ?? [])
+  const [saved, setSaved] = useState<SavedMeal[]>(cached?.saved ?? [])
+  const [consented, setConsented] = useState(!!cached?.consented)
+  const [photosLeft, setPhotosLeft] = useState<number | null>(typeof cached?.photosLeft === 'number' ? cached.photosLeft : null)
 
   const [step, setStep] = useState<Step>('closed')
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -150,6 +165,17 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   useEffect(() => {
     load(day)
   }, [day, load])
+
+  // Keep Home's copy in step, so going back after logging or removing a meal
+  // shows the new calories straight away instead of a cached minute-old count.
+  useEffect(() => {
+    if (status !== 'ready') return
+    mutate(
+      mealDayKey(day),
+      (prev: MealDayCache | null | undefined) => ({ ...(prev ?? {}), day, logs, saved, consented, photosLeft, target: prev?.target ?? target }),
+      { revalidate: false },
+    )
+  }, [status, day, logs, saved, consented, photosLeft, target, mutate])
 
   // The app can sit open overnight. Roll over to the new day when it comes
   // back to the foreground.

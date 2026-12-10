@@ -29,8 +29,17 @@ The update has two halves:
 | Privacy policy (meal photos, Anthropic) | Updated, ships with the merge |
 | 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
 | Subtitle, promo text, keywords, description, What's New, review note | Below, ready to paste |
+| Production build | Passes locally (92 of 92 pages) and on Vercel |
+| Account deletion fix | [PR #70](https://github.com/HenryWorksHard/eddytrains-app/pull/70), separate, safe to ship now (see below) |
 
-## Left to do, all after 1.0 is approved
+## Left to do
+
+**Now, recommended: merge PR #70.** Delete my account fails for every client
+today (details below). It's server-only, so it can go live during the 1.0
+review without changing anything the reviewer sees, except that deletion
+works if they try it.
+
+**After 1.0 is approved:**
 
 1. Merge PR #69 and confirm the production deploy (Claude, on your go).
 2. Give the review account nutrition access (Claude, on your go).
@@ -61,14 +70,24 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
 
 **Loading**
 - Ordinary page switches have no loading screen; the current screen stays up
-  until the next is ready.
+  until the next is ready, and the tapped tab lights up straight away.
 - Longer loads show one CMPD loader: the wordmark with the yellow line
-  growing under it, then finishing to the full logo when the load is done.
-  No grey track behind the line.
+  growing under it. The moment the screen is ready it fades in; the line
+  finishes during the fade, so nothing waits on the animation. No grey track
+  behind the line.
 - It's one shared loader, so a load that hands over to another (a cold
   start, then the screen's data) keeps one line growing instead of blinking
   out and starting again. Tested in WebKit on the simulator: no restart, the
   line never moves backwards, loads under 150 ms never show it.
+- Faster screens, measured on a production build in the simulator:
+  - The Workout tab opens today's session directly once Home has loaded,
+    instead of a lookup page first: about 0.5 s.
+  - Nutrition draws the calorie ring on the first frame when coming from
+    Home (it reuses Home's data), with no spinner and no jump.
+  - Home draws fully on the first frame when you go back to it.
+  - A tab switch only shows the loader after 0.8 s, so a normal 0.5 to 0.9 s
+    switch doesn't flicker it on and off.
+  - Logging or removing a meal updates Home's calories straight away.
 
 **Workouts**
 - Opens on your current exercise. Finished exercises fold away.
@@ -89,6 +108,8 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
   Limited to 25 estimates a day per client.
 
 **Fixes**
+- Delete my account works (also in PR #70, see below).
+- Profile shows the version as 1.1.
 - Profile and progress photos load again. Both storage buckets are private,
   but the app had been rendering public links, so every photo was broken.
   They now load through short-lived signed links.
@@ -112,8 +133,10 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
 1. **Merge PR #69**, then confirm the production deploy is live on
    `app.cmpdcollective.com`.
 2. **Smoke test on production**, signed in as Louis: home, start a workout
-   and log a set, Workout log, Nutrition, one real AI meal estimate, Profile
-   photo, sign out and back in.
+   and log a set, Workout log, Nutrition, one real AI meal estimate (the
+   first time, accept the photo permission screen; this is the one path not
+   yet run end to end with a real meal), Profile photo, sign out and back
+   in.
 3. **Give the review account nutrition.** `appreview@cmpdcollective.com`
    has `can_access_nutrition = false` and no plan, so the reviewer would hit
    "Nutrition isn't on yet". Turn access on, give it a plan, and log one meal
@@ -144,20 +167,19 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
 
 ## App Privacy changes
 
-Apple counts data as collected if it leaves the phone and is kept longer
-than it takes to answer the request. Anthropic processes meal photos and
-notes under its API terms, which allow it to keep inputs for a limited time,
-so declare them. Every row: **App Functionality**, **linked to the user**,
-**not used for tracking**.
+1.0 already declares Email, Name, Photos, Health, Fitness and User ID
+(Health covers the medical history fields on Profile). Meal logs fall under
+Health and meal photos under Photos, both already there. The one addition:
 
 | Data type | Why | Action |
 |---|---|---|
-| Photos or Videos | Meal photos for the estimate; progress photos | Already declared. Confirm it's still there |
-| Other User Content | The optional note typed with a meal photo | **Add** |
-| Health | Meals, calories and macros logged against a nutrition plan | **Add** |
-| Fitness | Workout logs, 1RMs, body weight | Already declared |
+| Other User Content | The optional note typed with a meal photo, sent to Anthropic | **Add**: App Functionality, linked to the user, not used for tracking |
 
-Nothing else changes: no tracking, no analytics or advertising SDKs.
+Anthropic processes meal photos and notes under its API terms, which let it
+keep inputs for a limited time, which is why the note counts as collected.
+
+**Then press Publish** at the top of the App Privacy page. Saving the card
+alone does nothing; 1.0's submission was blocked until it was published.
 
 ---
 
@@ -244,11 +266,47 @@ Faster logging: type your weight and reps straight in. Each set starts with the 
 Plus quicker page switching, a new loading screen, and progress photos that load properly again.
 ```
 
-**Review note** (App Review Information, Notes)
+**Review notes** (App Review Information, Notes). Replace the whole 1.0
+text: its first paragraph is about the build 3 crash fix. The demo login
+under Sign-In Information carries over unchanged.
 
 ```
-New in 1.1: on the Nutrition tab, Add a meal lets a client photograph a meal to estimate its calories and macros. Before any photo is sent, the app shows an in-app permission screen explaining that the photo and any note are sent to Anthropic (the maker of Claude) to make the estimate, and that CMPD does not keep them (Guideline 5.1.2(i)). The client can turn this off at any time on the Nutrition screen. The demo account has nutrition access and a plan, so the feature is reachable from the Nutrition tab.
+New in 1.1: a redesigned client app, and meal photo estimates. On the Nutrition tab, Add a meal lets a client photograph a meal to estimate its calories and macros. Before any photo is sent, the app shows an in-app permission screen explaining that the photo and any note are sent to Anthropic (the maker of Claude) to make the estimate, and that CMPD does not keep them (Guideline 5.1.2(i)). The client can turn this off at any time on the Nutrition screen. The demo account has nutrition access and a plan, so the feature is reachable from the Nutrition tab.
+
+CMPD Fitness is the iPhone client for a personal-training platform. Clients log every set of their program at the gym, and their trainer sees the results.
+
+The app uses the following device capabilities that are not available to a website:
+
+- Camera and photo library, via the native capture sheet, for progress photos and meal photos
+- Scheduled local notifications for workout reminders, configured per weekday and time in Profile > Workout reminders
+- Haptic feedback when a set is logged, with a distinct pattern for a session best
+- Native network state detection, which warns the user that sets will not record when the gym wifi has no route to the internet
+- Native share sheet for sharing a progress photo
+- App lifecycle handling, which refreshes stale data on resume but never during an in-progress workout
+
+Accounts are created by a trainer inviting a client, so a demo account is provided below. It has an assigned program and logged history so the full flow is reviewable.
+
+Clients do not make purchases in the app. Trainers subscribe to the platform on the web, and all billing and upgrade UI is hidden in the iOS build.
+
+Account deletion is available in-app under Profile > Danger zone > Delete my account.
 ```
+
+---
+
+## Account deletion (PR #70)
+
+Found in this audit. `profiles.id` references `auth.users` with no cascade,
+and the delete route removed the login first, so the database refused and
+every client got "Failed to delete account". Apple requires working in-app
+deletion (5.1.1(v)) and the 1.0 notes point the reviewer at it. It also
+would have left a deleted client's workout history and programs behind,
+because those two tables have no link to the profile.
+
+The fix uses the same order as the trainer-side "delete client", which
+works: history and programs, then the profile (which cascades to everything
+else, meals included), then the login. A trainer who still has clients gets
+a message to email support instead of a half-finished delete. It's in PR #70
+(server-only, can ship now) and in PR #69.
 
 ---
 

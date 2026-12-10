@@ -4,7 +4,33 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Home, Utensils, Dumbbell, type LucideIcon } from 'lucide-react'
+import useSWR from 'swr'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
+import { formatDateToString } from '../lib/dateUtils'
+
+type DashboardData = {
+  workoutsByDay?: Record<number, { workoutId: string; clientProgramId: string }[]>
+  completedWorkouts?: string[]
+}
+
+// The Workout tab goes straight to today's session when Home has already
+// loaded it (the same one Home's Start button opens: the next one not done,
+// else the first). That skips /workout/today, which has to look the workout
+// up from the phone before it can open it. Read from Home's cache only: no
+// request is made here, and finishing a workout refreshes that cache.
+function useTodayWorkoutHref(mounted: boolean) {
+  const key = mounted ? `/api/dashboard?today=${formatDateToString(new Date())}` : null
+  const { data } = useSWR<DashboardData>(key, null, {
+    revalidateOnMount: false,
+    revalidateIfStale: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  })
+  const today = data?.workoutsByDay?.[new Date().getDay()] ?? []
+  const done = new Set(data?.completedWorkouts ?? [])
+  const w = today.find((x) => !done.has(`${x.workoutId}:${x.clientProgramId}`)) ?? today[0]
+  return w ? `/workout/${w.workoutId}?clientProgramId=${w.clientProgramId}` : '/workout/today'
+}
 
 // Three tabs in a floating glass pill (Dec 2026 redesign). See-through like
 // the cards, so it sits on the aurora as part of the same design, with no
@@ -21,13 +47,16 @@ import LinkPendingLoader from '@/components/LinkPendingLoader'
 export default function BottomNav() {
   const pathname = usePathname()
   const [tapped, setTapped] = useState<string | null>(null)
+  const [mounted, setMounted] = useState(false)
+  const workoutHref = useTodayWorkoutHref(mounted)
 
+  useEffect(() => setMounted(true), [])
   // Once the route has changed, the real pathname takes over again.
   useEffect(() => setTapped(null), [pathname])
 
   const tabs: { href: string; label: string; icon: LucideIcon; match: (p: string) => boolean }[] = [
     { href: '/dashboard', label: 'Home', icon: Home, match: (p) => p === '/dashboard' || p === '/' },
-    { href: '/workout/today', label: 'Workout', icon: Dumbbell, match: (p) => p.startsWith('/workout') },
+    { href: workoutHref, label: 'Workout', icon: Dumbbell, match: (p) => p.startsWith('/workout') },
     { href: '/nutrition', label: 'Nutrition', icon: Utensils, match: (p) => p === '/nutrition' || p.startsWith('/nutrition/') },
   ]
 

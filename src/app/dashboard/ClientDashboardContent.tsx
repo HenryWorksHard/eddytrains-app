@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
 import { Camera, Check, ChevronRight, CircleCheck, Flame, Moon, Play, Target, Utensils } from 'lucide-react'
@@ -66,6 +66,15 @@ const mealDayFetcher = async (url: string): Promise<MealDay | null> => {
 }
 
 /** YYYY-MM-DD in the device's own timezone. */
+const noopSubscribe = () => () => {}
+
+function greetingFor(hour: number): string {
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  if (hour >= 17 && hour < 21) return 'Good evening'
+  return 'Good night'
+}
+
 function dayKey(date: Date): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -139,9 +148,13 @@ function Ring({ percent, size = 48, stroke = 5, icon }: { percent: number; size?
 
 export default function DashboardClient({ firstName, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null }: DashboardClientProps) {
   const completedSet = new Set(completedWorkouts)
-  const [mounted, setMounted] = useState(false)
-  const [greeting, setGreeting] = useState('Hello')
-  const [now, setNow] = useState(() => new Date())
+  // False for the server render and the hydration pass (dates and the
+  // greeting depend on the phone's clock), true on every client render after
+  // that, including arriving here by tapping Home, so in-app navigation draws
+  // the content on the first frame instead of flashing a placeholder.
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false)
+  const [now] = useState(() => new Date())
+  const greeting = greetingFor(now.getHours())
   const [menuOpen, setMenuOpen] = useState(false)
 
   const { data: goalsData } = useSWR('/api/goals', goalsFetcher, {
@@ -158,16 +171,6 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
     shouldRetryOnError: false,
   })
 
-  useEffect(() => {
-    setMounted(true)
-    const d = new Date()
-    setNow(d)
-    const hour = d.getHours()
-    if (hour >= 5 && hour < 12) setGreeting('Good morning')
-    else if (hour >= 12 && hour < 17) setGreeting('Good afternoon')
-    else if (hour >= 17 && hour < 21) setGreeting('Good evening')
-    else setGreeting('Good night')
-  }, [])
 
   const todayDayOfWeek = now.getDay()
   const todayWorkouts = workoutsByDay[todayDayOfWeek] || []
