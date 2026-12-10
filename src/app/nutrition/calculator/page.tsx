@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../lib/supabase/client'
 import BottomNav from '../../components/BottomNav'
-import { ArrowLeft, Calculator, Save } from 'lucide-react'
+import { ChevronDown, ChevronLeft, Save } from 'lucide-react'
 import Link from 'next/link'
 import AppLoading from '@/components/AppLoading'
 
@@ -178,144 +178,149 @@ export default function NutritionCalculatorPage() {
     return <AppLoading />
   }
 
+  // Shared look for the fields on this page (Dec 2026 redesign): raised glass,
+  // no borders, 16px text so iOS doesn't zoom on focus.
+  const input = 'w-full h-[52px] bg-white/10 rounded-2xl px-4 text-base text-white outline-none focus:ring-2 focus:ring-yellow-400'
+  const select = 'w-full h-[52px] bg-white/10 rounded-2xl px-4 text-base text-white outline-none focus:ring-2 focus:ring-yellow-400 appearance-none pr-10'
+  const label = 'block text-[13.5px] text-zinc-400 mb-2 px-1'
+
   return (
     <div className="min-h-screen pb-nav">
-      <header className="bg-black border-b border-zinc-800">
-        <div className="px-6 py-4 flex items-center gap-4">
-          <Link href="/nutrition" className="p-2 -ml-2 hover:bg-zinc-800 rounded-lg">
-            <ArrowLeft className="w-5 h-5 text-white" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold text-white">Nutrition Calculator</h1>
-            <p className="text-zinc-400 text-sm">
-              {existingPlan ? 'Edit your plan' : 'Create your nutrition plan'}
-            </p>
-          </div>
+      <header className="px-4 pt-3 flex items-center gap-3">
+        <Link
+          href="/nutrition"
+          aria-label="Back to nutrition"
+          className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-300 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </Link>
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-bold tracking-tight text-white leading-tight">Macro calculator</h1>
+          <p className="text-zinc-400 text-sm">
+            {existingPlan ? 'Edit your plan' : 'Create your nutrition plan'}
+          </p>
         </div>
       </header>
 
-      <main className="px-6 py-6 space-y-6">
-        {/* Input Fields */}
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Calculator className="w-5 h-5 text-yellow-400" />
-            Your Details
-          </h2>
+      <main className="px-4 pt-6 pb-4 space-y-4">
+        <section className="bg-white/[0.075] rounded-3xl p-5 space-y-5">
+          <h2 className="text-[17px] font-semibold text-white">Your details</h2>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm text-zinc-400 mb-2">Height (cm)</label>
+              <label className={label}>Height (cm)</label>
               <input
                 type="number"
+                inputMode="decimal"
                 value={calcData.height_cm}
                 onChange={(e) => setCalcData({ ...calcData, height_cm: Number(e.target.value) })}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white"
+                className={input}
               />
             </div>
             <div>
-              <label className="block text-sm text-zinc-400 mb-2">Weight (kg)</label>
+              <label className={label}>Weight (kg)</label>
               <input
                 type="number"
+                inputMode="decimal"
                 value={calcData.weight_kg}
                 onChange={(e) => setCalcData({ ...calcData, weight_kg: Number(e.target.value) })}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white"
+                className={input}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm text-zinc-400 mb-2">Age</label>
+              <label className={label}>Age</label>
               <input
                 type="number"
+                inputMode="numeric"
                 value={calcData.age}
                 onChange={(e) => setCalcData({ ...calcData, age: Number(e.target.value) })}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white"
+                className={input}
               />
             </div>
             <div>
-              <label className="block text-sm text-zinc-400 mb-2">Gender</label>
-              <select
-                value={calcData.gender}
-                onChange={(e) => setCalcData({ ...calcData, gender: e.target.value as 'male' | 'female' })}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white"
-              >
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </select>
+              <label className={label}>Gender</label>
+              <div className="relative">
+                <select
+                  value={calcData.gender}
+                  onChange={(e) => setCalcData({ ...calcData, gender: e.target.value as 'male' | 'female' })}
+                  className={select}
+                >
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </select>
+                <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm text-zinc-400 mb-2">Activity Level</label>
-            <select
-              value={calcData.activity_level}
-              onChange={(e) => setCalcData({ ...calcData, activity_level: e.target.value as CalcData['activity_level'] })}
-              className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white"
-            >
-              <option value="sedentary">Sedentary (little/no exercise)</option>
-              <option value="light">Light (1-3 days/week)</option>
-              <option value="moderate">Moderate (3-5 days/week)</option>
-              <option value="active">Active (6-7 days/week)</option>
-              <option value="very_active">Very Active (2x per day)</option>
-            </select>
+            <label className={label}>Activity level</label>
+            <div className="relative">
+              <select
+                value={calcData.activity_level}
+                onChange={(e) => setCalcData({ ...calcData, activity_level: e.target.value as CalcData['activity_level'] })}
+                className={select}
+              >
+                <option value="sedentary">Sedentary (little or no exercise)</option>
+                <option value="light">Light (1-3 days a week)</option>
+                <option value="moderate">Moderate (3-5 days a week)</option>
+                <option value="active">Active (6-7 days a week)</option>
+                <option value="very_active">Very active (twice a day)</option>
+              </select>
+              <ChevronDown className="w-4 h-4 text-zinc-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
 
           <div>
-            <label className="block text-sm text-zinc-400 mb-2">Goal</label>
+            <label className={label}>Goal</label>
             <div className="grid grid-cols-3 gap-2">
               {(['lose', 'maintain', 'gain'] as const).map((goal) => (
                 <button
                   key={goal}
+                  type="button"
                   onClick={() => setCalcData({ ...calcData, goal })}
-                  className={`py-3 px-4 rounded-xl text-sm font-medium transition-colors ${
-                    calcData.goal === goal
-                      ? 'bg-yellow-400 text-black'
-                      : 'bg-zinc-800 text-zinc-400 hover:bg-zinc-700'
+                  className={`h-12 rounded-full text-[14.5px] font-semibold transition-colors active:scale-95 ${
+                    calcData.goal === goal ? 'bg-yellow-400 text-black' : 'bg-white/10 text-zinc-300'
                   }`}
                 >
-                  {goal === 'lose' ? 'Lose Fat' : goal === 'maintain' ? 'Maintain' : 'Build Muscle'}
+                  {goal === 'lose' ? 'Lose fat' : goal === 'maintain' ? 'Maintain' : 'Build muscle'}
                 </button>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Calculated Results */}
         {macros && (
-          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-            <h2 className="text-lg font-semibold text-white mb-4">Your Daily Targets</h2>
-
-            <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-xl p-4 mb-4">
-              <p className="text-yellow-400 text-sm">Calories</p>
-              <p className="text-3xl font-bold text-white">{macros.calories}</p>
+          <section className="bg-white/[0.075] rounded-3xl p-5">
+            <h2 className="text-[17px] font-semibold text-white">Your daily targets</h2>
+            <div className="flex items-baseline gap-2 mt-3">
+              <span className="text-[40px] font-extrabold tracking-tight text-white tabular-nums leading-none">
+                {Number(macros.calories).toLocaleString()}
+              </span>
+              <span className="text-zinc-400">calories a day</span>
             </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-3 text-center">
-                <p className="text-blue-400 text-xs">Protein</p>
-                <p className="text-xl font-bold text-white">{macros.protein}g</p>
-              </div>
-              <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-3 text-center">
-                <p className="text-yellow-400 text-xs">Carbs</p>
-                <p className="text-xl font-bold text-white">{macros.carbs}g</p>
-              </div>
-              <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-3 text-center">
-                <p className="text-red-400 text-xs">Fats</p>
-                <p className="text-xl font-bold text-white">{macros.fats}g</p>
-              </div>
+            <div className="grid grid-cols-3 gap-2.5 mt-5">
+              {([['Protein', macros.protein], ['Carbs', macros.carbs], ['Fat', macros.fats]] as const).map(([name, grams]) => (
+                <div key={name} className="rounded-2xl bg-white/10 py-3 text-center">
+                  <div className="text-lg font-bold text-white tabular-nums">{grams} g</div>
+                  <p className="text-[13px] text-zinc-400">{name}</p>
+                </div>
+              ))}
             </div>
           </section>
         )}
 
-        {/* Save Button */}
         <button
+          type="button"
           onClick={savePlan}
           disabled={saving}
-          className="w-full bg-yellow-400 text-black py-4 rounded-xl font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full h-14 bg-yellow-400 text-black rounded-full font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
         >
           <Save className="w-5 h-5" />
-          {saving ? 'Saving...' : existingPlan ? 'Update My Plan' : 'Save My Plan'}
+          {saving ? 'Saving...' : existingPlan ? 'Update my plan' : 'Save my plan'}
         </button>
       </main>
 

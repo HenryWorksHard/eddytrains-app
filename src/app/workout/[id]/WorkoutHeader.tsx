@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
-import { useWorkoutProgress } from './WorkoutProgress'
+import { openExercise, useWorkoutProgress } from './WorkoutProgress'
 
 interface WorkoutHeaderProps {
   totalExercises: number
@@ -46,17 +46,28 @@ export default function WorkoutHeader({ totalExercises, title, subtitle, emomLab
       </div>
 
       {hasExercises && (
-        <div className="flex gap-[5px] mt-4" aria-hidden="true">
+        // Each segment is a tap target that jumps to its exercise. The bar
+        // stays 5px; the button around it is taller so it's easy to hit.
+        <div className="flex gap-[5px] mt-1.5">
           {Array.from({ length: totalExercises }, (_, i) => {
             const done = progress?.complete[i] === true
             const current = progress?.currentIndex === i
+            const id = progress?.ids[i]
             return (
-              <i
+              <button
                 key={i}
-                className={`block flex-1 h-[5px] rounded-full transition-colors ${
-                  done ? 'bg-yellow-400' : current ? CURRENT_SEGMENT : 'bg-white/10'
-                }`}
-              />
+                type="button"
+                disabled={!id}
+                onClick={() => id && openExercise(id)}
+                aria-label={`Go to exercise ${i + 1}`}
+                className="flex-1 py-2.5 group"
+              >
+                <i
+                  className={`block h-[5px] rounded-full transition-colors group-active:opacity-70 ${
+                    done ? 'bg-yellow-400' : current ? CURRENT_SEGMENT : 'bg-white/10'
+                  }`}
+                />
+              </button>
             )
           })}
         </div>

@@ -3,14 +3,14 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { memo, useState, useEffect, useRef, type FocusEvent, type Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronUp, ChevronLeft, X, Search, ArrowLeftRight, History, Loader2, Ban, RotateCcw, CircleCheck, Plus } from 'lucide-react'
+import { ChevronUp, ChevronLeft, ChevronRight, X, Search, ArrowLeftRight, History, Loader2, Ban, RotateCcw, CircleCheck, Plus } from 'lucide-react'
 import TutorialModal from './TutorialModal'
 import { createClient } from '../../lib/supabase/client'
 import PRCelebration from '../../components/PRCelebration'
 import { estimateOneRm } from '../../lib/tonnage'
 import { hapticImpact, hapticNotify } from '@/lib/native'
 import { isCardioExercise as isCardioExerciseFor, isSetLogged, isStepsExerciseName } from './exerciseStatus'
-import { useUnloggedDrafts } from './WorkoutProgress'
+import { OPEN_EXERCISE_EVENT, openExercise, useUnloggedDrafts } from './WorkoutProgress'
 
 interface ExerciseSet {
   set_number: number
@@ -87,6 +87,9 @@ interface ExerciseCardProps {
   // The first exercise not yet complete (WorkoutClient decides). It opens on
   // its own as the focus card; everything else starts as a compact row.
   isCurrent?: boolean
+  // The next unfinished exercise, for the "Next: ..." button a finished card
+  // shows. Null on the last one.
+  nextExercise?: { id: string; name: string } | null
 }
 
 // Shared tokens for the workout screen.
@@ -544,6 +547,7 @@ function ExerciseCardInner({
   onSkipChange,
   existingSwap,
   isCurrent = false,
+  nextExercise = null,
 }: ExerciseCardProps) {
   // Expansion: the current exercise opens on its own as the focus card and
   // everything else starts as a compact row. A tap overrides that until the
@@ -553,9 +557,20 @@ function ExerciseCardInner({
   const [prevIsCurrent, setPrevIsCurrent] = useState(isCurrent)
   if (prevIsCurrent !== isCurrent) {
     setPrevIsCurrent(isCurrent)
-    setUserExpanded(null)
+    // Just finished (was current, isn't now): stay open so the "Next" button
+    // is right there, and moving on is the client's call.
+    setUserExpanded(prevIsCurrent && !isCurrent ? true : null)
   }
   const expanded = userExpanded ?? isCurrent
+
+  // Opened from elsewhere (a header segment, another card's Next button).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === exerciseId) setUserExpanded(true)
+    }
+    window.addEventListener(OPEN_EXERCISE_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_EXERCISE_EVENT, onOpen)
+  }, [exerciseId])
 
   const [skip, setSkip] = useState<SkipState | null>(existingSkip ?? null)
   const [showSkipModal, setShowSkipModal] = useState(false)
@@ -1642,9 +1657,24 @@ function ExerciseCardInner({
               </div>
             )}
 
+            {/* Finished: one tap moves on to the next exercise. */}
+            {allDone && nextExercise && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUserExpanded(false)
+                  openExercise(nextExercise.id)
+                }}
+                className={`${PRIMARY_BUTTON} mt-4`}
+              >
+                <span className="truncate">Next: {nextExercise.name}</span>
+                <ChevronRight className="w-5 h-5 shrink-0" />
+              </button>
+            )}
+
             {/* Skipping the whole exercise lives under the sets, so the pill
                 row stays at three and fits on one line on any phone. */}
-            <div className="flex justify-center mt-2">
+            {!allDone && <div className="flex justify-center mt-2">
               <button
                 type="button"
                 onClick={() => setShowSkipModal(true)}
@@ -1654,7 +1684,7 @@ function ExerciseCardInner({
                 <Ban className="w-[14px] h-[14px]" />
                 Skip exercise
               </button>
-            </div>
+            </div>}
           </div>
         ) : (
           /* Compact row: done (yellow check, muted name) or still to do */

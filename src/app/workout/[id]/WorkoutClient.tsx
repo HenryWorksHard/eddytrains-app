@@ -1064,23 +1064,21 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
     setProgress({
       complete: mainComplete,
       currentIndex: firstIncompleteMain === -1 ? null : firstIncompleteMain,
+      ids: exercises.map(e => e.id),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressKey, setProgress])
 
-  // When finishing an exercise moves focus on, bring the next one into view
-  // (the finished one just folded to a compact row above it). Not on the
-  // first load: a resumed session opens where it is without a jump.
-  const lastFocusRef = useRef<string | null | undefined>(undefined)
-  useEffect(() => {
-    if (!sessionLoaded) return
-    const prev = lastFocusRef.current
-    lastFocusRef.current = focusId
-    if (prev === undefined || !focusId || focusId === prev) return
-    requestAnimationFrame(() => {
-      document.getElementById(`exercise-${focusId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
-  }, [focusId, sessionLoaded])
+  // Finishing an exercise no longer jumps the page: the finished card stays
+  // open with a "Next: ..." button (the client may still be resting or
+  // checking the numbers), and the next exercise opens below it.
+  // The next unfinished exercise after each one, in screen order.
+  const orderedExercises = [exercises, ...finishers.map(f => f.exercises)].flat()
+  const nextAfter = (exercise: WorkoutExercise) => {
+    const i = orderedExercises.indexOf(exercise)
+    const next = i === -1 ? undefined : orderedExercises.slice(i + 1).find(e => !isComplete(e))
+    return next ? { id: next.id, name: getExerciseDisplayName(next) } : null
+  }
 
   const renderExerciseCard = (exercise: WorkoutExercise, idx: number, isInSuperset: boolean = false) => {
     const displayName = getExerciseDisplayName(exercise)
@@ -1124,6 +1122,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         existingSwap={swap ? { newName: swap.newName, isCustom: swap.isCustom } : null}
         existingSkip={skips.get(exercise.id) ?? null}
         isCurrent={currentIds.has(exercise.id)}
+        nextExercise={nextAfter(exercise)}
         onSkipChange={(exId, next) => {
           setSkips((prev) => {
             const m = new Map(prev)

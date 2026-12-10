@@ -12,6 +12,23 @@ export interface WorkoutProgressState {
   complete: boolean[]
   // Index of the first exercise not yet complete, or null when all are done.
   currentIndex: number | null
+  // Main exercise ids, in order, so the header's segments can jump to one.
+  ids: string[]
+}
+
+// Opening an exercise from elsewhere on the screen (the header's segments, a
+// finished card's Next button): the matching ExerciseCard listens for this
+// event and expands, then the page scrolls it into view.
+export const OPEN_EXERCISE_EVENT = 'cmpd:open-exercise'
+
+export function openExercise(exerciseId: string) {
+  window.dispatchEvent(new CustomEvent<string>(OPEN_EXERCISE_EVENT, { detail: exerciseId }))
+  // Two frames: one for the card to expand, one for layout to settle.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() =>
+      document.getElementById(`exercise-${exerciseId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    ),
+  )
 }
 
 const ProgressValueContext = createContext<WorkoutProgressState | null>(null)
