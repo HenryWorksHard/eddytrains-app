@@ -24,8 +24,8 @@ The update has two halves:
 | Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
 | Database migration for meals | Applied in production, 10 Dec |
 | `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
-| Version 1.1, build 6 (the release) | Uploaded 11 Dec (delivery 23e79258). Same as build 4 plus the new launch screen (logo from the first frame, no black start). Attach this one |
-| Build 4 | Superseded by build 6. Uploaded 10 Dec, never attached; leave it unused |
+| Version 1.1, build 8 (the release) | Uploaded 11 Dec (delivery deaef191). Build 4 plus the new launch: CMPD letters from the tap and the yellow line drawing while the app loads. Attach this one |
+| Builds 4 and 6 | Superseded by build 8. Never attached; leave them unused |
 | Camera and photo-library wording | Updated in `Info.plist` |
 | Privacy policy (meal photos, Anthropic) | Updated, ships with the merge |
 | 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
@@ -47,23 +47,23 @@ The update has two halves:
 
 1. Merge PR #69 and confirm the production deploy (Claude, on your go).
 2. Give the review account nutrition access (Claude, on your go).
-3. ~~Archive and upload the 1.1 build.~~ Build 6 uploaded 11 Dec (replaces build 4). Just attach build 6 to version 1.1.
+3. ~~Archive and upload the 1.1 build.~~ Build 8 uploaded 11 Dec (replaces builds 4 and 6). Just attach build 8 to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
 
-**TestFlight previews (builds 5 and 7, for Louis only).** Both are the
-app pointed at the update's preview site, so Louis can use the new design in
-the real app before the merge. Build 7 (11 Dec, delivery 3c666884) is build 6
-with that preview setting, so it also has the new launch screen; build 5 is
-the older one without it. Both are internal only (Louis is the only tester;
-no Apple review) and labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
+**TestFlight previews (builds 5, 7 and 9, for Louis only).** All three are
+the app pointed at the update's preview site, so Louis can use the new design
+in the real app before the merge. Build 9 (11 Dec, delivery 34535059) is
+build 8 with that preview setting, so it has the current launch; 5 and 7 are
+older. All are internal only (Louis is the only tester; no Apple review) and
+labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
 `~/.cmpd-preview-bypass`). They use the real database.
-- **Never attach build 5 or 7 to version 1.1.** The release is build 6.
-- Build 7 was archived with a build-number override, so the project file
-  still says 6. Any later upload must be **8 or higher**.
-- **After PR #69 is merged:** expire builds 5 and 7 in TestFlight, delete
+- **Never attach build 5, 7 or 9 to version 1.1.** The release is build 8.
+- Preview builds are archived with a build-number override, so the project
+  file says 8. Any later upload must be **10 or higher**.
+- **After PR #69 is merged:** expire builds 5, 7 and 9 in TestFlight, delete
   the secret in Vercel, and delete `~/.cmpd-preview-bypass`.
 
 Apple only allows one version in flight, so version 1.1 can't be created in
@@ -196,13 +196,20 @@ build in the simulator, before and after)
    logo is on screen from the tap and never moves or blinks through the
    launch screen, the splash and the web loader. Checked on the simulator
    frame by frame: logo position identical from 1.95 s to Home.
+   **Build 8, 11 Dec:** the launch screen shows the CMPD letters with no
+   line, and from the app's first frame the native splash draws the yellow
+   line on the web loader's curve (`MainViewController` and `LaunchLine` in
+   `SceneDelegate.swift`). It tells the page when the app opened
+   (`window.__cmpdLaunchAt`), so the web loader carries the line on from the
+   same point; measured on the simulator, same position and thickness from
+   native to web, no step. Build 6's still logo had looked static.
 6. **App Privacy** (App Store Connect, by hand). See below.
 7. **Create version 1.1** in App Store Connect:
    - paste the text below;
    - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
      `slide-1.png` to `slide-6.png` in order;
-   - attach **build 6** (not build 4, which it replaces, and not builds 5
-     or 7, the previews);
+   - attach **build 8** (not 4 or 6, which it replaces, and not 5, 7 or 9,
+     the previews);
    - paste the review note;
    - submit.
 
