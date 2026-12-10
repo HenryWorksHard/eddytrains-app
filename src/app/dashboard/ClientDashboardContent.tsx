@@ -234,7 +234,7 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
 
       {/* The menu button floats over the page with no bar behind it. The
           streak sits at the top of the page and scrolls away with it. */}
-      <div className="fixed left-2 z-30 float-top">
+      <div className="fixed left-4 z-30 float-top">
         <HamburgerButton onClick={() => setMenuOpen(true)} />
       </div>
 

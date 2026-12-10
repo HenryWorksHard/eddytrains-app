@@ -236,7 +236,7 @@ export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, co
       <SlideOutMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
 
       {/* The menu button floats over the page with no bar behind it, as on Home */}
-      <div className="fixed left-2 z-30 float-top">
+      <div className="fixed left-4 z-30 float-top">
         <HamburgerButton onClick={() => setMenuOpen(true)} />
       </div>
 

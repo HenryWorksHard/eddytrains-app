@@ -19,7 +19,7 @@ export default function AppHeader({ title, showBack, onBack, rightElement }: App
   return (
     <>
       {!showBack && (
-        <div className="fixed left-2 z-30 float-top">
+        <div className="fixed left-4 z-30 float-top">
           <HamburgerButton onClick={() => setMenuOpen(true)} />
         </div>
       )}

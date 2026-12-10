@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Calendar, Check, CircleCheck, Moon, Pencil } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 import ExerciseLogger from './ExerciseLogger'
+import FloatingMenu from '../components/FloatingMenu'
+import BottomNav from '../components/BottomNav'
 
 interface ExerciseSet {
   setNumber: number
@@ -513,21 +515,14 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   return (
     <div 
       ref={containerRef}
-      className="min-h-screen"
+      className="min-h-screen pb-nav"
     >
-      {/* Header: round back button, then the day with round prev/next
-          buttons. No bar behind it. */}
+      {/* A main section, so the menu button floats top-left (like Home)
+          and the tab bar shows. Then the day with round prev/next buttons.
+          No bar behind it. */}
+      <FloatingMenu />
       <header className="px-4 pt-2">
-        <div className="h-10 flex items-center">
-          <button 
-            type="button"
-            onClick={() => router.back()}
-            aria-label="Back"
-            className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-400 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        </div>
+        <div className="h-10" />
         
         {/* Date navigation */}
         <div className="px-1 pt-2 flex items-center justify-between gap-3">
@@ -730,6 +725,7 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
         </div>
       )}
 
+      <BottomNav />
     </div>
   )
 }

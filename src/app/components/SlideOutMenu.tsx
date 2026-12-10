@@ -176,15 +176,16 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
   )
 }
 
-// The menu button used in headers
+// The menu button: a round glass button, same size and look as the back
+// buttons, so it stays readable when it floats over content.
 export function HamburgerButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="p-2 text-zinc-400 hover:text-white transition-colors"
+      className="w-[38px] h-[38px] rounded-full bg-white/10 backdrop-blur-md text-zinc-300 flex items-center justify-center active:scale-95 transition-transform"
       aria-label="Open menu"
     >
-      <Menu className="w-6 h-6" />
+      <Menu className="w-5 h-5" />
     </button>
   )
 }

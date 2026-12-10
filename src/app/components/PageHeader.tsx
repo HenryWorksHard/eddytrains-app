@@ -32,7 +32,7 @@ export default function PageHeader({ title, showBack, backHref, rightElement }: 
       <SlideOutMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
 
       {!showBack && (
-        <div className="fixed left-2 z-30 float-top">
+        <div className="fixed left-4 z-30 float-top">
           <HamburgerButton onClick={() => setMenuOpen(true)} />
         </div>
       )}

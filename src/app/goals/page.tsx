@@ -5,6 +5,7 @@ import Link from 'next/link'
 import useSWR from 'swr'
 import { ChevronLeft, Plus, Target, Trash2, CircleCheck, Loader2, X } from 'lucide-react'
 import BottomNav from '../components/BottomNav'
+import FloatingMenu from '../components/FloatingMenu'
 import GoalsSkeleton from '@/components/skeletons/GoalsSkeleton'
 
 type Goal = {
@@ -59,16 +60,10 @@ export default function GoalsPage() {
 
   return (
     <div className="min-h-screen pb-nav">
+      {/* A main section: the menu button floats top-left, like Home. */}
+      <FloatingMenu />
       <header className="px-4 pt-2">
-        <div className="h-10 flex items-center">
-          <Link
-            href="/dashboard"
-            aria-label="Back"
-            className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-400 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </Link>
-        </div>
+        <div className="h-10" />
         <div className="px-1 pt-2 flex items-center justify-between gap-3">
           <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">Goals</h1>
           <button
