@@ -84,26 +84,28 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
 - Sign in, reset password, set password, accept invite and access paused
   all in the new look. (The reset screen also lost an emoji.)
 
-**Loading**
-- Ordinary page switches have no loading screen; the current screen stays up
-  until the next is ready, and the tapped tab lights up straight away.
-- Longer loads show one CMPD loader: the wordmark with the yellow line
-  growing under it. The moment the screen is ready it fades in; the line
-  finishes during the fade, so nothing waits on the animation. No grey track
-  behind the line.
-- It's one shared loader, so a load that hands over to another (a cold
-  start, then the screen's data) keeps one line growing instead of blinking
-  out and starting again. Tested in WebKit on the simulator: no restart, the
-  line never moves backwards, loads under 150 ms never show it.
-- Faster screens, measured on a production build in the simulator:
-  - The Workout tab opens today's session directly once Home has loaded,
-    instead of a lookup page first: about 0.5 s.
-  - Nutrition draws the calorie ring on the first frame when coming from
-    Home (it reuses Home's data), with no spinner and no jump.
-  - Home draws fully on the first frame when you go back to it.
-  - A tab switch only shows the loader after 0.8 s, so a normal 0.5 to 0.9 s
-    switch doesn't flicker it on and off.
-  - Logging or removing a meal updates Home's calories straight away.
+**Speed and feel** (speed pass, 11 Dec; times measured on a production
+build in the simulator, before and after)
+- Tabs open instantly: Home, Workout and Nutrition are loaded ahead, so a
+  tap swaps the screen in the same frame (Nutrition was 0.73 s, Workout
+  0.45 s, Home 0.13 s). Finishing a workout and saving a plan refresh them.
+- The CMPD loader only shows when a load passes 0.6 s, and stays at least
+  0.3 s once up so it never blinks. Anything quicker just appears, with the
+  content fading in and the tab bar (and title) staying put.
+- Cold start: the splash's full logo hands straight over to the loader's,
+  with no line restarting from zero and no letters missing, then fades into
+  Home. Home draws from a copy of today kept on the phone (per user, cleared
+  on sign-out) while fresh data loads, and all its tiles arrive together
+  instead of popping in and swapping.
+- Workout screen: the session restore is one call instead of four in a row,
+  and the list arrives with the current exercise already open, about 0.27 s
+  after the tap (was 0.45 s to the screen, then a jump at about 1 s).
+- Menu: opening it loads its screens and their data, and the tapped tile
+  lights. The Workout log's first open went from over 1 s to under 0.2 s.
+- Progress chart: no false "No volume logged" flash, the space is held so
+  nothing below moves, and it loads with the page.
+- Every button, link and card dips and springs back when pressed, even on a
+  quick tap. Light haptic on the tab bar and the yellow main buttons.
 
 **Workouts**
 - Opens on your current exercise. Finished exercises fold away.
