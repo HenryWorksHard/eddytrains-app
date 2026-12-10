@@ -18,9 +18,10 @@ function getAdminClient() {
  * user while the profile row exists fails ("Database error deleting user").
  * The order below is the same as the trainer-side DELETE in api/users:
  *
- *   1. Refuse an account that other accounts still hang off (a trainer with
- *      clients or an organisation owner). Their delete would fail half way;
- *      they go through support instead.
+ *   1. Clients only. Trainer-side accounts are referenced by NO ACTION keys
+ *      all over (their clients' profiles, organisations they own, invites
+ *      and goals they created), so a delete from here could fail half way.
+ *      They can't sign up in the iOS app either; support closes them.
  *   2. Storage objects in profile-pictures/{uid}/* and progress-images/{uid}/*
  *   3. Trainer references on workout_logs (FK is NO ACTION; cleared).
  *   4. The client's own training history and programs. workout_logs and
@@ -41,14 +42,10 @@ export async function DELETE() {
   const admin = getAdminClient()
 
   try {
-    // 1. Accounts others depend on can't be removed from here.
-    const [{ count: clientCount }, { count: ownedOrgs }] = await Promise.all([
-      admin.from('profiles').select('id', { count: 'exact', head: true }).eq('trainer_id', userId),
-      admin.from('organizations').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
-    ])
-    if ((clientCount ?? 0) > 0 || (ownedOrgs ?? 0) > 0) {
+    // 1. Client accounts only (see above).
+    if (ctx.role && ctx.role !== 'client') {
       return NextResponse.json(
-        { error: 'This account manages clients or an organisation. Email contact@cmpdcollective.com and we will close it for you.' },
+        { error: 'Coach and admin accounts are closed by our team. Email contact@cmpdcollective.com and we will close it for you.' },
         { status: 409 },
       )
     }
