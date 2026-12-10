@@ -1,0 +1,734 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, Utensils, X } from 'lucide-react'
+import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
+import { compressImage } from '@/app/lib/imageUtils'
+import { hapticNotify, pickImage } from '@/lib/native'
+
+/**
+ * Today's meal log, under the client's nutrition plan.
+ *
+ * Photo a meal (with an optional note for what the photo can't show), Claude
+ * estimates it, the client corrects anything that looks off and logs it.
+ * Logged meals are subtracted from the plan to show what's left for the day,
+ * and each one can be saved to "My meals" so next time it's a single tap
+ * with no photo and no AI call.
+ *
+ * Only names and numbers are kept. The photo and note go to the analyze
+ * route for that one request and are dropped.
+ */
+
+export type Macros = { calories: number; protein: number; carbs: number; fats: number }
+
+type Item = Macros & { name: string; portion: string }
+type MealLog = Macros & { id: string; name: string; items: Item[]; source: string; created_at: string }
+type SavedMeal = Macros & { id: string; name: string; items: Item[]; times_logged: number }
+type Draft = {
+  name: string
+  items: Item[]
+  confidence: 'high' | 'medium' | 'low'
+  assumptions: string
+  save: boolean
+}
+type Step = 'closed' | 'consent' | 'photo' | 'analyzing' | 'review'
+
+const ERRORS: Record<string, string> = {
+  limit: "You've used today's 25 photo estimates. Tick off a saved meal instead, or try again tomorrow.",
+  refused: "That photo couldn't be analysed. Try another angle, or add a note.",
+  failed: "Couldn't work that one out. Try again, or retake it in better light.",
+  busy: 'The estimator is busy right now. Try again in a minute.',
+  bad_image: "That image couldn't be read. Try another photo.",
+  save_failed: "Couldn't save that. Check your connection and try again.",
+}
+
+function localDay(d = new Date()): string {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
+function total(list: Macros[]): Macros {
+  return list.reduce(
+    (a, m) => ({
+      calories: a.calories + (m.calories || 0),
+      protein: a.protein + (m.protein || 0),
+      carbs: a.carbs + (m.carbs || 0),
+      fats: a.fats + (m.fats || 0),
+    }),
+    { calories: 0, protein: 0, carbs: 0, fats: 0 },
+  )
+}
+
+const r = (n: number) => Math.round(n)
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
+function macroLine(m: Macros): string {
+  return `${r(m.calories)} kcal · P ${r(m.protein)}g · C ${r(m.carbs)}g · F ${r(m.fats)}g`
+}
+
+export default function MealTracker({ target }: { target: Macros | null }) {
+  const [day, setDay] = useState(localDay)
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [logs, setLogs] = useState<MealLog[]>([])
+  const [saved, setSaved] = useState<SavedMeal[]>([])
+  const [consented, setConsented] = useState(false)
+  const [photosLeft, setPhotosLeft] = useState<number | null>(null)
+
+  const [step, setStep] = useState<Step>('closed')
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null)
+  const [note, setNote] = useState('')
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [sheetError, setSheetError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [justLogged, setJustLogged] = useState<string | null>(null)
+
+  const load = useCallback(async (forDay: string) => {
+    try {
+      const res = await apiFetch(`/api/nutrition/meals?day=${forDay}`)
+      if (!res.ok) throw new Error(String(res.status))
+      const data = await res.json()
+      setLogs(data.logs ?? [])
+      setSaved(data.saved ?? [])
+      setConsented(!!data.consented)
+      setPhotosLeft(typeof data.photosLeft === 'number' ? data.photosLeft : null)
+      setStatus('ready')
+    } catch (e) {
+      console.error('[MealTracker] load failed', e)
+      setStatus('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    load(day)
+  }, [day, load])
+
+  // The app can sit open overnight. Roll over to the new day when it comes
+  // back to the foreground.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      const today = localDay()
+      setDay((d) => (d === today ? d : today))
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (photo) URL.revokeObjectURL(photo.url)
+    }
+  }, [photo])
+
+  const eaten = useMemo(() => total(logs), [logs])
+  const draftTotals = useMemo(() => total(draft?.items ?? []), [draft])
+
+  const closeSheet = () => {
+    setStep('closed')
+    setPhoto(null)
+    setNote('')
+    setDraft(null)
+    setSheetError(null)
+  }
+
+  const openAdd = () => {
+    setSheetError(null)
+    setStep(consented ? 'photo' : 'consent')
+  }
+
+  const allow = async () => {
+    setSaving(true)
+    try {
+      const res = await apiPost('/api/nutrition/ai-consent')
+      if (!res.ok) throw new Error(String(res.status))
+      setConsented(true)
+      setStep('photo')
+    } catch {
+      setSheetError(ERRORS.save_failed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const turnOff = async () => {
+    const res = await apiDelete('/api/nutrition/ai-consent')
+    if (res.ok) setConsented(false)
+  }
+
+  const choosePhoto = async () => {
+    setSheetError(null)
+    const blob = await pickImage('ask')
+    if (!blob) return
+    setPhoto({ blob, url: URL.createObjectURL(blob) })
+  }
+
+  const analyze = async () => {
+    if (!photo) return
+    setStep('analyzing')
+    setSheetError(null)
+    try {
+      const small = await compressImage(photo.blob, 1024, 0.8)
+      const image = await blobToBase64(small)
+      const res = await apiPost('/api/nutrition/meals/analyze', {
+        image,
+        mediaType: 'image/jpeg',
+        note,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        if (data.error === 'consent_required') {
+          setConsented(false)
+          setStep('consent')
+          return
+        }
+        setSheetError(
+          data.error === 'not_food'
+            ? `That doesn't look like food.${data.message ? ` ${data.message}` : ''}`
+            : ERRORS[data.error] ?? ERRORS.failed,
+        )
+        setStep('photo')
+        hapticNotify('error')
+        return
+      }
+      setDraft({
+        name: data.name,
+        items: data.items,
+        confidence: data.confidence,
+        assumptions: data.assumptions ?? '',
+        save: true,
+      })
+      if (typeof data.photosLeft === 'number') setPhotosLeft(data.photosLeft)
+      setStep('review')
+      hapticNotify('success')
+    } catch (e) {
+      console.error('[MealTracker] analyze failed', e)
+      setSheetError(ERRORS.failed)
+      setStep('photo')
+    }
+  }
+
+  const upsertSaved = (meal: SavedMeal | null) => {
+    if (!meal) return
+    setSaved((list) => [meal, ...list.filter((m) => m.id !== meal.id)])
+  }
+
+  const logDraft = async () => {
+    if (!draft) return
+    const items = draft.items.filter((i) => i.name.trim())
+    if (!draft.name.trim() || items.length === 0) return
+    setSaving(true)
+    setSheetError(null)
+    try {
+      const res = await apiPost('/api/nutrition/meals', {
+        day,
+        name: draft.name,
+        items,
+        source: 'ai',
+        save: draft.save,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || String(res.status))
+      setLogs((list) => [...list, data.log])
+      upsertSaved(data.saved)
+      hapticNotify('success')
+      closeSheet()
+    } catch {
+      setSheetError(ERRORS.save_failed)
+      hapticNotify('error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const tick = async (meal: SavedMeal) => {
+    setBusyId(meal.id)
+    try {
+      const res = await apiPost('/api/nutrition/meals', { day, savedMealId: meal.id })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || String(res.status))
+      setLogs((list) => [...list, data.log])
+      upsertSaved(data.saved)
+      setJustLogged(meal.id)
+      setTimeout(() => setJustLogged((id) => (id === meal.id ? null : id)), 1500)
+      hapticNotify('success')
+    } catch {
+      hapticNotify('error')
+      alert(ERRORS.save_failed)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const removeLog = async (log: MealLog) => {
+    const before = logs
+    setLogs((list) => list.filter((l) => l.id !== log.id))
+    const res = await apiDelete(`/api/nutrition/meals/${log.id}`).catch(() => null)
+    if (!res?.ok) setLogs(before)
+  }
+
+  const removeSaved = async (meal: SavedMeal) => {
+    if (!window.confirm(`Remove "${meal.name}" from My meals? Days you already logged it stay as they are.`)) return
+    const before = saved
+    setSaved((list) => list.filter((m) => m.id !== meal.id))
+    const res = await apiDelete(`/api/nutrition/saved-meals/${meal.id}`).catch(() => null)
+    if (!res?.ok) setSaved(before)
+  }
+
+  const updateItem = (index: number, patch: Partial<Item>) => {
+    setDraft((d) => d && { ...d, items: d.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) })
+  }
+
+  if (status === 'error') {
+    return (
+      <section>
+        <SectionTitle />
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-zinc-400 text-sm">
+          Meal tracking isn&apos;t available right now. Pull down to refresh, or try again later.
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <>
+      <section>
+        <SectionTitle />
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
+          {status === 'loading' ? (
+            <div className="h-28 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 text-zinc-600 animate-spin" />
+            </div>
+          ) : target && target.calories > 0 ? (
+            <RemainingView eaten={eaten} target={target} />
+          ) : (
+            <EatenOnlyView eaten={eaten} />
+          )}
+
+          <button
+            onClick={openAdd}
+            disabled={status !== 'ready'}
+            className="mt-5 w-full flex items-center justify-center gap-2 bg-yellow-400 text-black py-3 rounded-xl font-semibold disabled:opacity-50"
+          >
+            <Camera className="w-5 h-5" />
+            Add a meal
+          </button>
+        </div>
+      </section>
+
+      {status === 'ready' && logs.length > 0 && (
+        <section>
+          <h3 className="text-base font-semibold text-white mb-3">Eaten today</h3>
+          <ul className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+            {logs.map((log) => (
+              <li key={log.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-white truncate">{log.name}</p>
+                  <p className="text-zinc-500 text-xs tabular-nums">{macroLine(log)}</p>
+                </div>
+                <button
+                  onClick={() => removeLog(log)}
+                  aria-label={`Remove ${log.name}`}
+                  className="p-2 -mr-2 text-zinc-600 hover:text-red-400"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {status === 'ready' && (
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-base font-semibold text-white">My meals</h3>
+            {saved.length > 0 && <span className="text-zinc-500 text-xs">Tap + to log it again</span>}
+          </div>
+          {saved.length === 0 ? (
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-zinc-500 text-sm">
+              Meals you log with a photo are saved here, so next time it&apos;s one tap.
+            </div>
+          ) : (
+            <ul className="bg-zinc-900 border border-zinc-800 rounded-2xl divide-y divide-zinc-800">
+              {saved.map((meal) => (
+                <li key={meal.id} className="flex items-center gap-2 px-4 py-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white truncate">{meal.name}</p>
+                    <p className="text-zinc-500 text-xs tabular-nums">{macroLine(meal)}</p>
+                  </div>
+                  <button
+                    onClick={() => removeSaved(meal)}
+                    aria-label={`Remove ${meal.name} from My meals`}
+                    className="p-2 text-zinc-600 hover:text-red-400"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => tick(meal)}
+                    disabled={busyId === meal.id}
+                    aria-label={`Log ${meal.name} today`}
+                    className="w-10 h-10 rounded-full bg-yellow-400/10 text-yellow-400 flex items-center justify-center hover:bg-yellow-400/20 disabled:opacity-60"
+                  >
+                    {busyId === meal.id ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : justLogged === meal.id ? (
+                      <Check className="w-5 h-5" />
+                    ) : (
+                      <Plus className="w-5 h-5" />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {consented && (
+            <p className="text-zinc-600 text-xs mt-3">
+              Photo estimates are on. Photos aren&apos;t stored.
+              {photosLeft !== null && photosLeft < 10 && ` ${photosLeft} left today.`}{' '}
+              <button onClick={turnOff} className="underline hover:text-zinc-400">Turn off</button>
+            </p>
+          )}
+        </section>
+      )}
+
+      {step !== 'closed' && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center"
+          onClick={step === 'analyzing' || saving ? undefined : closeSheet}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full sm:max-w-lg max-h-[92svh] overflow-y-auto bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-white">
+                {step === 'consent' ? 'Meal photos and AI' : step === 'review' ? 'Check and log' : 'Add a meal'}
+              </h2>
+              {step !== 'analyzing' && !saving && (
+                <button onClick={closeSheet} aria-label="Close" className="p-2 -mr-2 text-zinc-500 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            {step === 'consent' && (
+              <div className="space-y-4">
+                <p className="text-zinc-300 text-sm leading-relaxed">
+                  To estimate a meal, your photo and any note you add are sent to Anthropic, the company
+                  behind the Claude AI model, to work out that one meal. CMPD keeps only the meal name and
+                  the numbers. The photo and note aren&apos;t stored.
+                </p>
+                <p className="text-zinc-400 text-sm leading-relaxed">
+                  Estimates can be off, so check them before you log. You can turn this off any time.{' '}
+                  <Link href="/privacy" className="text-yellow-400 underline">Privacy policy</Link>
+                </p>
+                {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
+                <div className="flex gap-3 pt-1">
+                  <button onClick={closeSheet} className="flex-1 py-3 rounded-xl bg-zinc-800 text-white font-medium">
+                    Not now
+                  </button>
+                  <button
+                    onClick={allow}
+                    disabled={saving}
+                    className="flex-1 py-3 rounded-xl bg-yellow-400 text-black font-semibold disabled:opacity-60"
+                  >
+                    {saving ? 'Saving' : 'Allow'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(step === 'photo' || step === 'analyzing') && (
+              <div className="space-y-4">
+                {photo ? (
+                  <div className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.url} alt="Your meal" className="w-full max-h-72 object-cover rounded-2xl" />
+                    {step === 'photo' && (
+                      <button
+                        onClick={choosePhoto}
+                        className="absolute bottom-3 right-3 bg-black/70 text-white text-sm px-3 py-1.5 rounded-lg"
+                      >
+                        Change
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <button
+                    onClick={choosePhoto}
+                    className="w-full h-44 rounded-2xl border-2 border-dashed border-zinc-700 flex flex-col items-center justify-center gap-2 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
+                  >
+                    <ImagePlus className="w-8 h-8" />
+                    <span className="font-medium">Take or choose a photo</span>
+                  </button>
+                )}
+
+                <label className="block">
+                  <span className="text-zinc-400 text-sm">Note (optional)</span>
+                  <textarea
+                    value={note}
+                    onChange={(e) => setNote(e.target.value.slice(0, 500))}
+                    disabled={step === 'analyzing'}
+                    rows={3}
+                    placeholder="Anything the photo can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
+                    className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-base text-white placeholder:text-zinc-600 resize-none"
+                  />
+                </label>
+
+                {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
+
+                <button
+                  onClick={analyze}
+                  disabled={!photo || step === 'analyzing'}
+                  className="w-full flex items-center justify-center gap-2 bg-yellow-400 text-black py-3 rounded-xl font-semibold disabled:opacity-50"
+                >
+                  {step === 'analyzing' ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Working out your meal
+                    </>
+                  ) : (
+                    'Estimate this meal'
+                  )}
+                </button>
+                {step === 'analyzing' && (
+                  <p className="text-zinc-500 text-xs text-center">This usually takes 10 to 20 seconds.</p>
+                )}
+              </div>
+            )}
+
+            {step === 'review' && draft && (
+              <div className="space-y-4">
+                <label className="block">
+                  <span className="text-zinc-400 text-sm">Meal name</span>
+                  <input
+                    value={draft.name}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value.slice(0, 120) })}
+                    className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-base text-white"
+                  />
+                </label>
+
+                <div className="space-y-3">
+                  {draft.items.map((item, index) => (
+                    <div key={index} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+                      <div className="flex items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <input
+                            value={item.name}
+                            onChange={(e) => updateItem(index, { name: e.target.value.slice(0, 80) })}
+                            placeholder="Food"
+                            className="w-full bg-transparent text-base text-white font-medium focus:outline-none"
+                          />
+                          <input
+                            value={item.portion}
+                            onChange={(e) => updateItem(index, { portion: e.target.value.slice(0, 80) })}
+                            placeholder="Portion"
+                            className="w-full bg-transparent text-sm text-zinc-500 focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          onClick={() => setDraft({ ...draft, items: draft.items.filter((_, i) => i !== index) })}
+                          aria-label={`Remove ${item.name || 'item'}`}
+                          className="p-1 text-zinc-600 hover:text-red-400"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 mt-2">
+                        <NumberField label="kcal" value={item.calories} onChange={(n) => updateItem(index, { calories: n })} />
+                        <NumberField label="P g" value={item.protein} onChange={(n) => updateItem(index, { protein: n })} />
+                        <NumberField label="C g" value={item.carbs} onChange={(n) => updateItem(index, { carbs: n })} />
+                        <NumberField label="F g" value={item.fats} onChange={(n) => updateItem(index, { fats: n })} />
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() =>
+                      setDraft({
+                        ...draft,
+                        items: [...draft.items, { name: '', portion: '', calories: 0, protein: 0, carbs: 0, fats: 0 }],
+                      })
+                    }
+                    className="text-yellow-400 text-sm flex items-center gap-1"
+                  >
+                    <Plus className="w-4 h-4" /> Add an item
+                  </button>
+                </div>
+
+                <div className="bg-zinc-900 rounded-xl px-4 py-3 flex items-center justify-between">
+                  <span className="text-zinc-400 text-sm">Total</span>
+                  <span className="text-white font-semibold tabular-nums text-sm">{macroLine(draftTotals)}</span>
+                </div>
+
+                {(draft.assumptions || draft.confidence !== 'high') && (
+                  <p className="text-zinc-400 text-sm leading-relaxed">
+                    {draft.confidence !== 'high' && (
+                      <span className="text-yellow-400">
+                        {draft.confidence === 'low' ? 'Rough estimate. ' : 'Portions are a guess. '}
+                      </span>
+                    )}
+                    {draft.assumptions}
+                  </p>
+                )}
+                <p className="text-zinc-600 text-xs">AI estimate. Check the numbers before you log.</p>
+
+                <label className="flex items-center gap-3 text-sm text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={draft.save}
+                    onChange={(e) => setDraft({ ...draft, save: e.target.checked })}
+                    className="w-5 h-5 accent-yellow-400"
+                  />
+                  Save to My meals for next time
+                </label>
+
+                {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => {
+                      setDraft(null)
+                      setStep('photo')
+                    }}
+                    disabled={saving}
+                    className="flex-1 py-3 rounded-xl bg-zinc-800 text-white font-medium disabled:opacity-60"
+                  >
+                    Retake
+                  </button>
+                  <button
+                    onClick={logDraft}
+                    disabled={saving || !draft.name.trim() || !draft.items.some((i) => i.name.trim())}
+                    className="flex-[2] py-3 rounded-xl bg-yellow-400 text-black font-semibold disabled:opacity-50"
+                  >
+                    {saving ? 'Logging' : 'Log meal'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function SectionTitle() {
+  return (
+    <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+      <Utensils className="w-5 h-5 text-yellow-400" />
+      Today
+    </h2>
+  )
+}
+
+function RemainingView({ eaten, target }: { eaten: Macros; target: Macros }) {
+  const left = r(target.calories - eaten.calories)
+  const pct = Math.min(100, (eaten.calories / target.calories) * 100)
+  return (
+    <>
+      <div className="flex items-end justify-between mb-3">
+        <div>
+          <div className={`text-3xl font-bold tabular-nums ${left < 0 ? 'text-red-400' : 'text-white'}`}>
+            {Math.abs(left)}
+          </div>
+          <p className="text-zinc-400 text-sm">{left < 0 ? 'calories over' : 'calories left'}</p>
+        </div>
+        <p className="text-zinc-500 text-sm text-right tabular-nums">
+          {r(eaten.calories)} eaten
+          <br />
+          of {r(target.calories)}
+        </p>
+      </div>
+      <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
+        <div
+          className={`h-full rounded-full ${left < 0 ? 'bg-red-400' : 'bg-yellow-400'}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <div className="grid grid-cols-3 gap-3 mt-4">
+        <MacroLeft label="Protein" eaten={eaten.protein} target={target.protein} tone="blue" />
+        <MacroLeft label="Carbs" eaten={eaten.carbs} target={target.carbs} tone="yellow" />
+        <MacroLeft label="Fats" eaten={eaten.fats} target={target.fats} tone="red" />
+      </div>
+    </>
+  )
+}
+
+const TONES = {
+  blue: { bg: 'bg-blue-500/10', text: 'text-blue-400', bar: 'bg-blue-400' },
+  yellow: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', bar: 'bg-yellow-400' },
+  red: { bg: 'bg-red-500/10', text: 'text-red-400', bar: 'bg-red-400' },
+}
+
+function MacroLeft({ label, eaten, target, tone }: { label: string; eaten: number; target: number; tone: keyof typeof TONES }) {
+  const t = TONES[tone]
+  const left = r(target - eaten)
+  const pct = target > 0 ? Math.min(100, (eaten / target) * 100) : 0
+  return (
+    <div className={`${t.bg} rounded-xl p-3 text-center`}>
+      <div className="text-lg font-bold text-white tabular-nums">{Math.abs(left)}g</div>
+      <p className={`${t.text} text-xs`}>{label} {left < 0 ? 'over' : 'left'}</p>
+      <div className="h-1 bg-zinc-800 rounded-full overflow-hidden mt-2">
+        <div className={`h-full ${t.bar}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+function EatenOnlyView({ eaten }: { eaten: Macros }) {
+  return (
+    <>
+      <div className="text-3xl font-bold text-white tabular-nums">{r(eaten.calories)}</div>
+      <p className="text-zinc-400 text-sm">calories eaten today</p>
+      <p className="text-zinc-500 text-sm mt-2 tabular-nums">
+        Protein {r(eaten.protein)}g · Carbs {r(eaten.carbs)}g · Fats {r(eaten.fats)}g
+      </p>
+      <Link href="/nutrition/calculator" className="text-yellow-400 text-sm mt-3 inline-block hover:underline">
+        Create a plan to see what&apos;s left
+      </Link>
+    </>
+  )
+}
+
+/**
+ * A number input that can be cleared while typing. A plain controlled
+ * type="number" bound to a number snaps an emptied field back to 0.
+ * text-base keeps it at 16px so iOS doesn't zoom the page on focus.
+ */
+function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => {
+    setText((prev) => (Number(prev || 0) === value ? prev : String(value)))
+  }, [value])
+  return (
+    <label className="block">
+      <input
+        type="text"
+        inputMode="decimal"
+        value={text}
+        onChange={(e) => {
+          const cleaned = e.target.value.replace(/[^0-9.]/g, '')
+          setText(cleaned)
+          const n = parseFloat(cleaned)
+          onChange(Number.isFinite(n) ? n : 0)
+        }}
+        className="w-full bg-zinc-800 rounded-lg px-2 py-1.5 text-base text-white text-center tabular-nums"
+      />
+      <span className="block text-center text-zinc-500 text-[11px] mt-0.5">{label}</span>
+    </label>
+  )
+}

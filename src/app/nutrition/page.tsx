@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { Calculator, User, UserCheck, Users } from 'lucide-react'
 import Sidebar from '@/components/Sidebar'
 import TrainerNutritionView from './TrainerNutritionView'
+import MealTracker from './MealTracker'
 
 export const revalidate = 0 // Disable caching for debugging
 
@@ -180,6 +181,10 @@ export default async function NutritionPage() {
 
   const hasAnyPlan = trainerNutrition || clientNutrition
 
+  // The meal log counts down from the coach's plan when there is one, since
+  // that's the plan the coach is holding them to, otherwise from their own.
+  const mealTarget = trainerNutrition ?? clientNutrition
+
   return (
     <div className="min-h-screen bg-black pb-nav">
       <PageHeader 
@@ -272,6 +277,8 @@ export default async function NutritionPage() {
           </section>
         )}
 
+        {hasAnyPlan && <MealTracker target={mealTarget} />}
+
         {!hasAnyPlan && (
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
             <div className="w-16 h-16 bg-yellow-400/10 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -285,6 +292,8 @@ export default async function NutritionPage() {
             </Link>
           </div>
         )}
+
+        {!hasAnyPlan && <MealTracker target={null} />}
 
         {trainerNutrition && !clientNutrition && (
           <Link href="/nutrition/calculator" className="block bg-zinc-900 border border-zinc-800 rounded-2xl p-5 text-center hover:border-yellow-400/30 transition-colors">

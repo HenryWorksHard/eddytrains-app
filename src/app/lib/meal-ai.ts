@@ -1,0 +1,161 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { cleanItems, cleanMealName, type MealItem } from '@/app/lib/meal-log'
+
+/**
+ * Estimates a meal from one photo plus an optional note, with Claude.
+ *
+ * Server only: it reads ANTHROPIC_API_KEY. The photo and note go to Anthropic
+ * for this one request and are not stored anywhere by CMPD.
+ *
+ * Structured output (output_config.format) guarantees the reply parses into
+ * the schema below. Server-side fallbacks ("default") re-run the request on
+ * the model Anthropic recommends if Claude Opus 5.5's safety classifiers ever
+ * decline a photo, instead of failing the user's log.
+ */
+
+const MODEL = 'claude-opus-5-5'
+
+const SYSTEM = `You estimate the calories and macronutrients of a meal from a photo, for a fitness tracking app. The person logs your estimate against their daily targets and can correct it before saving.
+
+How to estimate:
+- List each distinct food or component you can see, or that the note says is there, such as sauces, oils and drinks. Split mixed dishes into their main parts where you can (rice, chicken, sauce) rather than one vague item.
+- Judge portion size from the plate, bowl, cutlery, hands or packaging in the photo. Write the portion the way a person would say it, for example "1 cup cooked rice (about 190 g)" or "palm-sized chicken breast (about 150 g)".
+- Count the calories people usually forget: cooking oil, butter, dressings and sauces. When you assume some, say so in that item's portion.
+- The person's note overrides what the photo suggests. If they say they ate half, cooked it in olive oil, or name a brand or recipe, use that.
+- Use typical Australian products and serving sizes where it matters.
+- Calories are whole numbers. Protein, carbs and fat are grams.
+- meal_name is a short, plain name for the whole meal, 2 to 5 words, like "Chicken rice bowl" or "Oats with banana". No brand names unless the note gives one.
+- confidence is "high" when the foods and portions are clear, "medium" when portions are a guess, "low" when you can't tell what some of it is.
+- assumptions is one or two short sentences, written to the person, on the biggest guesses you made, for example "I assumed about a tablespoon of oil in the stir fry." Leave it empty if there were none worth mentioning.
+- If the photo doesn't show food or drink, set is_food to false, return no items, and use assumptions to say briefly what you see instead.`
+
+const SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['is_food', 'meal_name', 'items', 'confidence', 'assumptions'],
+  properties: {
+    is_food: { type: 'boolean' },
+    meal_name: { type: 'string' },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'portion', 'calories', 'protein_g', 'carbs_g', 'fat_g'],
+        properties: {
+          name: { type: 'string' },
+          portion: { type: 'string' },
+          calories: { type: 'integer' },
+          protein_g: { type: 'number' },
+          carbs_g: { type: 'number' },
+          fat_g: { type: 'number' },
+        },
+      },
+    },
+    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+    assumptions: { type: 'string' },
+  },
+} as const
+
+export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp'
+
+export type MealEstimate = {
+  isFood: boolean
+  mealName: string
+  items: MealItem[]
+  confidence: 'high' | 'medium' | 'low'
+  assumptions: string
+}
+
+export type EstimateResult =
+  | { kind: 'ok'; estimate: MealEstimate; usage: { input: number; output: number } }
+  | { kind: 'refused' | 'failed'; usage: { input: number; output: number } | null }
+
+let client: Anthropic | null = null
+
+function getClient(): Anthropic {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim()
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set')
+  // One attempt, bounded under the route's maxDuration. A failed estimate is
+  // cheap for the person to retry; a hung function is not.
+  client ??= new Anthropic({ apiKey, timeout: 50_000, maxRetries: 0 })
+  return client
+}
+
+export async function estimateMeal(
+  image: { data: string; mediaType: ImageMediaType },
+  note: string,
+): Promise<EstimateResult> {
+  const response = await getClient().beta.messages.create({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: SYSTEM,
+    output_config: {
+      effort: 'medium',
+      format: { type: 'json_schema', schema: SCHEMA },
+    },
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } },
+          {
+            type: 'text',
+            text: note
+              ? `Note from the person who ate this meal: ${note}`
+              : 'The person added no note.',
+          },
+        ],
+      },
+    ],
+  })
+
+  const usage = { input: response.usage.input_tokens, output: response.usage.output_tokens }
+
+  if (response.stop_reason === 'refusal') return { kind: 'refused', usage }
+  if (response.stop_reason !== 'end_turn') {
+    console.error('[meal-ai] unexpected stop_reason:', response.stop_reason)
+    return { kind: 'failed', usage }
+  }
+
+  // With structured output the answer is the final text block. Thinking and
+  // any fallback marker blocks come before it.
+  let text = ''
+  for (const block of response.content) {
+    if (block.type === 'text') text = block.text
+  }
+
+  let raw: Record<string, unknown>
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    console.error('[meal-ai] reply was not JSON')
+    return { kind: 'failed', usage }
+  }
+
+  const items = cleanItems(
+    (Array.isArray(raw.items) ? raw.items : []).map((i: Record<string, unknown>) => ({
+      name: i?.name,
+      portion: i?.portion,
+      calories: i?.calories,
+      protein: i?.protein_g,
+      carbs: i?.carbs_g,
+      fats: i?.fat_g,
+    })),
+  )
+  const confidence = raw.confidence === 'high' || raw.confidence === 'low' ? raw.confidence : 'medium'
+
+  return {
+    kind: 'ok',
+    usage,
+    estimate: {
+      isFood: raw.is_food === true && items.length > 0,
+      mealName: cleanMealName(raw.meal_name) || 'Meal',
+      items,
+      confidence,
+      assumptions: typeof raw.assumptions === 'string' ? raw.assumptions.trim().slice(0, 400) : '',
+    },
+  }
+}
