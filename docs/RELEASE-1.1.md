@@ -51,17 +51,20 @@ The update has two halves:
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
 
-**TestFlight preview (build 5, for Louis only).** Build 5 is the same app
-pointed at the update's preview site, so Louis can use the new design in the
-real app before the merge. It's internal only (Louis is the only tester; no
-Apple review) and labelled "PREVIEW ONLY, DO NOT SUBMIT". It carries a
+**TestFlight previews (builds 5 and 7, for Louis only).** Both are the
+app pointed at the update's preview site, so Louis can use the new design in
+the real app before the merge. Build 7 (11 Dec, delivery 3c666884) is build 6
+with that preview setting, so it also has the new launch screen; build 5 is
+the older one without it. Both are internal only (Louis is the only tester;
+no Apple review) and labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
-`~/.cmpd-preview-bypass`). It uses the real database.
-- **Never attach build 5 to version 1.1.** The release is build 6.
-- The project file now says 6. Any later upload must be 7 or higher.
-- **After PR #69 is merged:** expire build 5 in TestFlight, delete the
-  secret in Vercel, and delete `~/.cmpd-preview-bypass`.
+`~/.cmpd-preview-bypass`). They use the real database.
+- **Never attach build 5 or 7 to version 1.1.** The release is build 6.
+- Build 7 was archived with a build-number override, so the project file
+  still says 6. Any later upload must be **8 or higher**.
+- **After PR #69 is merged:** expire builds 5 and 7 in TestFlight, delete
+  the secret in Vercel, and delete `~/.cmpd-preview-bypass`.
 
 Apple only allows one version in flight, so version 1.1 can't be created in
 App Store Connect while 1.0 is waiting for review. Everything else is ready.
@@ -197,8 +200,8 @@ build in the simulator, before and after)
    - paste the text below;
    - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
      `slide-1.png` to `slide-6.png` in order;
-   - attach **build 6** (not build 4, which it replaces, and not build 5,
-     the preview);
+   - attach **build 6** (not build 4, which it replaces, and not builds 5
+     or 7, the previews);
    - paste the review note;
    - submit.
 
