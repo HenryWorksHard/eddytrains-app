@@ -65,11 +65,17 @@ export default function TodayWorkoutPage() {
       router.replace('/dashboard')
     }
 
-    findTodayWorkout()
+    // A failed lookup (no signal, expired session) goes Home rather than
+    // leaving the loader up with no way out.
+    findTodayWorkout().catch((e) => {
+      console.error('[workout/today] lookup failed', e)
+      router.replace('/dashboard')
+    })
   }, [router])
 
   // While today's workout is looked up, show the CMPD loader like every
-  // other longer load; the tab bar stays so the screen isn't a dead end.
+  // other longer load. Most taps skip this page: the tab bar links straight
+  // to today's session once Home has loaded it.
   return (
     <div className="min-h-screen pb-nav">
       <CmpdLoader />

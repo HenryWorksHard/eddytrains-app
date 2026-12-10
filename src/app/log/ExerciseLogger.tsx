@@ -51,6 +51,9 @@ interface ExerciseLoggerProps {
   // The set of this exercise open for editing, if any. The page keeps it so
   // only one set on the whole page is in edit mode at a time.
   editingSetNumber?: number | null
+  /** The page calls this before Complete or a date change, so a set that's
+   *  open with typed values is saved first (and to the right date). */
+  registerFlush?: (flush: (() => Promise<void>) | null) => void
   onEditSet?: (setNumber: number | null) => void
 }
 
@@ -137,6 +140,7 @@ export default function ExerciseLogger({
   previousLogs = [],
   editingSetNumber = null,
   onEditSet,
+  registerFlush,
 }: ExerciseLoggerProps) {
   const supabase = createClient()
   const [expanded, setExpanded] = useState(false)
@@ -256,6 +260,75 @@ export default function ExerciseLogger({
     setSaving(false)
   }, [workoutId, exercise.id, exercise.exercise_uuid, scheduledDate, getOrCreateWorkoutLog])
 
+  // ---------- Typed values are never lost ----------
+  // What's typed in the open set is saved when the set is left by any route
+  // except Cancel: Save set, tapping another set, collapsing, Complete, a
+  // date change, or leaving the page. Nothing is written if nothing changed,
+  // and an untouched empty set is never saved as an empty row.
+  const parseDraft = (d: { weight: string; reps: string }) => {
+    const weightText = d.weight.replace(',', '.')
+    const parsedWeight = weightText === '' ? null : parseFloat(weightText)
+    const parsedReps = d.reps === '' ? null : parseInt(d.reps)
+    return {
+      weight: parsedWeight !== null && Number.isNaN(parsedWeight) ? null : parsedWeight,
+      reps: parsedReps !== null && Number.isNaN(parsedReps) ? null : parsedReps,
+    }
+  }
+  const commitDraft = (setNumber: number, d: { weight: string; reps: string }): Promise<void> => {
+    const { weight, reps } = parseDraft(d)
+    const cur = logs.get(setNumber)
+    if ((cur?.weight ?? null) === weight && (cur?.reps ?? null) === reps) return Promise.resolve()
+    if (weight === null && reps === null && !cur) return Promise.resolve()
+    return saveSet(setNumber, weight, reps)
+  }
+  const commitRef = useRef(commitDraft)
+  commitRef.current = commitDraft
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  // Set when the open set was already saved or cancelled, so leaving it
+  // doesn't act a second time.
+  const handledRef = useRef(false)
+  // What the page last flushed (before Complete or a date change). Leaving
+  // the set only saves again if more was typed since, so a date change can't
+  // write the same values to the new date.
+  const flushedRef = useRef<{ weight: string; reps: string } | null>(null)
+  const openSetRef = useRef<number | null>(null)
+  const unflushed = () => {
+    const f = flushedRef.current
+    const d = draftRef.current
+    return !f || f.weight !== d.weight || f.reps !== d.reps
+  }
+
+  useEffect(() => {
+    const prev = openSetRef.current
+    if (prev !== null && prev !== editingSetNumber && !handledRef.current && unflushed()) {
+      void commitRef.current(prev, draftRef.current)
+    }
+    handledRef.current = false
+    flushedRef.current = null
+    openSetRef.current = editingSetNumber
+    if (editingSetNumber === null) {
+      registerFlush?.(null)
+      return
+    }
+    const n = editingSetNumber
+    registerFlush?.(async () => {
+      if (handledRef.current || openSetRef.current !== n) return
+      flushedRef.current = { ...draftRef.current }
+      await commitRef.current(n, draftRef.current)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingSetNumber])
+
+  // Leaving the page with a set open.
+  useEffect(() => {
+    return () => {
+      const n = openSetRef.current
+      if (n !== null && !handledRef.current && unflushed()) void commitRef.current(n, draftRef.current)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // ---------- Display helpers (no data changes) ----------
 
   const first = exercise.sets[0]
@@ -298,6 +371,11 @@ export default function ExerciseLogger({
   }
 
   const startEdit = (setNumber: number) => {
+    // Moving to another set in this exercise: save what was typed first.
+    if (editingSetNumber !== null && editingSetNumber !== setNumber) {
+      handledRef.current = true
+      void commitDraft(editingSetNumber, draft)
+    }
     const log = logs.get(setNumber)
     // flushSync so the boxes exist inside this tap and iOS lets the
     // keyboard open on the weight box.
@@ -312,18 +390,15 @@ export default function ExerciseLogger({
   }
 
   const cancelEdit = () => {
+    handledRef.current = true
     onEditSet?.(null)
   }
 
   // Same values the old inline boxes sent: empty is null, weight a float,
-  // reps a whole number. Then the same saveSet call as before.
+  // reps a whole number. Nothing typed and nothing saved yet: just closes.
   const saveEdit = (setNumber: number) => {
-    const weightText = draft.weight.replace(',', '.')
-    const parsedWeight = weightText === '' ? null : parseFloat(weightText)
-    const parsedReps = draft.reps === '' ? null : parseInt(draft.reps)
-    const weight = parsedWeight !== null && Number.isNaN(parsedWeight) ? null : parsedWeight
-    const reps = parsedReps !== null && Number.isNaN(parsedReps) ? null : parsedReps
-    saveSet(setNumber, weight, reps)
+    handledRef.current = true
+    void commitDraft(setNumber, draft)
     onEditSet?.(null)
   }
 

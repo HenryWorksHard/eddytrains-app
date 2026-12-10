@@ -32,6 +32,7 @@ export function useSignedUrls(
 ): (url: string | null | undefined) => string | null | undefined {
   const key = Array.from(new Set(urls.filter((u): u is string => !!u))).join('\n')
   const [version, setVersion] = useState(0)
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
     const missing = (key ? key.split('\n') : []).filter((u) => needsSigning(bucket, u))
@@ -51,7 +52,19 @@ export function useSignedUrls(
     return () => {
       cancelled = true
     }
-  }, [bucket, key])
+  }, [bucket, key, refresh])
+
+  // Links expire (an hour). A page left open re-signs shortly before they do,
+  // so tiles, the viewer and Share keep working.
+  useEffect(() => {
+    const times = (key ? key.split('\n') : [])
+      .map((u) => cache.get(cacheKey(bucket, u))?.expiresAt)
+      .filter((t): t is number => typeof t === 'number')
+    if (times.length === 0) return
+    const wait = Math.max(5_000, Math.min(...times) - REFRESH_MARGIN_MS - Date.now() + 1_000)
+    const t = setTimeout(() => setRefresh((r) => r + 1), wait)
+    return () => clearTimeout(t)
+  }, [bucket, key, version])
 
   return useCallback(
     (url: string | null | undefined) => {

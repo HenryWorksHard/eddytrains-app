@@ -152,7 +152,9 @@ export function acquireLoader(delay = SHOW_DELAY) {
     // The very first load (a cold start) shows straight away and without a
     // fade, so it sits under the native splash as that fades out and the
     // logo doesn't blink between the two.
-    if (!everShown && performance.now() < 8000) {
+    // Only for a page's own loading state: a tab tap in the first seconds
+    // keeps its usual delay so a quick switch doesn't flash the overlay.
+    if (!everShown && delay <= SHOW_DELAY && performance.now() < 8000) {
       show(true)
       return
     }

@@ -9,10 +9,9 @@ import { signOutAndClear } from '../lib/auth-helpers'
 import { compressImage } from '../lib/imageUtils'
 import { pickImage, hapticNotify } from '@/lib/native'
 import WorkoutReminders from '@/components/WorkoutReminders'
-import { useTheme } from '../lib/ThemeContext'
 import BottomNav from '../components/BottomNav'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
-import { Sun, Moon, Sparkles, Camera, ChevronRight, Loader2 } from 'lucide-react'
+import { Sparkles, Camera, ChevronRight, Loader2 } from 'lucide-react'
 import AppLoading from '@/components/AppLoading'
 import { useSignedUrls } from '../lib/useSignedUrls'
 
@@ -70,7 +69,6 @@ export default function ProfilePage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const router = useRouter()
   const supabase = createClient()
-  const { theme, toggleTheme } = useTheme()
 
   // The profile-pictures bucket is private, so the public URL saved on the
   // profile answers 404 ("Bucket not found") and drew a broken image. Show
@@ -555,32 +553,6 @@ export default function ProfilePage() {
           <div className="rounded-3xl bg-white/[0.075] divide-y divide-white/10 overflow-hidden">
             {/* Native-only: renders nothing in a browser */}
             <WorkoutReminders />
-            {/* Theme toggle */}
-            <div className="flex items-center justify-between px-5 py-4">
-              <div className="flex items-center gap-3">
-                {theme === 'dark' ? (
-                  <Moon className="w-5 h-5 text-zinc-400" />
-                ) : (
-                  <Sun className="w-5 h-5 text-yellow-400" />
-                )}
-                <span className="text-white text-base">Theme</span>
-              </div>
-              <button
-                onClick={toggleTheme}
-                role="switch"
-                aria-checked={theme === 'light'}
-                aria-label="Light theme"
-                className={`relative w-12 h-7 rounded-full transition-colors ${
-                  theme === 'light' ? 'bg-yellow-400' : 'bg-white/15'
-                }`}
-              >
-                <div
-                  className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                    theme === 'light' ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
             <a href="/reset-password" className={linkRow}>
               <span className="text-white text-base">Change password</span>
               <ChevronRight className="w-5 h-5 text-zinc-500" />

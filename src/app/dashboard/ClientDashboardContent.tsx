@@ -206,8 +206,10 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
       past: key < todayKey,
     }
   })
-  const weekDone = week.filter((d) => d.done).length
   const weekTarget = week.filter((d) => d.scheduled).length
+  // Any day trained counts toward the week (a session moved to a rest day
+  // still counts), capped so an extra session can't read "4 of 3".
+  const weekDone = Math.min(week.filter((d) => d.done).length, weekTarget || Infinity)
 
   // Calories tile
   const calTarget = mealDay?.target?.calories ?? null

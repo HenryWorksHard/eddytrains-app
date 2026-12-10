@@ -4,7 +4,8 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { useState, useEffect } from 'react'
 import { useRouter, useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import { useSignedUrls } from '@/app/lib/useSignedUrls'
+import SignedPhoto from '@/app/components/SignedPhoto'
 import { 
   ArrowLeft, 
   Save, 
@@ -176,6 +177,9 @@ export default function UserProfilePage() {
   const supabase = createClient()
 
   const [user, setUser] = useState<User | null>(null)
+  // profile-pictures is a private bucket: sign the client's photo (same-org
+  // trainers may read it under the storage policies).
+  const signAvatar = useSignedUrls('profile-pictures', [user?.profile_picture_url])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -1781,13 +1785,7 @@ export default function UserProfilePage() {
         <div className="flex items-start gap-6">
           {user.profile_picture_url ? (
             <div className="w-20 h-20 rounded-2xl overflow-hidden flex-shrink-0 relative">
-              <Image
-                src={user.profile_picture_url}
-                alt={user.full_name || 'Profile'}
-                fill
-                className="object-cover"
-                sizes="80px"
-              />
+              <SignedPhoto src={signAvatar(user.profile_picture_url)} alt={user.full_name || 'Profile'} eager />
             </div>
           ) : (
             <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-yellow-400 to-yellow-500 flex items-center justify-center text-black text-3xl font-bold flex-shrink-0">

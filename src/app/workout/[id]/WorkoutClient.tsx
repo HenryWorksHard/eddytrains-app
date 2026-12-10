@@ -1073,7 +1073,9 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
   // open with a "Next: ..." button (the client may still be resting or
   // checking the numbers), and the next exercise opens below it.
   // The next unfinished exercise after each one, in screen order.
-  const orderedExercises = [exercises, ...finishers.map(f => f.exercises)].flat()
+  // EMOM finishers are rounds, not exercise cards, so Next can't open them
+  // (same list the focus logic uses).
+  const orderedExercises = exerciseLists.flat()
   const nextAfter = (exercise: WorkoutExercise) => {
     const i = orderedExercises.indexOf(exercise)
     const next = i === -1 ? undefined : orderedExercises.slice(i + 1).find(e => !isComplete(e))

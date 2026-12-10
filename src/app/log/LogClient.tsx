@@ -104,6 +104,12 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   const [exerciseCompletionStatus, setExerciseCompletionStatus] = useState<Record<string, Record<string, boolean>>>({})
   // The one set open for editing on the whole page, if any.
   const [editingSet, setEditingSet] = useState<{ workoutId: string; exerciseId: string; setNumber: number } | null>(null)
+  // Saves the open set's typed values; set by the ExerciseLogger that has it.
+  const flushOpenSet = useRef<(() => Promise<void>) | null>(null)
+  const flushEdits = async () => {
+    const flush = flushOpenSet.current
+    if (flush) await flush()
+  }
 
   // Each exercise row reports "all sets logged" from an effect that reruns
   // whenever this callback changes. It used to be an inline function, new on
@@ -375,7 +381,9 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   }
 
   // Navigation - update URL when date changes
-  const navigateToDate = (date: Date) => {
+  const navigateToDate = async (date: Date) => {
+    // Save a set that's open with typed values to the date it was typed on.
+    await flushEdits()
     setSelectedDate(date)
     setWorkoutsWithChanges({}) // Reset changes when navigating to new date
     setWorkoutLogIds({}) // Reset log IDs to force fresh fetch
@@ -426,6 +434,7 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   // Complete workout
   const completeWorkout = async (workoutId: string, clientProgramId: string) => {
     setSaving(true)
+    await flushEdits()
     const user = await getVerifiedUser(supabase)
     if (!user) {
       setSaving(false)
@@ -636,6 +645,10 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
                             ? editingSet.setNumber
                             : null
                         }
+                        registerFlush={(flush) => {
+                          if (flush) flushOpenSet.current = flush
+                          else if (editingSet?.exerciseId === exercise.id) flushOpenSet.current = null
+                        }}
                         onEditSet={(setNumber) =>
                           setEditingSet(setNumber === null ? null : { workoutId: workout.workoutId, exerciseId: exercise.id, setNumber })
                         }

@@ -141,6 +141,7 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
                 href={href}
                 target={href.startsWith('http') ? '_blank' : undefined}
                 rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                onClick={onClose}
                 className="h-9 px-3.5 rounded-full bg-white/[0.08] inline-flex items-center gap-1.5 text-[13.5px] text-zinc-400 active:scale-95 transition-transform"
               >
                 <Icon className="w-[15px] h-[15px]" />
