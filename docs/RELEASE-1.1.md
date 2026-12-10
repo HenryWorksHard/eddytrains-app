@@ -24,7 +24,8 @@ The update has two halves:
 | Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
 | Database migration for meals | Applied in production, 10 Dec |
 | `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
-| Version 1.1, build 4 | Uploaded 10 Dec (delivery e64c31b2), processed VALID, filed under 1.1. Not attached to anything; 1.0 still has build 3 |
+| Version 1.1, build 6 (the release) | Uploaded 11 Dec (delivery 23e79258). Same as build 4 plus the new launch screen (logo from the first frame, no black start). Attach this one |
+| Build 4 | Superseded by build 6. Uploaded 10 Dec, never attached; leave it unused |
 | Camera and photo-library wording | Updated in `Info.plist` |
 | Privacy policy (meal photos, Anthropic) | Updated, ships with the merge |
 | 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
@@ -46,7 +47,7 @@ The update has two halves:
 
 1. Merge PR #69 and confirm the production deploy (Claude, on your go).
 2. Give the review account nutrition access (Claude, on your go).
-3. ~~Archive and upload build 4.~~ Done 10 Dec. Just attach it to version 1.1.
+3. ~~Archive and upload the 1.1 build.~~ Build 6 uploaded 11 Dec (replaces build 4). Just attach build 6 to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
 
@@ -57,9 +58,8 @@ Apple review) and labelled "PREVIEW ONLY, DO NOT SUBMIT". It carries a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
 `~/.cmpd-preview-bypass`). It uses the real database.
-- **Never attach build 5 to version 1.1.** The release is build 4.
-- **The next real upload must be build 6 or higher** (5 is taken). The
-  project file still says 4 on purpose.
+- **Never attach build 5 to version 1.1.** The release is build 6.
+- The project file now says 6. Any later upload must be 7 or higher.
 - **After PR #69 is merged:** expire build 5 in TestFlight, delete the
   secret in Vercel, and delete `~/.cmpd-preview-bypass`.
 
@@ -184,12 +184,21 @@ build in the simulator, before and after)
    (If the simulator is ever rebuilt for local testing, point
    `ios/App/App/capacitor.config.json` back at `http://localhost:3000`
    first, and run `npx cap copy ios` again before the next real build.)
+   **Build 6, 11 Dec:** the same, plus the launch screen. iOS would not draw
+   the old launch screen (a 2732px splash square), so a cold start was about
+   two seconds of black before the logo. It is now the logo alone, cropped
+   from the same splash at the same size and spot, and the app's first frame
+   carries it too (`MainViewController` in `SceneDelegate.swift`), so the
+   logo is on screen from the tap and never moves or blinks through the
+   launch screen, the splash and the web loader. Checked on the simulator
+   frame by frame: logo position identical from 1.95 s to Home.
 6. **App Privacy** (App Store Connect, by hand). See below.
 7. **Create version 1.1** in App Store Connect:
    - paste the text below;
    - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
      `slide-1.png` to `slide-6.png` in order;
-   - attach **build 4** (not build 5, the preview);
+   - attach **build 6** (not build 4, which it replaces, and not build 5,
+     the preview);
    - paste the review note;
    - submit.
 
