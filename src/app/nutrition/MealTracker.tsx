@@ -13,14 +13,14 @@ import { hapticNotify, pickImage } from '@/lib/native'
  * Today's meal log, under the client's nutrition plan.
  *
  * Photo a meal (up to four photos, with an optional note for what they can't
- * show), Claude
- * estimates it, the client corrects anything that looks off and logs it.
+ * show), or just describe it in words with no photo. Claude estimates it, the
+ * client corrects anything that looks off and logs it.
  * Logged meals are subtracted from the plan to show what's left for the day,
  * and each one can be saved to "My meals" so next time it's a single tap
  * with no photo and no AI call.
  *
- * Only names and numbers are kept. The photos and note go to the analyze
- * route for that one request and are dropped.
+ * Only names and numbers are kept. The photos and the note or description go
+ * to the analyze route for that one request and are dropped.
  */
 
 export type Macros = { calories: number; protein: number; carbs: number; fats: number }
@@ -38,9 +38,10 @@ type Draft = {
 type Step = 'closed' | 'consent' | 'photo' | 'analyzing' | 'review'
 
 const ERRORS: Record<string, string> = {
-  limit: "You've used today's 25 photo estimates. Tick off a saved meal instead, or try again tomorrow.",
-  refused: "Those photos couldn't be analysed. Try another angle, or add a note.",
-  failed: "Couldn't work that one out. Try again, or retake it in better light.",
+  limit: "You've used today's 25 estimates. Tick off a saved meal instead, or try again tomorrow.",
+  refused: "That one couldn't be estimated. Try another photo, or describe it instead.",
+  failed: "Couldn't work that one out. Try again, or add a little more detail.",
+  need_description: 'Add a photo, or describe what you ate.',
   busy: 'The estimator is busy right now. Try again in a minute.',
   bad_image: "Those photos couldn't be read. Try again with fewer or different photos.",
   save_failed: "Couldn't save that. Check your connection and try again.",
@@ -276,12 +277,15 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     return null
   }
 
+  // A photo, a description, or both.
+  const canEstimate = photos.length > 0 || note.trim().length >= 3
+
   const analyze = async () => {
-    if (photos.length === 0) return
+    if (!canEstimate) return
     setStep('analyzing')
     setSheetError(null)
     try {
-      const images = await encodePhotos(photos)
+      const images = photos.length ? await encodePhotos(photos) : []
       if (!images) {
         setSheetError(ERRORS.bad_image)
         setStep('photo')
@@ -493,7 +497,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
           </div>
           {saved.length === 0 ? (
             <div className="rounded-2xl bg-white/[0.075] p-4 text-zinc-500 text-sm">
-              Meals you log with a photo are saved here, so next time it&apos;s one tap.
+              Meals you log are saved here, so next time it&apos;s one tap.
             </div>
           ) : (
             <ul className="rounded-3xl bg-white/[0.075] divide-y divide-white/10">
@@ -531,7 +535,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
           {consented && (
             <p className="text-zinc-500 text-[13px] mt-3 px-1">
-              Photo estimates are on. CMPD doesn&apos;t keep your photos.
+              Meal estimates are on. CMPD doesn&apos;t keep your photos or descriptions.
               {photosLeft !== null && photosLeft < 10 && ` ${photosLeft} left today.`}{' '}
               <button onClick={turnOff} className="underline hover:text-zinc-300">Turn off</button>
             </p>
@@ -552,7 +556,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
           >
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-[19px] font-semibold text-white">
-                {step === 'consent' ? 'Meal photos and AI' : step === 'review' ? 'Check and log' : 'Add a meal'}
+                {step === 'consent' ? 'Meal estimates and AI' : step === 'review' ? 'Check and log' : 'Add a meal'}
               </h2>
               {step !== 'analyzing' && !saving && (
                 <button onClick={closeSheet} aria-label="Close" className="p-2 -mr-2 text-zinc-500 hover:text-white">
@@ -564,9 +568,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
             {step === 'consent' && (
               <div className="space-y-4">
                 <p className="text-zinc-300 text-sm leading-relaxed">
-                  To estimate a meal, your photos and any note you add are sent to Anthropic, the company
-                  behind the Claude AI model, to work out that one meal. CMPD keeps only the meal name and
-                  the numbers, never the photos or the note.
+                  To estimate a meal, your photos and anything you type about it are sent to Anthropic, the
+                  company behind the Claude AI model, to work out that one meal. CMPD keeps only the meal
+                  name and the numbers, never the photos or what you typed.
                 </p>
                 <p className="text-zinc-400 text-sm leading-relaxed">
                   Estimates can be off, so check them before you log. You can turn this off any time.{' '}
@@ -593,7 +597,8 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 {photos.length === 0 ? (
                   <button
                     onClick={addPhoto}
-                    className="w-full h-44 rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-2 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
+                    disabled={step === 'analyzing'}
+                    className="w-full h-32 rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.04] flex flex-col items-center justify-center gap-2 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
                   >
                     <ImagePlus className="w-8 h-8" />
                     <span className="font-medium">Take or choose a photo</span>
@@ -627,17 +632,23 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                   </div>
                 )}
                 <p className="text-zinc-500 text-[13px] -mt-2">
-                  Up to {MAX_PHOTOS} photos of the same meal, like the plate, a side and the packet&apos;s label.
+                  {photos.length === 0
+                    ? 'Or skip the photo and describe what you ate below.'
+                    : `Up to ${MAX_PHOTOS} photos of the same meal, like the plate, a side and the packet's label.`}
                 </p>
 
                 <label className="block">
-                  <span className="text-zinc-400 text-sm">Note (optional)</span>
+                  <span className="text-zinc-400 text-sm">{photos.length === 0 ? 'Describe it' : 'Note (optional)'}</span>
                   <textarea
                     value={note}
                     onChange={(e) => setNote(clip(e.target.value, 500))}
                     disabled={step === 'analyzing'}
                     rows={3}
-                    placeholder="Anything the photos can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
+                    placeholder={
+                      photos.length === 0
+                        ? 'What you ate and roughly how much. 2 eggs on sourdough with butter, and a flat white...'
+                        : "Anything the photos can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
+                    }
                     className="mt-1.5 w-full bg-white/10 rounded-2xl px-4 py-3 text-base text-white placeholder:text-zinc-500 resize-none outline-none focus:ring-2 focus:ring-yellow-400"
                   />
                 </label>
@@ -646,7 +657,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
                 <button
                   onClick={analyze}
-                  disabled={photos.length === 0 || step === 'analyzing'}
+                  disabled={!canEstimate || step === 'analyzing'}
                   className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 text-black rounded-full font-semibold text-[17px] disabled:opacity-50"
                 >
                   {step === 'analyzing' ? (
@@ -765,7 +776,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     disabled={saving}
                     className="flex-1 h-14 rounded-full bg-white/10 text-white font-medium disabled:opacity-60"
                   >
-                    Retake
+                    {photos.length ? 'Retake' : 'Edit'}
                   </button>
                   <button
                     onClick={logDraft}

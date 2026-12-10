@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The first thing iOS shows when the app opens: black with the CMPD logo.
+  The first thing iOS shows when the app opens: black with the CMPD letters.
+  No yellow line: the web loader that takes over draws the line under them
+  while the app loads, so the logo builds instead of appearing finished and
+  then restarting.
   It used to be the full 2732px splash square, which iOS would not draw on
   the launch screen (too big), so a cold start was about two seconds of
   plain black before the logo appeared. Now it is just the logo, cropped from
@@ -25,7 +28,7 @@
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="LaunchLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Lg0-Ce-Img">
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" tag="4242" image="LaunchLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Lg0-Ce-Img">
                                 <rect key="frame" x="118" y="298" width="139" height="45"/>
                             </imageView>
                         </subviews>

@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { cleanItems, cleanMealName, type MealItem } from '@/app/lib/meal-log'
 
 /**
- * Estimates a meal from one to four photos plus an optional note, with Claude.
+ * Estimates a meal with Claude from one to four photos plus an optional note,
+ * or from a written description alone (no photo).
  *
  * Server only: it reads ANTHROPIC_API_KEY. The photos and note go to Anthropic
  * for this one request and are not stored anywhere by CMPD.
@@ -15,7 +16,7 @@ import { cleanItems, cleanMealName, type MealItem } from '@/app/lib/meal-log'
 
 const MODEL = 'claude-opus-5-5'
 
-const SYSTEM = `You estimate the calories and macronutrients of a meal from photos, for a fitness tracking app. The person logs your estimate against their daily targets and can correct it before saving.
+const SYSTEM = `You estimate the calories and macronutrients of a meal from photos, a written description, or both, for a fitness tracking app. The person logs your estimate against their daily targets and can correct it before saving.
 
 When there is more than one photo, they all belong to this one meal. Some may show the same food from another angle: count that food once. Others may show more of the meal, such as a side, a drink or a dessert: add those in. If a photo shows a nutrition label, use the label's figures for that food, scaled to the amount eaten, over your own estimate.
 
@@ -29,7 +30,14 @@ How to estimate:
 - meal_name is a short, plain name for the whole meal, 2 to 5 words, like "Chicken rice bowl" or "Oats with banana". No brand names unless the note gives one.
 - confidence is "high" when the foods and portions are clear, "medium" when portions are a guess, "low" when you can't tell what some of it is.
 - assumptions is one or two short sentences, written to the person, on the biggest guesses you made, for example "I assumed about a tablespoon of oil in the stir fry." Leave it empty if there were none worth mentioning.
-- If the photos don't show food or drink, set is_food to false, return no items, and use assumptions to say briefly what you see instead.`
+- Write plainly in the portion and assumptions text: no dashes of any kind between words or numbers. Write ranges with "to", like "50 to 100 calories".
+- If the photos don't show food or drink, set is_food to false, return no items, and use assumptions to say briefly what you see instead.
+
+When there are no photos, the description is all you have:
+- List each food and drink they describe, using the amounts they give. Where they give none, assume a typical Australian single serving and write it in the portion, for example "1 medium banana (about 120 g)".
+- Count cooking fats, spreads, sauces and milk in drinks when the description implies them (fried, buttered toast, a latte), and say what you assumed.
+- confidence is "high" only when they give clear amounts or packaged products, otherwise "medium", or "low" when the description is vague ("some pasta").
+- If the description isn't food or drink, set is_food to false, return no items, and use assumptions to say briefly why.`
 
 const SCHEMA = {
   type: 'object',
@@ -91,7 +99,12 @@ export async function estimateMeal(
   note: string,
 ): Promise<EstimateResult> {
   const photos = images.slice(0, MAX_PHOTOS)
-  const count = photos.length === 1 ? 'one photo' : `${photos.length} photos`
+  const prompt =
+    photos.length === 0
+      ? `No photo. The person described what they ate: ${note}`
+      : `${photos.length === 1 ? 'one photo' : `${photos.length} photos`} of one meal. ${
+          note ? `Note from the person who ate it: ${note}` : 'The person added no note.'
+        }`
   const response = await getClient().beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
@@ -110,12 +123,7 @@ export async function estimateMeal(
             type: 'image' as const,
             source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
           })),
-          {
-            type: 'text',
-            text: `${count} of one meal. ${
-              note ? `Note from the person who ate it: ${note}` : 'The person added no note.'
-            }`,
-          },
+          { type: 'text', text: prompt },
         ],
       },
     ],

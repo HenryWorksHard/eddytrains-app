@@ -121,11 +121,12 @@ build in the simulator, before and after)
 - Workout log shows sessions the same way, with tap-to-edit sets.
 
 **Nutrition: AI meal estimates**
-- Photograph a meal (up to 4 photos), add a note, and Claude (Anthropic)
+- Photograph a meal (up to 4 photos) and add a note, or skip the photo and
+  just describe what you ate (11 Dec, Louis's ask), and Claude (Anthropic)
   estimates calories, protein, carbs and fat. Edit anything, log it, and the
   ring shows what's left of your plan. Save meals to log again with one tap.
-- Asks permission before the first photo is sent (Guideline 5.1.2(i)). CMPD
-  keeps only the meal name and numbers, never the photos or the note.
+- Asks permission before the first estimate (Guideline 5.1.2(i)). CMPD keeps
+  only the meal name and numbers, never the photos or what was typed.
   Limited to 25 estimates a day per client.
 
 **Fixes**
@@ -215,7 +216,7 @@ Health and meal photos under Photos, both already there. The one addition:
 
 | Data type | Why | Action |
 |---|---|---|
-| Other User Content | The optional note typed with a meal photo, sent to Anthropic | **Add**: App Functionality, linked to the user, not used for tracking |
+| Other User Content | The note or description typed for a meal estimate, sent to Anthropic | **Add**: App Functionality, linked to the user, not used for tracking |
 
 Anthropic processes meal photos and notes under its API terms, which let it
 keep inputs for a limited time, which is why the note counts as collected.
@@ -269,7 +270,7 @@ Logging that keeps up with you
 Type your weight and reps between sets. Each set starts with the numbers from your last one, so repeating it is one tap, and last week's numbers sit right there so you always know what you are chasing. A Next button takes you straight to your next exercise.
 
 Snap your meals
-Take a photo of a meal, add a note if it helps, and get an estimate of the calories, protein, carbs and fat. Check it, change anything, and log it against your daily plan to see what's left. Meals you eat often are saved for one tap next time. Estimates are a guide, not a measurement.
+Take a photo of a meal or just describe what you ate, and get an estimate of the calories, protein, carbs and fat. Check it, change anything, and log it against your daily plan to see what's left. Meals you eat often are saved for one tap next time. Estimates are a guide, not a measurement.
 
 Progress you can actually see
 Charts for every lift you train. Estimated one-rep maxes that update as you get stronger. A full history for any exercise, going back as far as you have been training.
@@ -301,7 +302,7 @@ A fresh look and meal photos.
 
 New design: a cleaner app with today's session front and centre, a floating tab bar and a simpler menu.
 
-Snap your meals: take a photo of what you're eating, add a note if it helps, and get an estimate of the calories, protein, carbs and fat. Check it, log it, and see what's left for the day. Meals you eat often are saved, so next time it's one tap.
+Snap your meals: take a photo of what you're eating or just describe it, and get an estimate of the calories, protein, carbs and fat. Check it, log it, and see what's left for the day. Meals you eat often are saved, so next time it's one tap.
 
 Faster logging: type your weight and reps straight in. Each set starts with the numbers from your last one, and a Next button takes you to your next exercise.
 
@@ -313,7 +314,7 @@ text: its first paragraph is about the build 3 crash fix. The demo login
 under Sign-In Information carries over unchanged.
 
 ```
-New in 1.1: a redesigned client app, and meal photo estimates. On the Nutrition tab, Add a meal lets a client photograph a meal to estimate its calories and macros. Before any photo is sent, the app shows an in-app permission screen explaining that the photo and any note are sent to Anthropic (the maker of Claude) to make the estimate, and that CMPD does not keep them (Guideline 5.1.2(i)). The client can turn this off at any time on the Nutrition screen. The demo account has nutrition access and a plan, so the feature is reachable from the Nutrition tab.
+New in 1.1: a redesigned client app, and meal photo estimates. On the Nutrition tab, Add a meal lets a client photograph a meal, or describe it in words, to estimate its calories and macros. Before anything is sent, the app shows an in-app permission screen explaining that the photo and anything typed are sent to Anthropic (the maker of Claude) to make the estimate, and that CMPD does not keep them (Guideline 5.1.2(i)). The client can turn this off at any time on the Nutrition screen. The demo account has nutrition access and a plan, so the feature is reachable from the Nutrition tab.
 
 CMPD Fitness is the iPhone client for a personal-training platform. Clients log every set of their program at the gym, and their trainer sees the results.
 

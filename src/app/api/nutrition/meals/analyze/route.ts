@@ -16,7 +16,9 @@ const MAX_TOTAL_BASE64 = 4_200_000
 /**
  * POST /api/nutrition/meals/analyze
  * Body: { images: [{ data: base64 (no data: prefix), mediaType }], note? }
- *   1 to 4 photos of the same meal. { image, mediaType } (one photo) also works.
+ *   0 to 4 photos of the same meal. With no photo the note is required: it is
+ *   the meal's description, and the estimate is made from the words alone.
+ *   { image, mediaType } (one photo) also works.
  *
  * Returns an estimate for the client to review. Nothing is logged here: the
  * client corrects the numbers and then POSTs to /api/nutrition/meals. The
@@ -37,7 +39,9 @@ export async function POST(request: NextRequest) {
 
   const raw: unknown[] = Array.isArray(body.images)
     ? body.images
-    : [{ data: body.image, mediaType: body.mediaType }]
+    : body.image !== undefined
+      ? [{ data: body.image, mediaType: body.mediaType }]
+      : []
   const images: { data: string; mediaType: ImageMediaType }[] = []
   for (const r of raw) {
     const o = (r ?? {}) as Record<string, unknown>
@@ -49,10 +53,15 @@ export async function POST(request: NextRequest) {
     images.push({ data, mediaType })
   }
   const totalLength = images.reduce((n, i) => n + i.data.length, 0)
-  if (images.length === 0 || images.length > MAX_PHOTOS || totalLength > MAX_TOTAL_BASE64) {
+  if (images.length > MAX_PHOTOS || totalLength > MAX_TOTAL_BASE64) {
     return NextResponse.json({ error: 'bad_image' }, { status: 400 })
   }
   const note = typeof body.note === 'string' ? clip(body.note.replace(/\s+/g, ' ').trim(), 500) : ''
+  // A photo, a description, or both. A description on its own needs enough
+  // to go on ("eggs" is a meal; "a" is not).
+  if (images.length === 0 && note.length < 3) {
+    return NextResponse.json({ error: 'need_description' }, { status: 400 })
+  }
 
   // Rolling 24-hour cap per client. The request is recorded first and then
   // counted, this one included, so each of a burst of parallel requests sees
@@ -97,7 +106,7 @@ export async function POST(request: NextRequest) {
   const started = Date.now()
   try {
     const result = await estimateMeal(images, note)
-    console.log('[analyze]', result.kind, `${images.length} photo(s)`, `${Date.now() - started}ms`, result.usage)
+    console.log('[analyze]', result.kind, images.length ? `${images.length} photo(s)` : 'text only', `${Date.now() - started}ms`, result.usage)
 
     if (result.kind !== 'ok') {
       await record(false, result.usage)

@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         </div>
 
         <h1 className="text-3xl font-bold text-white mb-2">Privacy Policy</h1>
-        <p className="text-sm text-zinc-400 mb-10">Last updated: 10 December 2026</p>
+        <p className="text-sm text-zinc-400 mb-10">Last updated: 11 December 2026</p>
 
         <div className="space-y-8 leading-relaxed text-zinc-300">
           <section>
@@ -51,8 +51,8 @@ export default function PrivacyPage() {
               <li>Progress photos you upload</li>
               <li>
                 Meals you log: the meal name and its calories, protein, carbs and fat. If you use
-                photo estimates, the meal photo and any note you add are used once to make the
-                estimate, and we don&apos;t keep them.
+                meal estimates, the meal photo and anything you type about the meal are used once to
+                make the estimate, and we don&apos;t keep them.
               </li>
               <li>Goal data and training schedule</li>
               <li>Your timezone, used to render your schedule correctly</li>
@@ -85,12 +85,12 @@ export default function PrivacyPage() {
               Clients do not transact through us.
             </p>
             <p>
-              Meal photo estimates are optional. If you turn them on, each meal photo and any note
-              you add is sent to Anthropic, the company behind the Claude AI model, to estimate that
-              meal&apos;s calories and macros. We don&apos;t keep the photo or the note, and Anthropic
-              handles them under its commercial terms for API customers. We ask for your
-              permission in the app before the first photo is sent, and you can turn it off at any
-              time on the Nutrition screen.
+              Meal estimates are optional. If you turn them on, each meal photo and anything you type
+              about the meal (a note or a description, if you skip the photo) is sent to Anthropic,
+              the company behind the Claude AI model, to estimate that meal&apos;s calories and macros.
+              We don&apos;t keep the photo or the text, and Anthropic handles them under its
+              commercial terms for API customers. We ask for your permission in the app before the
+              first estimate, and you can turn it off at any time on the Nutrition screen.
             </p>
           </section>
 

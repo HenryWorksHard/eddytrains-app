@@ -113,13 +113,19 @@ function show(instant: boolean) {
   shownAt = -Infinity
   const minimum = !instant
   fill.style.transition = 'none'
-  // The cold-start loader takes over from the native splash, which already
-  // shows the whole logo, line and all. Starting its line again from zero
-  // read as the loader glitching and restarting, so it holds the full logo
-  // and just fades when the screen is ready.
-  floor = instant ? 1 : 0
+  // The line builds from zero on the same time curve everywhere. On a cold
+  // start inside the iOS app (build 8 on), the native splash has already
+  // been drawing it since the app opened and says when that was
+  // (window.__cmpdLaunchAt, set by MainViewController in SceneDelegate.swift),
+  // so this carries on from the same point and the hand-over can't be seen.
+  floor = 0
   startedAt = performance.now()
-  setFill(floor)
+  const launchedAt = (window as Window & { __cmpdLaunchAt?: number }).__cmpdLaunchAt
+  if (instant && typeof launchedAt === 'number') {
+    const elapsed = Date.now() - launchedAt
+    if (elapsed > 0 && elapsed < 20000) startedAt -= elapsed
+  }
+  setFill(curve(performance.now()))
   root.classList.toggle('is-instant', instant)
   cancelAnimationFrame(raf)
   raf = requestAnimationFrame(tick)
