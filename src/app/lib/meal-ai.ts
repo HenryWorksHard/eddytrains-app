@@ -2,9 +2,9 @@ import Anthropic from '@anthropic-ai/sdk'
 import { cleanItems, cleanMealName, type MealItem } from '@/app/lib/meal-log'
 
 /**
- * Estimates a meal from one photo plus an optional note, with Claude.
+ * Estimates a meal from one to four photos plus an optional note, with Claude.
  *
- * Server only: it reads ANTHROPIC_API_KEY. The photo and note go to Anthropic
+ * Server only: it reads ANTHROPIC_API_KEY. The photos and note go to Anthropic
  * for this one request and are not stored anywhere by CMPD.
  *
  * Structured output (output_config.format) guarantees the reply parses into
@@ -15,19 +15,21 @@ import { cleanItems, cleanMealName, type MealItem } from '@/app/lib/meal-log'
 
 const MODEL = 'claude-opus-5-5'
 
-const SYSTEM = `You estimate the calories and macronutrients of a meal from a photo, for a fitness tracking app. The person logs your estimate against their daily targets and can correct it before saving.
+const SYSTEM = `You estimate the calories and macronutrients of a meal from photos, for a fitness tracking app. The person logs your estimate against their daily targets and can correct it before saving.
+
+When there is more than one photo, they all belong to this one meal. Some may show the same food from another angle: count that food once. Others may show more of the meal, such as a side, a drink or a dessert: add those in. If a photo shows a nutrition label, use the label's figures for that food, scaled to the amount eaten, over your own estimate.
 
 How to estimate:
 - List each distinct food or component you can see, or that the note says is there, such as sauces, oils and drinks. Split mixed dishes into their main parts where you can (rice, chicken, sauce) rather than one vague item.
-- Judge portion size from the plate, bowl, cutlery, hands or packaging in the photo. Write the portion the way a person would say it, for example "1 cup cooked rice (about 190 g)" or "palm-sized chicken breast (about 150 g)".
+- Judge portion size from the plate, bowl, cutlery, hands or packaging in the photos. Write the portion the way a person would say it, for example "1 cup cooked rice (about 190 g)" or "palm-sized chicken breast (about 150 g)".
 - Count the calories people usually forget: cooking oil, butter, dressings and sauces. When you assume some, say so in that item's portion.
-- The person's note overrides what the photo suggests. If they say they ate half, cooked it in olive oil, or name a brand or recipe, use that.
+- The person's note overrides what the photos suggest. If they say they ate half, cooked it in olive oil, or name a brand or recipe, use that.
 - Use typical Australian products and serving sizes where it matters.
 - Calories are whole numbers. Protein, carbs and fat are grams.
 - meal_name is a short, plain name for the whole meal, 2 to 5 words, like "Chicken rice bowl" or "Oats with banana". No brand names unless the note gives one.
 - confidence is "high" when the foods and portions are clear, "medium" when portions are a guess, "low" when you can't tell what some of it is.
 - assumptions is one or two short sentences, written to the person, on the biggest guesses you made, for example "I assumed about a tablespoon of oil in the stir fry." Leave it empty if there were none worth mentioning.
-- If the photo doesn't show food or drink, set is_food to false, return no items, and use assumptions to say briefly what you see instead.`
+- If the photos don't show food or drink, set is_food to false, return no items, and use assumptions to say briefly what you see instead.`
 
 const SCHEMA = {
   type: 'object',
@@ -82,10 +84,14 @@ function getClient(): Anthropic {
   return client
 }
 
+export const MAX_PHOTOS = 4
+
 export async function estimateMeal(
-  image: { data: string; mediaType: ImageMediaType },
+  images: { data: string; mediaType: ImageMediaType }[],
   note: string,
 ): Promise<EstimateResult> {
+  const photos = images.slice(0, MAX_PHOTOS)
+  const count = photos.length === 1 ? 'one photo' : `${photos.length} photos`
   const response = await getClient().beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
@@ -100,12 +106,15 @@ export async function estimateMeal(
       {
         role: 'user',
         content: [
-          { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: image.data } },
+          ...photos.map((image) => ({
+            type: 'image' as const,
+            source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
+          })),
           {
             type: 'text',
-            text: note
-              ? `Note from the person who ate this meal: ${note}`
-              : 'The person added no note.',
+            text: `${count} of one meal. ${
+              note ? `Note from the person who ate it: ${note}` : 'The person added no note.'
+            }`,
           },
         ],
       },

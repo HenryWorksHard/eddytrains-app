@@ -1,19 +1,21 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextRequest, NextResponse } from 'next/server'
-import { estimateMeal, type ImageMediaType } from '@/app/lib/meal-ai'
+import { MAX_PHOTOS, estimateMeal, type ImageMediaType } from '@/app/lib/meal-ai'
 import { DAILY_PHOTO_LIMIT, requireMealLogCaller, sumItems } from '@/app/lib/meal-log'
 
 // The model call is bounded at 50s in meal-ai; leave headroom for the rest.
 export const maxDuration = 60
 
 const MEDIA_TYPES: ImageMediaType[] = ['image/jpeg', 'image/png', 'image/webp']
-// The app sends a ~1000px JPEG of a few hundred KB. 6 MB of base64 is ~4.5 MB
-// of image, well past anything the app produces, and under Vercel's body cap.
-const MAX_BASE64_LENGTH = 6_000_000
+// The app sends ~1000px JPEGs of a few hundred KB each, and shrinks them further
+// if four together would be too big. Vercel caps a request body at 4.5 MB, so
+// the base64 for all photos together has to stay under that.
+const MAX_TOTAL_BASE64 = 4_200_000
 
 /**
  * POST /api/nutrition/meals/analyze
- * Body: { image: base64 (no data: prefix), mediaType, note? }
+ * Body: { images: [{ data: base64 (no data: prefix), mediaType }], note? }
+ *   1 to 4 photos of the same meal. { image, mediaType } (one photo) also works.
  *
  * Returns an estimate for the client to review. Nothing is logged here: the
  * client corrects the numbers and then POSTs to /api/nutrition/meals. The
@@ -36,9 +38,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'bad_request' }, { status: 400 })
   }
 
-  const image = typeof body.image === 'string' ? body.image : ''
-  const mediaType = MEDIA_TYPES.find((m) => m === body.mediaType)
-  if (!image || !mediaType || image.length > MAX_BASE64_LENGTH || !/^[A-Za-z0-9+/=]+$/.test(image)) {
+  const raw: unknown[] = Array.isArray(body.images)
+    ? body.images
+    : [{ data: body.image, mediaType: body.mediaType }]
+  const images: { data: string; mediaType: ImageMediaType }[] = []
+  for (const r of raw) {
+    const o = (r ?? {}) as Record<string, unknown>
+    const data = typeof o.data === 'string' ? o.data : ''
+    const mediaType = MEDIA_TYPES.find((m) => m === o.mediaType)
+    if (!data || !mediaType || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+      return NextResponse.json({ error: 'bad_image' }, { status: 400 })
+    }
+    images.push({ data, mediaType })
+  }
+  const totalLength = images.reduce((n, i) => n + i.data.length, 0)
+  if (images.length === 0 || images.length > MAX_PHOTOS || totalLength > MAX_TOTAL_BASE64) {
     return NextResponse.json({ error: 'bad_image' }, { status: 400 })
   }
   const note = typeof body.note === 'string' ? body.note.replace(/\s+/g, ' ').trim().slice(0, 500) : ''
@@ -74,8 +88,8 @@ export async function POST(request: NextRequest) {
 
   const started = Date.now()
   try {
-    const result = await estimateMeal({ data: image, mediaType }, note)
-    console.log('[analyze]', result.kind, `${Date.now() - started}ms`, result.usage)
+    const result = await estimateMeal(images, note)
+    console.log('[analyze]', result.kind, `${images.length} photo(s)`, `${Date.now() - started}ms`, result.usage)
 
     if (result.kind !== 'ok') {
       await record(false, result.usage)

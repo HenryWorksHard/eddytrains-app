@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Camera, Check, ImagePlus, Loader2, Plus, Trash2, Utensils, X } from 'lucide-react'
 import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
@@ -10,13 +10,14 @@ import { hapticNotify, pickImage } from '@/lib/native'
 /**
  * Today's meal log, under the client's nutrition plan.
  *
- * Photo a meal (with an optional note for what the photo can't show), Claude
+ * Photo a meal (up to four photos, with an optional note for what they can't
+ * show), Claude
  * estimates it, the client corrects anything that looks off and logs it.
  * Logged meals are subtracted from the plan to show what's left for the day,
  * and each one can be saved to "My meals" so next time it's a single tap
  * with no photo and no AI call.
  *
- * Only names and numbers are kept. The photo and note go to the analyze
+ * Only names and numbers are kept. The photos and note go to the analyze
  * route for that one request and are dropped.
  */
 
@@ -36,10 +37,10 @@ type Step = 'closed' | 'consent' | 'photo' | 'analyzing' | 'review'
 
 const ERRORS: Record<string, string> = {
   limit: "You've used today's 25 photo estimates. Tick off a saved meal instead, or try again tomorrow.",
-  refused: "That photo couldn't be analysed. Try another angle, or add a note.",
+  refused: "Those photos couldn't be analysed. Try another angle, or add a note.",
   failed: "Couldn't work that one out. Try again, or retake it in better light.",
   busy: 'The estimator is busy right now. Try again in a minute.',
-  bad_image: "That image couldn't be read. Try another photo.",
+  bad_image: "Those photos couldn't be read. Try again with fewer or different photos.",
   save_failed: "Couldn't save that. Check your connection and try again.",
 }
 
@@ -63,6 +64,12 @@ function total(list: Macros[]): Macros {
 
 const r = (n: number) => Math.round(n)
 
+const MAX_PHOTOS = 4
+// Vercel caps a request body at 4.5 MB; keep all photos' base64 under this.
+const MAX_TOTAL_BASE64 = 4_000_000
+
+type Photo = { blob: Blob; url: string }
+
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -85,7 +92,8 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   const [photosLeft, setPhotosLeft] = useState<number | null>(null)
 
   const [step, setStep] = useState<Step>('closed')
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null)
+  const [photos, setPhotos] = useState<Photo[]>([])
+  const urls = useRef(new Set<string>())
   const [note, setNote] = useState('')
   const [draft, setDraft] = useState<Draft | null>(null)
   const [sheetError, setSheetError] = useState<string | null>(null)
@@ -125,18 +133,24 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
+  // Object URLs for the previews are freed when a photo is removed, when the
+  // sheet closes, and on unmount.
   useEffect(() => {
-    return () => {
-      if (photo) URL.revokeObjectURL(photo.url)
-    }
-  }, [photo])
+    const live = urls.current
+    return () => live.forEach((u) => URL.revokeObjectURL(u))
+  }, [])
+  const dropUrl = (url: string) => {
+    URL.revokeObjectURL(url)
+    urls.current.delete(url)
+  }
 
   const eaten = useMemo(() => total(logs), [logs])
   const draftTotals = useMemo(() => total(draft?.items ?? []), [draft])
 
   const closeSheet = () => {
     setStep('closed')
-    setPhoto(null)
+    photos.forEach((p) => dropUrl(p.url))
+    setPhotos([])
     setNote('')
     setDraft(null)
     setSheetError(null)
@@ -166,25 +180,45 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     if (res.ok) setConsented(false)
   }
 
-  const choosePhoto = async () => {
+  const addPhoto = async () => {
+    if (photos.length >= MAX_PHOTOS) return
     setSheetError(null)
     const blob = await pickImage('ask')
     if (!blob) return
-    setPhoto({ blob, url: URL.createObjectURL(blob) })
+    const url = URL.createObjectURL(blob)
+    urls.current.add(url)
+    setPhotos((list) => (list.length >= MAX_PHOTOS ? list : [...list, { blob, url }]))
+  }
+
+  const removePhoto = (url: string) => {
+    dropUrl(url)
+    setPhotos((list) => list.filter((p) => p.url !== url))
+  }
+
+  // ~1000px JPEGs, shrunk further if all of them together would be too big
+  // for one request.
+  const encodePhotos = async (list: Photo[]) => {
+    for (const [width, quality] of [[1024, 0.8], [800, 0.7], [640, 0.6]] as const) {
+      const images = await Promise.all(
+        list.map(async (p) => ({ data: await blobToBase64(await compressImage(p.blob, width, quality)), mediaType: 'image/jpeg' })),
+      )
+      if (images.reduce((n, i) => n + i.data.length, 0) <= MAX_TOTAL_BASE64) return images
+    }
+    return null
   }
 
   const analyze = async () => {
-    if (!photo) return
+    if (photos.length === 0) return
     setStep('analyzing')
     setSheetError(null)
     try {
-      const small = await compressImage(photo.blob, 1024, 0.8)
-      const image = await blobToBase64(small)
-      const res = await apiPost('/api/nutrition/meals/analyze', {
-        image,
-        mediaType: 'image/jpeg',
-        note,
-      })
+      const images = await encodePhotos(photos)
+      if (!images) {
+        setSheetError(ERRORS.bad_image)
+        setStep('photo')
+        return
+      }
+      const res = await apiPost('/api/nutrition/meals/analyze', { images, note })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         if (data.error === 'consent_required') {
@@ -428,9 +462,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
             {step === 'consent' && (
               <div className="space-y-4">
                 <p className="text-zinc-300 text-sm leading-relaxed">
-                  To estimate a meal, your photo and any note you add are sent to Anthropic, the company
+                  To estimate a meal, your photos and any note you add are sent to Anthropic, the company
                   behind the Claude AI model, to work out that one meal. CMPD keeps only the meal name and
-                  the numbers. The photo and note aren&apos;t stored.
+                  the numbers. The photos and note aren&apos;t stored.
                 </p>
                 <p className="text-zinc-400 text-sm leading-relaxed">
                   Estimates can be off, so check them before you log. You can turn this off any time.{' '}
@@ -454,28 +488,45 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
             {(step === 'photo' || step === 'analyzing') && (
               <div className="space-y-4">
-                {photo ? (
-                  <div className="relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.url} alt="Your meal" className="w-full max-h-72 object-cover rounded-2xl" />
-                    {step === 'photo' && (
-                      <button
-                        onClick={choosePhoto}
-                        className="absolute bottom-3 right-3 bg-black/70 text-white text-sm px-3 py-1.5 rounded-lg"
-                      >
-                        Change
-                      </button>
-                    )}
-                  </div>
-                ) : (
+                {photos.length === 0 ? (
                   <button
-                    onClick={choosePhoto}
+                    onClick={addPhoto}
                     className="w-full h-44 rounded-2xl border-2 border-dashed border-zinc-700 flex flex-col items-center justify-center gap-2 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
                   >
                     <ImagePlus className="w-8 h-8" />
                     <span className="font-medium">Take or choose a photo</span>
                   </button>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    {photos.map((p, i) => (
+                      <div key={p.url} className="relative aspect-square rounded-2xl overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt={`Meal photo ${i + 1}`} className="w-full h-full object-cover" />
+                        {step === 'photo' && (
+                          <button
+                            onClick={() => removePhoto(p.url)}
+                            aria-label={`Remove photo ${i + 1}`}
+                            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 text-white flex items-center justify-center"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {step === 'photo' && photos.length < MAX_PHOTOS && (
+                      <button
+                        onClick={addPhoto}
+                        className="aspect-square rounded-2xl border-2 border-dashed border-zinc-700 flex flex-col items-center justify-center gap-1 text-zinc-400 hover:border-yellow-400/50 hover:text-yellow-400"
+                      >
+                        <ImagePlus className="w-6 h-6" />
+                        <span className="text-sm font-medium">Add photo</span>
+                      </button>
+                    )}
+                  </div>
                 )}
+                <p className="text-zinc-500 text-xs -mt-2">
+                  Up to {MAX_PHOTOS} photos of the same meal, like the plate, a side and the packet&apos;s label.
+                </p>
 
                 <label className="block">
                   <span className="text-zinc-400 text-sm">Note (optional)</span>
@@ -484,7 +535,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                     onChange={(e) => setNote(e.target.value.slice(0, 500))}
                     disabled={step === 'analyzing'}
                     rows={3}
-                    placeholder="Anything the photo can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
+                    placeholder="Anything the photos can't show. Cooked in olive oil, half portion, rice and chicken mixed with satay sauce..."
                     className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-base text-white placeholder:text-zinc-600 resize-none"
                   />
                 </label>
@@ -493,7 +544,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
                 <button
                   onClick={analyze}
-                  disabled={!photo || step === 'analyzing'}
+                  disabled={photos.length === 0 || step === 'analyzing'}
                   className="w-full flex items-center justify-center gap-2 bg-yellow-400 text-black py-3 rounded-xl font-semibold disabled:opacity-50"
                 >
                   {step === 'analyzing' ? (
