@@ -12,9 +12,9 @@ import WorkoutReminders from '@/components/WorkoutReminders'
 import { useTheme } from '../lib/ThemeContext'
 import BottomNav from '../components/BottomNav'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
-import Image from 'next/image'
-import { Sun, Moon, Sparkles } from 'lucide-react'
+import { Sun, Moon, Sparkles, Camera, ChevronRight, Loader2 } from 'lucide-react'
 import AppLoading from '@/components/AppLoading'
+import { useSignedUrls } from '../lib/useSignedUrls'
 
 // NB: Progress pictures live on the dedicated /progress-pictures page.
 // The profile page used to duplicate that section; removed to avoid drift.
@@ -71,6 +71,17 @@ export default function ProfilePage() {
   const router = useRouter()
   const supabase = createClient()
   const { theme, toggleTheme } = useTheme()
+
+  // The profile-pictures bucket is private, so the public URL saved on the
+  // profile answers 404 ("Bucket not found") and drew a broken image. Show
+  // the photo through a short-lived signed URL instead (the owner read
+  // policy allows it). undefined while it's being worked out, null for no
+  // photo. Any failure falls back to the initial.
+  const savedPictureUrl = profile?.profile_picture_url ?? null
+  const signedAvatar = useSignedUrls('profile-pictures', [savedPictureUrl])
+  const avatarSrc = savedPictureUrl ? signedAvatar(savedPictureUrl) : null
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null)
+  const avatarFailed = !!avatarSrc && failedAvatarSrc === avatarSrc
 
   useEffect(() => {
     async function loadProfile() {
@@ -299,90 +310,84 @@ export default function ProfilePage() {
     return <AppLoading />
   }
 
+  const initial = (profile?.full_name || profile?.email || '?').trim().charAt(0).toUpperCase() || '?'
+  const row = 'px-5 py-4'
+  const rowLabel = 'text-[13.5px] text-zinc-500'
+  const pillButton = 'h-9 px-4 rounded-full bg-white/10 text-white text-[14px] font-medium active:scale-95 transition-transform disabled:opacity-50'
+  const saveButton = 'h-9 px-4 rounded-full bg-yellow-400 text-black text-[14px] font-semibold active:scale-95 transition-transform disabled:opacity-50'
+  const textArea = 'w-full mt-2 px-4 py-3 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400 resize-none'
+  const linkRow = 'flex items-center justify-between px-5 py-4 active:bg-white/5 transition-colors'
+
   return (
     <div className="min-h-screen pb-nav">
       {/* Slide Out Menu */}
       <SlideOutMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
-      
-      {/* Header - Industrial Minimal */}
-      <header className="bg-black border-b border-zinc-800">
-        {/* Hamburger Row */}
-        <div className="flex items-center justify-between px-4 pt-3">
-          <HamburgerButton onClick={() => setMenuOpen(true)} />
-          <span className="text-xs text-zinc-500 font-medium uppercase tracking-wider">Profile</span>
-          <div className="w-10" /> {/* Spacer for balance */}
-        </div>
-        
-        <div className="px-6 py-6 text-center">
-          <button
-            onClick={startPfpUpload}
-            disabled={uploadingPfp}
-            className="relative w-24 h-24 mx-auto mb-4 group"
-          >
-            {profile?.profile_picture_url ? (
-              <Image
-                src={profile.profile_picture_url}
-                alt="Profile"
-                fill
-                className="rounded-full object-cover"
-                sizes="96px"
-              />
-            ) : (
-              <div className="w-24 h-24 bg-zinc-800 rounded-full flex items-center justify-center text-4xl">
-                👤
-              </div>
-            )}
-            <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              {uploadingPfp ? (
-                <svg className="w-6 h-6 animate-spin text-white" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-              ) : (
-                <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              )}
-            </div>
-          </button>
-          <h1 className="text-xl font-bold text-white">
-            {profile?.full_name || 'User'}
-          </h1>
-          <p className="text-zinc-500 mt-1">{profile?.email}</p>
-          <div className="w-12 h-1 bg-yellow-400 mx-auto mt-4"></div>
-        </div>
+
+      {/* The menu button floats over the page with no bar behind it, as on Home */}
+      <div className="fixed left-2 z-30 float-top">
+        <HamburgerButton onClick={() => setMenuOpen(true)} />
+      </div>
+
+      <header className="px-6 pt-12 pb-2 text-center">
+        <button
+          onClick={startPfpUpload}
+          disabled={uploadingPfp}
+          aria-label="Change profile photo"
+          className="relative block w-[88px] h-[88px] mx-auto mb-4 active:scale-95 transition-transform"
+        >
+          {avatarSrc === undefined ? (
+            // Working out the photo's link; a plain circle until it's ready.
+            <span className="block w-full h-full rounded-full bg-white/10" />
+          ) : avatarSrc && !avatarFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={avatarSrc}
+              alt=""
+              onError={() => setFailedAvatarSrc(avatarSrc)}
+              className="w-full h-full rounded-full object-cover"
+            />
+          ) : (
+            <span className="w-full h-full rounded-full bg-yellow-400 text-black text-[36px] font-bold flex items-center justify-center">
+              {initial}
+            </span>
+          )}
+          {uploadingPfp && (
+            <span className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-white" />
+            </span>
+          )}
+          <span className="absolute -bottom-0.5 -right-0.5 w-8 h-8 rounded-full bg-white/10 backdrop-blur-md ring-2 ring-black text-white flex items-center justify-center">
+            <Camera className="w-4 h-4" />
+          </span>
+        </button>
+        <h1 className="text-[22px] font-bold tracking-tight text-white leading-tight">
+          {profile?.full_name || 'User'}
+        </h1>
+        <p className="text-zinc-400 text-[15px] mt-1 break-all">{profile?.email}</p>
       </header>
 
-      <main className="px-6 py-6 space-y-4">
-        {/* Account Section */}
+      <main className="px-4 pt-6 pb-4 space-y-8">
+        {/* Account section */}
         <section>
-          <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider mb-3">Account</h2>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-            <div className="px-4 py-4 border-b border-zinc-800">
-              <p className="text-zinc-500 text-sm">Email</p>
-              <p className="text-white mt-1">{profile?.email}</p>
+          <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Account</h2>
+          <div className="rounded-3xl bg-white/[0.075] divide-y divide-white/10 overflow-hidden">
+            <div className={row}>
+              <p className={rowLabel}>Email</p>
+              <p className="text-white text-base mt-0.5 break-all">{profile?.email}</p>
             </div>
-            <div className="px-4 py-4">
-              <p className="text-zinc-500 text-sm">Member since</p>
-              <p className="text-white mt-1">2025</p>
+            <div className={row}>
+              <p className={rowLabel}>Member since</p>
+              <p className="text-white text-base mt-0.5">2025</p>
             </div>
           </div>
         </section>
 
-        {/* My Info Section */}
+        {/* My info section */}
         <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider">My Info</h2>
+          <div className="flex items-center justify-between px-1 mb-3">
+            <h2 className="text-[17px] font-semibold text-white">My info</h2>
             {editingInfo ? (
               <div className="flex gap-2">
-                <button
-                  onClick={saveClientInfo}
-                  disabled={savingInfo}
-                  className="px-3 py-1 bg-yellow-400 hover:bg-yellow-500 text-black text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-                >
-                  {savingInfo ? '...' : 'Save'}
-                </button>
                 <button
                   onClick={() => {
                     setEditingInfo(false)
@@ -390,178 +395,183 @@ export default function ProfilePage() {
                     setPresentingCondition(profile?.presenting_condition || '')
                     setMedicalHistory(profile?.medical_history || '')
                   }}
-                  className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg transition-colors"
+                  className={pillButton}
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={saveClientInfo}
+                  disabled={savingInfo}
+                  className={saveButton}
+                >
+                  {savingInfo ? 'Saving' : 'Save'}
                 </button>
               </div>
             ) : (
               <button
                 onClick={() => setEditingInfo(true)}
-                className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg transition-colors"
+                className={pillButton}
               >
                 Edit
               </button>
             )}
           </div>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+          <div className="rounded-3xl bg-white/[0.075] divide-y divide-white/10 overflow-hidden">
             {/* Goals */}
-            <div className="px-4 py-4 border-b border-zinc-800">
-              <p className="text-zinc-500 text-sm mb-2">Goals</p>
+            <div className={row}>
+              <p className={rowLabel}>Goals</p>
               {editingInfo ? (
                 <textarea
                   value={goals}
                   onChange={(e) => setGoals(e.target.value)}
                   placeholder="What are your fitness goals?"
                   rows={2}
-                  className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none text-sm"
+                  className={textArea}
                 />
               ) : (
-                <p className="text-white text-sm">
-                  {profile?.goals || <span className="text-zinc-600">Not set</span>}
+                <p className="text-white text-base mt-0.5 whitespace-pre-wrap break-words">
+                  {profile?.goals || <span className="text-zinc-500">Not set</span>}
                 </p>
               )}
             </div>
-            {/* Presenting Condition */}
-            <div className="px-4 py-4 border-b border-zinc-800">
-              <p className="text-zinc-500 text-sm mb-2">Presenting Condition</p>
+            {/* Presenting condition */}
+            <div className={row}>
+              <p className={rowLabel}>Presenting condition</p>
               {editingInfo ? (
                 <textarea
                   value={presentingCondition}
                   onChange={(e) => setPresentingCondition(e.target.value)}
                   placeholder="Current physical condition, injuries, limitations..."
                   rows={2}
-                  className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none text-sm"
+                  className={textArea}
                 />
               ) : (
-                <p className="text-white text-sm">
-                  {profile?.presenting_condition || <span className="text-zinc-600">Not set</span>}
+                <p className="text-white text-base mt-0.5 whitespace-pre-wrap break-words">
+                  {profile?.presenting_condition || <span className="text-zinc-500">Not set</span>}
                 </p>
               )}
             </div>
-            {/* Medical History */}
-            <div className="px-4 py-4">
-              <p className="text-zinc-500 text-sm mb-2">Medical History</p>
+            {/* Medical history */}
+            <div className={row}>
+              <p className={rowLabel}>Medical history</p>
               {editingInfo ? (
                 <textarea
                   value={medicalHistory}
                   onChange={(e) => setMedicalHistory(e.target.value)}
                   placeholder="Relevant medical history, surgeries, conditions..."
                   rows={2}
-                  className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none text-sm"
+                  className={textArea}
                 />
               ) : (
-                <p className="text-white text-sm">
-                  {profile?.medical_history || <span className="text-zinc-600">Not set</span>}
+                <p className="text-white text-base mt-0.5 whitespace-pre-wrap break-words">
+                  {profile?.medical_history || <span className="text-zinc-500">Not set</span>}
                 </p>
               )}
             </div>
           </div>
         </section>
 
-        {/* 1RM Board Section */}
+        {/* 1RM board section */}
         <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider">1RM Board</h2>
+          <div className="flex items-center justify-between px-1 mb-1">
+            <h2 className="text-[17px] font-semibold text-white">1RM board</h2>
             {editing1RM ? (
               <div className="flex gap-2">
-                <button
-                  onClick={save1RMs}
-                  disabled={saving1RM}
-                  className="px-3 py-1 bg-yellow-400 hover:bg-yellow-500 text-black text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-                >
-                  {saving1RM ? '...' : 'Save'}
-                </button>
                 <button
                   onClick={() => {
                     setEditing1RM(false)
                     if (profile) load1RMs(profile.id)
                   }}
-                  className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg transition-colors"
+                  className={pillButton}
                 >
                   Cancel
+                </button>
+                <button
+                  onClick={save1RMs}
+                  disabled={saving1RM}
+                  className={saveButton}
+                >
+                  {saving1RM ? 'Saving' : 'Save'}
                 </button>
               </div>
             ) : (
               <button
                 onClick={() => setEditing1RM(true)}
-                className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg transition-colors"
+                className={pillButton}
               >
                 Edit
               </button>
             )}
           </div>
-          <p className="text-xs text-zinc-500 mb-3">
+          <p className="text-[13px] text-zinc-500 px-1 mb-3">
             Enter your one-rep maxes for percentage-based weight calculations
           </p>
           <div className="grid grid-cols-2 gap-3">
             {client1RMs.map((rm) => (
               <div
                 key={rm.exercise_name}
-                className={`p-4 rounded-xl border ${
-                  rm.weight_kg > 0 
-                    ? 'bg-theme-card border-zinc-700' 
-                    : 'bg-theme-surface border-zinc-800'
-                }`}
+                className="p-4 rounded-3xl bg-white/[0.075] min-w-0"
               >
-                <p className="text-xs text-theme-muted mb-2 truncate">{rm.exercise_name}</p>
+                <p className="text-[13px] text-zinc-400 mb-1.5 truncate">{rm.exercise_name}</p>
                 {editing1RM ? (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-2">
                     <input
                       type="number"
+                      inputMode="decimal"
                       value={rm.weight_kg || ''}
                       onChange={(e) => update1RM(rm.exercise_name, parseFloat(e.target.value) || 0)}
                       placeholder="0"
-                      className="w-full px-2 py-1 bg-zinc-800 border border-zinc-700 rounded text-white text-lg font-bold focus:outline-none focus:ring-1 focus:ring-yellow-400"
+                      aria-label={`${rm.exercise_name} 1RM in kg`}
+                      className="w-full min-w-0 h-11 px-3 bg-white/10 rounded-2xl text-white text-lg font-bold tabular-nums placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
                     />
-                    <span className="text-zinc-500 text-sm">kg</span>
+                    <span className="text-zinc-400 text-[15px] shrink-0">kg</span>
                   </div>
+                ) : rm.weight_kg > 0 ? (
+                  <p className="text-xl font-bold text-white tabular-nums">{rm.weight_kg}kg</p>
                 ) : (
-                  <p className={`text-xl font-bold ${rm.weight_kg > 0 ? 'text-theme-primary' : 'text-zinc-600'}`}>
-                    {rm.weight_kg > 0 ? `${rm.weight_kg}kg` : '—'}
-                  </p>
+                  <p className="text-[15px] font-medium text-zinc-500 leading-7">Not set</p>
                 )}
               </div>
             ))}
           </div>
         </section>
 
-        {/* Admin Section (only for admins) */}
+        {/* Admin section (only for admins) */}
         {profile?.role === 'admin' && (
           <section>
-            <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider mb-3">Admin</h2>
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-              <a 
-                href="/admin"
-                className="flex items-center justify-between px-4 py-4 hover:bg-zinc-800/50 transition-colors"
-              >
-                <span className="text-white">👑 Admin Dashboard</span>
-                <span className="text-yellow-400">→</span>
+            <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Admin</h2>
+            <div className="rounded-3xl bg-white/[0.075] overflow-hidden">
+              <a href="/admin" className={linkRow}>
+                <span className="text-white text-base">Admin dashboard</span>
+                <ChevronRight className="w-5 h-5 text-zinc-500" />
               </a>
             </div>
           </section>
         )}
 
-        {/* Settings Section */}
+        {/* Settings section */}
         <section>
-          <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider mb-3">Settings</h2>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+          <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Settings</h2>
+          <div className="rounded-3xl bg-white/[0.075] divide-y divide-white/10 overflow-hidden">
             {/* Native-only: renders nothing in a browser */}
             <WorkoutReminders />
-            {/* Theme Toggle */}
-            <div className="flex items-center justify-between px-4 py-4 border-b border-zinc-800">
+            {/* Theme toggle */}
+            <div className="flex items-center justify-between px-5 py-4">
               <div className="flex items-center gap-3">
                 {theme === 'dark' ? (
                   <Moon className="w-5 h-5 text-zinc-400" />
                 ) : (
                   <Sun className="w-5 h-5 text-yellow-400" />
                 )}
-                <span className="text-white">Theme</span>
+                <span className="text-white text-base">Theme</span>
               </div>
               <button
                 onClick={toggleTheme}
+                role="switch"
+                aria-checked={theme === 'light'}
+                aria-label="Light theme"
                 className={`relative w-12 h-7 rounded-full transition-colors ${
-                  theme === 'light' ? 'bg-yellow-400' : 'bg-zinc-700'
+                  theme === 'light' ? 'bg-yellow-400' : 'bg-white/15'
                 }`}
               >
                 <div
@@ -571,35 +581,29 @@ export default function ProfilePage() {
                 />
               </button>
             </div>
-            <a 
-              href="/reset-password"
-              className="flex items-center justify-between px-4 py-4 hover:bg-zinc-800/50 transition-colors"
-            >
-              <span className="text-white">Change Password</span>
-              <span className="text-zinc-600">→</span>
+            <a href="/reset-password" className={linkRow}>
+              <span className="text-white text-base">Change password</span>
+              <ChevronRight className="w-5 h-5 text-zinc-500" />
             </a>
           </div>
         </section>
 
-        {/* Support Section */}
+        {/* Support section */}
         <section>
-          <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider mb-3">Support</h2>
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-            <a 
-              href="mailto:contact@cmpdcollective.com"
-              className="flex items-center justify-between px-4 py-4 border-b border-zinc-800 hover:bg-zinc-800/50 transition-colors"
-            >
-              <span className="text-white">Contact Support</span>
-              <span className="text-zinc-600">→</span>
+          <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Support</h2>
+          <div className="rounded-3xl bg-white/[0.075] divide-y divide-white/10 overflow-hidden">
+            <a href="mailto:contact@cmpdcollective.com" className={linkRow}>
+              <span className="text-white text-base">Contact support</span>
+              <ChevronRight className="w-5 h-5 text-zinc-500" />
             </a>
-            <a 
+            <a
               href="https://www.instagram.com/eddytrains/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between px-4 py-4 hover:bg-zinc-800/50 transition-colors"
+              className={linkRow}
             >
-              <span className="text-white">Follow on Instagram</span>
-              <span className="text-zinc-600">→</span>
+              <span className="text-white text-base">Follow on Instagram</span>
+              <ChevronRight className="w-5 h-5 text-zinc-500" />
             </a>
           </div>
         </section>
@@ -607,16 +611,16 @@ export default function ProfilePage() {
         {/* Logout */}
         <button
           onClick={handleLogout}
-          className="w-full py-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-red-500 font-medium rounded-2xl transition-colors mt-6"
+          className="w-full h-14 rounded-full bg-white/[0.075] text-white font-semibold text-[17px] active:scale-[0.98] transition-transform"
         >
-          Sign Out
+          Sign out
         </button>
 
-        {/* Danger zone — self-service account deletion (Apple 5.1.1(v)) */}
-        <section className="mt-8 pt-6 border-t border-zinc-900">
-          <h2 className="text-xs uppercase tracking-wider text-zinc-600 mb-2">Danger zone</h2>
-          <p className="text-sm text-zinc-500 mb-3">
-            Permanently delete your account and all associated data — workouts, progress photos, goals, history. This cannot be undone.
+        {/* Danger zone: self-service account deletion (Apple 5.1.1(v)) */}
+        <section className="pt-2">
+          <h2 className="text-[17px] font-semibold text-white px-1 mb-2">Danger zone</h2>
+          <p className="text-sm text-zinc-500 px-1 mb-4">
+            Permanently delete your account and all associated data: workouts, progress photos, goals, history. This cannot be undone.
           </p>
           <button
             onClick={() => {
@@ -624,13 +628,13 @@ export default function ProfilePage() {
               setDeleteError(null)
               setShowDeleteModal(true)
             }}
-            className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 font-medium rounded-xl transition-colors"
+            className="w-full h-12 rounded-full bg-white/10 text-red-400 font-semibold active:scale-[0.98] transition-transform"
           >
             Delete my account
           </button>
         </section>
 
-        <p className="text-center text-zinc-600 text-xs mt-8">
+        <p className="text-center text-zinc-600 text-[13px] pt-2">
           CMPD v1.0.0
         </p>
       </main>
@@ -642,20 +646,20 @@ export default function ProfilePage() {
           onClick={() => !deleting && setShowDeleteModal(false)}
         >
           <div
-            className="bg-zinc-900 border-t sm:border border-zinc-700 rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+            className="bg-white/[0.075] rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-center pt-2.5 pb-1 shrink-0 sm:hidden">
-              <div className="w-10 h-1 bg-zinc-700 rounded-full" />
+              <div className="w-10 h-1 bg-white/20 rounded-full" />
             </div>
-            <div className="p-5 border-b border-zinc-800">
-              <h3 className="text-lg font-semibold text-white">Delete your account?</h3>
-              <p className="text-sm text-zinc-400 mt-1">
+            <div className="px-5 pt-3 pb-4">
+              <h3 className="text-[17px] font-semibold text-white">Delete your account?</h3>
+              <p className="text-[15px] text-zinc-400 mt-1.5">
                 This is permanent. We&apos;ll erase your workouts, progress photos, goals, history, and your sign-in. There&apos;s no recovery.
               </p>
             </div>
-            <div className="p-5 space-y-3">
-              <label className="block text-xs uppercase tracking-wider text-zinc-500">
+            <div className="px-5 pb-2 space-y-3">
+              <label className="block text-[13.5px] font-medium text-zinc-400">
                 Type DELETE to confirm
               </label>
               <input
@@ -664,26 +668,26 @@ export default function ProfilePage() {
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
                 placeholder="DELETE"
                 autoCapitalize="characters"
-                className="w-full px-3 py-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-red-500"
+                className="w-full h-12 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
               />
               {deleteError && (
-                <div className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                <p className="text-sm text-red-400">
                   {deleteError}
-                </div>
+                </p>
               )}
             </div>
-            <div className="p-5 border-t border-zinc-800 flex gap-2">
+            <div className="px-5 pt-3 pb-5 flex gap-2.5">
               <button
                 onClick={() => setShowDeleteModal(false)}
                 disabled={deleting}
-                className="flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-white font-medium rounded-xl transition-colors"
+                className="flex-1 h-14 rounded-full bg-white/10 hover:bg-white/15 disabled:opacity-50 text-white font-semibold text-[17px] transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleDeleteAccount}
                 disabled={deleting || deleteConfirmText.trim() !== 'DELETE'}
-                className="flex-1 py-3 bg-red-500 hover:bg-red-600 disabled:bg-red-500/30 disabled:text-red-300/50 text-white font-bold rounded-xl transition-colors"
+                className="flex-1 h-14 rounded-full bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white font-semibold text-[17px] transition-colors"
               >
                 {deleting ? 'Deleting…' : 'Delete'}
               </button>

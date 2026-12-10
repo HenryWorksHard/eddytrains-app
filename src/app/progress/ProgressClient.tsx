@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Image from 'next/image'
+import SignedPhoto from '../components/SignedPhoto'
+import { useSignedUrls } from '../lib/useSignedUrls'
 import Link from 'next/link'
 import {
   Flame,
@@ -73,6 +74,10 @@ export default function ProgressClient({
   streak,
   longestStreak,
 }: ProgressClientProps) {
+  // Progress photos are in a private bucket; show them through signed URLs.
+  const previewPhotos = progressImages.slice(0, 3)
+  const signedPhoto = useSignedUrls('progress-images', previewPhotos.map((img) => img.image_url))
+
   // Shared period + mode for the unified chart section.
   const [period, setPeriod] = useState<Period>('month')
   const [mode, setMode] = useState<ChartMode>('volume')
@@ -191,29 +196,29 @@ export default function ProgressClient({
   }, [mode, period, selectedExercise])
 
   return (
-    <main className="px-4 py-4 space-y-5">
+    <main className="px-4 pt-5 pb-4 space-y-8">
       {/* 1. Hero stats row */}
-      <section className="grid grid-cols-2 gap-2">
+      <section className="grid grid-cols-2 gap-3">
         <StatTile
-          icon={<Flame className="w-4 h-4 text-orange-400" />}
+          icon={<Flame className="w-4 h-4" />}
           label="Streak"
           value={`${streak}`}
           sub={`Best ${longestStreak}`}
         />
         <StatTile
-          icon={<Weight className="w-4 h-4 text-blue-400" />}
-          label="This Week"
+          icon={<Weight className="w-4 h-4" />}
+          label="This week"
           value={formatTonnage(weeklyTonnage)}
           sub={<TrendBadge pct={tonnageTrendPct} />}
         />
         <StatTile
-          icon={<CheckCircle2 className="w-4 h-4 text-green-400" />}
-          label="This Month"
+          icon={<CheckCircle2 className="w-4 h-4" />}
+          label="This month"
           value={`${monthCompletions}`}
           sub={monthScheduled > 0 ? `of ${monthScheduled} scheduled` : 'workouts'}
         />
         <StatTile
-          icon={<Trophy className="w-4 h-4 text-yellow-400" />}
+          icon={<Trophy className="w-4 h-4" />}
           label="PRs tracked"
           value={`${mergedPRs.length}`}
           sub={mergedPRs.length > 0 ? mergedPRs[0].name : 'Add a lift'}
@@ -221,63 +226,61 @@ export default function ProgressClient({
       </section>
 
       {/* 2. Unified chart card */}
-      <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          {/* Mode toggle */}
-          <div className="inline-flex p-0.5 bg-zinc-800 rounded-lg text-xs">
-            <button
-              onClick={() => setMode('volume')}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                mode === 'volume' ? 'bg-yellow-400 text-black' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Volume
-            </button>
-            <button
-              onClick={() => setMode('exercise')}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                mode === 'exercise' ? 'bg-yellow-400 text-black' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Exercise
-            </button>
-          </div>
+      <section className="rounded-3xl bg-white/[0.075] p-5">
+        {/* Mode toggle */}
+        <div className="grid grid-cols-2 p-1 bg-white/10 rounded-full">
+          <button
+            onClick={() => setMode('volume')}
+            className={`h-9 rounded-full text-[14px] font-semibold transition-colors ${
+              mode === 'volume' ? 'bg-yellow-400 text-black' : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            Volume
+          </button>
+          <button
+            onClick={() => setMode('exercise')}
+            className={`h-9 rounded-full text-[14px] font-semibold transition-colors ${
+              mode === 'exercise' ? 'bg-yellow-400 text-black' : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            Exercise
+          </button>
+        </div>
 
-          {/* Shared period picker */}
-          <div className="flex gap-1 text-[11px]">
-            {(['week', 'month', '3months', 'year'] as Period[]).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-2 py-1 rounded-md transition-colors ${
-                  period === p
-                    ? 'bg-yellow-400 text-black font-medium'
-                    : 'bg-zinc-800 text-zinc-400 hover:text-white'
-                }`}
-              >
-                {p === '3months' ? '3M' : p === 'year' ? '1Y' : p === 'month' ? '1M' : '1W'}
-              </button>
-            ))}
-          </div>
+        {/* Shared period picker */}
+        <div className="flex gap-1.5 mt-3">
+          {(['week', 'month', '3months', 'year'] as Period[]).map((p) => (
+            <button
+              key={p}
+              onClick={() => setPeriod(p)}
+              className={`h-8 px-3.5 rounded-full text-[13px] font-medium tabular-nums transition-colors ${
+                period === p
+                  ? 'bg-yellow-400 text-black'
+                  : 'bg-white/10 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {p === '3months' ? '3M' : p === 'year' ? '1Y' : p === 'month' ? '1M' : '1W'}
+            </button>
+          ))}
         </div>
 
         {mode === 'exercise' && (
-          <div className="relative mb-3">
+          <div className="relative mt-3">
             <button
               onClick={() => setExerciseDropdownOpen(!exerciseDropdownOpen)}
-              className="w-full flex items-center justify-between px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white text-sm"
+              className="w-full h-12 flex items-center justify-between px-4 bg-white/10 rounded-2xl text-white text-base"
             >
               <span className="truncate">{selectedExercise || 'Select exercise'}</span>
               <ChevronDown
-                className={`w-4 h-4 transition-transform flex-shrink-0 ml-2 ${
+                className={`w-4 h-4 text-zinc-400 transition-transform flex-shrink-0 ml-2 ${
                   exerciseDropdownOpen ? 'rotate-180' : ''
                 }`}
               />
             </button>
             {exerciseDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-zinc-800 border border-zinc-700 rounded-lg max-h-48 overflow-y-auto z-10">
+              <div className="absolute top-full left-0 right-0 mt-1.5 bg-zinc-900 rounded-2xl shadow-2xl shadow-black/60 max-h-56 overflow-y-auto z-10 py-1">
                 {allExercises.length === 0 ? (
-                  <p className="px-3 py-2 text-zinc-500 text-sm">No exercises logged yet</p>
+                  <p className="px-4 py-3 text-zinc-500 text-sm">No exercises logged yet</p>
                 ) : (
                   allExercises.map((ex) => (
                     <button
@@ -286,7 +289,7 @@ export default function ProgressClient({
                         setSelectedExercise(ex)
                         setExerciseDropdownOpen(false)
                       }}
-                      className={`w-full px-3 py-2 text-left text-sm hover:bg-zinc-700 transition-colors ${
+                      className={`w-full px-4 py-3 text-left text-[15px] hover:bg-white/10 transition-colors ${
                         selectedExercise === ex ? 'text-yellow-400' : 'text-white'
                       }`}
                     >
@@ -299,25 +302,27 @@ export default function ProgressClient({
           </div>
         )}
 
-        {chartLoading ? (
-          <div className="h-36 flex items-center justify-center">
-            <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : mode === 'volume' ? (
-          <VolumeChart points={volumePoints} />
-        ) : (
-          <ExerciseChart points={exercisePoints} />
-        )}
+        <div className="mt-4">
+          {chartLoading ? (
+            <div className="h-36 flex items-center justify-center">
+              <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : mode === 'volume' ? (
+            <VolumeChart points={volumePoints} />
+          ) : (
+            <ExerciseChart points={exercisePoints} />
+          )}
+        </div>
 
         {/* Chart footer stats */}
         {mode === 'exercise' && exercisePoints.length > 0 && (
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-800 text-xs text-zinc-500">
+          <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10 text-[13px] text-zinc-400 tabular-nums">
             <span>Best: {Math.max(...exercisePoints.map((p) => p.weight))}kg</span>
             <span>{exercisePoints.length} sessions</span>
           </div>
         )}
         {mode === 'volume' && volumePoints.length > 0 && (
-          <div className="flex items-center justify-between mt-3 pt-3 border-t border-zinc-800 text-xs text-zinc-500">
+          <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10 text-[13px] text-zinc-400 tabular-nums">
             <span>
               Total: {formatTonnage(volumePoints.reduce((s, p) => s + (p.value || 0), 0))}
             </span>
@@ -327,58 +332,58 @@ export default function ProgressClient({
 
       {/* 3. This month recap */}
       {(monthCompletions > 0 || monthScheduled > 0) && (
-        <section className="bg-gradient-to-br from-zinc-900 to-zinc-900/50 border border-zinc-800 rounded-2xl p-4">
+        <section className="rounded-3xl bg-white/[0.075] p-5">
           <div className="flex items-center gap-2 mb-2">
-            <TrendingUp className="w-4 h-4 text-green-400" />
-            <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wider">
-              This month
-            </h3>
+            <TrendingUp className="w-[18px] h-[18px] text-yellow-400" />
+            <h3 className="text-[17px] font-semibold text-white">This month</h3>
           </div>
-          <p className="text-white text-sm leading-snug">
+          <p className="text-zinc-300 text-[15px] leading-snug">
             You&apos;ve trained{' '}
             <span className="font-bold text-white">{monthCompletions}</span>
             {monthScheduled > 0 ? (
               <>
                 {' '}
-                of <span className="font-bold text-zinc-300">{monthScheduled}</span> scheduled
+                of <span className="font-bold text-white">{monthScheduled}</span> scheduled
                 {' '}days so far.
               </>
             ) : (
               <> times so far.</>
             )}{' '}
             Longest streak:{' '}
-            <span className="font-bold text-orange-400">{longestStreak}</span>.
+            <span className="font-bold text-yellow-400">{longestStreak}</span>.
           </p>
         </section>
       )}
 
-      {/* 4. Personal Records — unified list */}
+      {/* 4. Personal records, one list */}
       <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider">
-            Personal Records
-          </h2>
-          <Link href="/1rm-tracking" className="text-yellow-400 text-xs font-medium">
-            Track & update →
+        <div className="flex items-baseline justify-between px-1 mb-3">
+          <h2 className="text-[17px] font-semibold text-white">Personal records</h2>
+          <Link href="/1rm-tracking" className="text-yellow-400 text-sm font-medium inline-flex items-center gap-0.5">
+            Track & update
+            <ChevronRight className="w-4 h-4" />
           </Link>
         </div>
 
         {mergedPRs.length === 0 ? (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-center">
-            <Dumbbell className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-            <p className="text-zinc-500 text-sm">No PRs recorded yet</p>
-            <p className="text-zinc-600 text-xs mt-1">
+          <div className="rounded-3xl bg-white/[0.075] p-6 text-center">
+            <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-3">
+              <Dumbbell className="w-[22px] h-[22px] text-yellow-400" />
+            </div>
+            <p className="text-white text-[15px] font-medium">No PRs recorded yet</p>
+            <p className="text-zinc-400 text-sm mt-1">
               Log your workouts to see estimated 1RMs
             </p>
             <Link
               href="/1rm-tracking"
-              className="inline-block text-yellow-400 text-sm mt-3"
+              className="inline-flex items-center gap-0.5 text-yellow-400 text-sm font-medium mt-3"
             >
-              Add a lift →
+              Add a lift
+              <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             {mergedPRs.slice(0, 6).map((pr) => (
               <PRCard key={pr.name} pr={pr} />
             ))}
@@ -388,66 +393,58 @@ export default function ProgressClient({
         {mergedPRs.length > 6 && (
           <Link
             href="/1rm-tracking"
-            className="mt-3 flex items-center justify-center gap-1 text-zinc-400 hover:text-yellow-400 text-xs font-medium transition-colors"
+            className="mt-3 flex items-center justify-center gap-1 text-zinc-400 hover:text-white text-sm font-medium transition-colors"
           >
             See all {mergedPRs.length} lifts
-            <ChevronRight className="w-3 h-3" />
+            <ChevronRight className="w-4 h-4" />
           </Link>
         )}
       </section>
 
-      {/* 5. Progress Photos */}
+      {/* 5. Progress photos */}
       <section>
-        <h2 className="text-sm font-medium text-zinc-500 uppercase tracking-wider mb-3">
-          Progress Photos
-        </h2>
+        <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Progress photos</h2>
         {progressImages.length > 0 ? (
           <Link
             href="/progress-pictures"
-            className="block bg-zinc-900 border border-zinc-800 hover:border-yellow-400/40 rounded-2xl overflow-hidden transition-colors"
+            className="block rounded-3xl bg-white/[0.075] overflow-hidden active:scale-[0.99] transition-transform"
           >
-            <div className="grid grid-cols-3 gap-px bg-zinc-800">
-              {progressImages.slice(0, 3).map((img) => (
-                <div key={img.id} className="relative aspect-square bg-zinc-950">
-                  <Image
-                    src={img.image_url}
-                    alt="Progress"
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 640px) 33vw, 200px"
-                  />
+            <div className="grid grid-cols-3 gap-0.5">
+              {previewPhotos.map((img) => (
+                <div key={img.id} className="relative aspect-square bg-white/5">
+                  <SignedPhoto src={signedPhoto(img.image_url)} alt="Progress" />
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex items-center justify-between px-5 py-4">
               <div>
-                <p className="text-sm font-semibold text-white">
+                <p className="text-[15px] font-semibold text-white">
                   {progressImages.length} photo{progressImages.length === 1 ? '' : 's'}
                 </p>
-                <p className="text-xs text-zinc-500 mt-0.5">
+                <p className="text-[13px] text-zinc-400 mt-0.5">
                   Tap to see them all & add a new one
                 </p>
               </div>
-              <ChevronRight className="w-5 h-5 text-yellow-400" />
+              <ChevronRight className="w-5 h-5 text-zinc-500" />
             </div>
           </Link>
         ) : (
           <Link
             href="/progress-pictures"
-            className="flex items-center gap-3 p-4 bg-gradient-to-r from-yellow-400/10 to-yellow-500/5 border border-yellow-400/30 rounded-xl hover:border-yellow-400/50 transition-colors"
+            className="flex items-center gap-3 p-4 rounded-3xl bg-white/[0.075] active:scale-[0.99] transition-transform"
           >
-            <div className="w-10 h-10 rounded-lg bg-yellow-400/20 flex items-center justify-center flex-shrink-0">
-              <Camera className="w-5 h-5 text-yellow-400" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-white">
+            <span className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 text-yellow-400">
+              <Camera className="w-[22px] h-[22px]" />
+            </span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[15px] font-semibold text-white">
                 Take your first progress photo
               </p>
-              <p className="text-xs text-zinc-400 mt-0.5">
+              <p className="text-[13px] text-zinc-400 mt-0.5">
                 The best way to see what a mirror can&apos;t.
               </p>
             </div>
-            <ChevronRight className="w-4 h-4 text-yellow-400" />
+            <ChevronRight className="w-4 h-4 text-zinc-500" />
           </Link>
         )}
       </section>
@@ -469,25 +466,25 @@ function StatTile({
   sub: React.ReactNode
 }) {
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
-      <div className="flex items-center gap-1.5 text-zinc-500 text-[10px] uppercase tracking-wider mb-1.5">
-        {icon}
+    <div className="rounded-3xl bg-white/[0.075] p-4 min-w-0">
+      <div className="flex items-center gap-1.5 text-zinc-400 text-[13px] mb-2">
+        <span className="text-yellow-400">{icon}</span>
         <span>{label}</span>
       </div>
-      <p className="text-2xl font-bold text-white leading-none">{value}</p>
-      <p className="text-[11px] text-zinc-500 mt-1.5 truncate">{sub}</p>
+      <p className="text-[26px] font-bold text-white leading-none tabular-nums">{value}</p>
+      <p className="text-[13px] text-zinc-500 mt-2 truncate">{sub}</p>
     </div>
   )
 }
 
 function TrendBadge({ pct }: { pct: number | null }) {
   if (pct === null) {
-    return <span className="text-zinc-500">vs last week —</span>
+    return <span className="text-zinc-500">No data vs last week</span>
   }
   if (pct === 0) {
     return (
       <span className="inline-flex items-center gap-0.5 text-zinc-400">
-        <Minus className="w-3 h-3" />
+        <Minus className="w-3.5 h-3.5" />
         same
       </span>
     )
@@ -496,10 +493,10 @@ function TrendBadge({ pct }: { pct: number | null }) {
   return (
     <span
       className={`inline-flex items-center gap-0.5 ${
-        up ? 'text-green-400' : 'text-red-400'
+        up ? 'text-yellow-400' : 'text-zinc-400'
       }`}
     >
-      {up ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+      {up ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
       {Math.abs(pct)}%
     </span>
   )
@@ -515,20 +512,20 @@ function PRCard({
   const estBeatsTested = hasTested && pr.estimated > (pr.tested ?? 0)
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
-      <p className="text-xs text-zinc-500 truncate">{pr.name}</p>
-      <p className="text-lg font-bold text-white mt-0.5">
+    <div className="rounded-3xl bg-white/[0.075] p-4 min-w-0">
+      <p className="text-[13px] text-zinc-400 truncate">{pr.name}</p>
+      <p className="text-xl font-bold text-white mt-1 tabular-nums">
         {primary}
-        <span className="text-zinc-500 text-xs font-normal"> kg</span>
+        <span className="text-zinc-500 text-[13px] font-normal"> kg</span>
       </p>
-      <p className="text-[10px] mt-0.5 truncate">
+      <p className="text-[12.5px] mt-1 truncate">
         {hasTested ? (
           <span className="text-yellow-400">Tested</span>
         ) : (
           <span className="text-zinc-500">Estimated</span>
         )}
         {estBeatsTested && (
-          <span className="text-green-400"> · est {pr.estimated}, time to retest</span>
+          <span className="text-zinc-300"> · est {pr.estimated}, time to retest</span>
         )}
         {/* Audit fix (2026-08-23): render "weight × reps" not "reps × est"
             (which read as "5 reps at 117kg"). weight_kg now carried through
@@ -553,33 +550,44 @@ function VolumeChart({ points }: { points: VolumePoint[] }) {
   if (points.length === 1) {
     return (
       <div className="h-36 flex flex-col items-center justify-center">
-        <p className="text-4xl font-bold text-white tabular-nums">
+        <p className="text-[42px] font-extrabold tracking-tight text-white tabular-nums leading-none">
           {formatTonnage(points[0].value)}
         </p>
-        <p className="text-xs text-zinc-500 mt-1">{points[0].label}</p>
+        <p className="text-sm text-zinc-400 mt-2">{points[0].label}</p>
       </div>
     )
   }
   const max = Math.max(...points.map((p) => p.value), 1)
+  // A label under every bar only fits when there are a few of them; with
+  // more, the first and last label go under the chart instead.
+  const labelEachBar = points.length <= 7
   return (
-    <div className="h-36 flex items-end gap-1">
-      {points.map((p, i) => {
-        const h = Math.max(4, (p.value / max) * 100)
-        return (
-          <div key={i} className="flex-1 flex flex-col items-center gap-1">
-            <div
-              className="w-full bg-yellow-400/70 hover:bg-yellow-400 rounded-t transition-colors"
-              style={{ height: `${h}%` }}
-              title={`${p.label}: ${formatTonnage(p.value)}`}
-            />
-            {points.length <= 12 && (
-              <span className="text-[8px] text-zinc-500 truncate w-full text-center">
-                {p.label}
-              </span>
-            )}
-          </div>
-        )
-      })}
+    <div className="w-full">
+      <div className="h-36 flex items-end gap-1">
+        {points.map((p, i) => {
+          const h = Math.max(4, (p.value / max) * 100)
+          return (
+            <div key={i} className="flex-1 h-full flex flex-col justify-end items-center gap-1.5">
+              <div
+                className="w-full bg-yellow-400/80 hover:bg-yellow-400 rounded-t-md transition-colors"
+                style={{ height: `${h}%` }}
+                title={`${p.label}: ${formatTonnage(p.value)}`}
+              />
+              {labelEachBar && (
+                <span className="text-[12.5px] text-zinc-500 truncate w-full text-center">
+                  {p.label}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {!labelEachBar && (
+        <div className="flex items-center justify-between text-[12.5px] text-zinc-500 mt-1.5 px-1">
+          <span>{points[0].label}</span>
+          <span>{points[points.length - 1].label}</span>
+        </div>
+      )}
     </div>
   )
 }
@@ -595,14 +603,14 @@ function ExerciseChart({ points }: { points: ExercisePoint[] }) {
   if (points.length === 1) {
     return (
       <div className="h-36 flex flex-col items-center justify-center">
-        <p className="text-4xl font-bold text-white tabular-nums">
+        <p className="text-[42px] font-extrabold tracking-tight text-white tabular-nums leading-none">
           {points[0].weight}
           <span className="text-zinc-500 text-xl font-normal"> kg</span>
         </p>
-        <p className="text-xs text-zinc-500 mt-1">
+        <p className="text-sm text-zinc-400 mt-2">
           {points[0].date} · {points[0].reps} reps
         </p>
-        <p className="text-[10px] text-zinc-600 mt-1">
+        <p className="text-[13px] text-zinc-500 mt-1">
           Log one more session to see a trend line
         </p>
       </div>
@@ -613,7 +621,7 @@ function ExerciseChart({ points }: { points: ExercisePoint[] }) {
   const min = Math.min(...points.map((p) => p.weight))
   const range = max - min || 1
 
-  // SVG line chart — viewBox 100×100, we compute point coordinates and
+  // SVG line chart, viewBox 100×100. We compute point coordinates and
   // build a polyline. Padding on both axes so points aren't clipped.
   const PAD_X = 4
   const PAD_Y = 8
@@ -649,7 +657,7 @@ function ExerciseChart({ points }: { points: ExercisePoint[] }) {
           x2={W - PAD_X}
           y1={H - PAD_Y}
           y2={H - PAD_Y}
-          stroke="#3f3f46"
+          stroke="rgba(255,255,255,0.1)"
           strokeWidth="0.3"
         />
         {/* Area fill */}
@@ -671,7 +679,7 @@ function ExerciseChart({ points }: { points: ExercisePoint[] }) {
           </circle>
         ))}
       </svg>
-      <div className="flex items-center justify-between text-[10px] text-zinc-500 mt-1 px-1">
+      <div className="flex items-center justify-between text-[12.5px] text-zinc-500 mt-1.5 px-1">
         <span>{points[0].date}</span>
         <span>{points[points.length - 1].date}</span>
       </div>
@@ -684,13 +692,13 @@ function ExerciseChart({ points }: { points: ExercisePoint[] }) {
 function labelFor(p: Period) {
   switch (p) {
     case 'week':
-      return 'This Week'
+      return 'This week'
     case 'month':
-      return 'This Month'
+      return 'This month'
     case '3months':
-      return 'Last 3 Months'
+      return 'Last 3 months'
     case 'year':
-      return 'This Year'
+      return 'This year'
   }
 }
 

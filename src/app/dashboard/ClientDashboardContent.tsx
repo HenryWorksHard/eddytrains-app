@@ -118,7 +118,7 @@ function Ring({ percent, size = 48, stroke = 5 }: { percent: number; size?: numb
   return (
     <svg width={size} height={size} className="shrink-0 -rotate-90" aria-hidden>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
-      <circle
+      {p > 0 && <circle
         cx={size / 2}
         cy={size / 2}
         r={r}
@@ -127,7 +127,7 @@ function Ring({ percent, size = 48, stroke = 5 }: { percent: number; size?: numb
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={`${(c * p) / 100} ${c}`}
-      />
+      />}
     </svg>
   )
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { ArrowLeft, Plus, Target, Trash2, Check, Loader2, X } from 'lucide-react'
+import { ChevronLeft, Plus, Target, Trash2, CircleCheck, Loader2, X } from 'lucide-react'
 import BottomNav from '../components/BottomNav'
 import GoalsSkeleton from '@/components/skeletons/GoalsSkeleton'
 
@@ -59,37 +59,43 @@ export default function GoalsPage() {
 
   return (
     <div className="min-h-screen pb-nav">
-      <header className="sticky top-0 bg-black/95 backdrop-blur-lg border-b border-zinc-800 z-20">
-        <div className="flex items-center gap-3 px-4 py-4">
-          <Link href="/dashboard" className="p-1.5 -ml-1.5 text-zinc-400 hover:text-white">
-            <ArrowLeft className="w-5 h-5" />
+      <header className="px-4 pt-2">
+        <div className="h-10 flex items-center">
+          <Link
+            href="/dashboard"
+            aria-label="Back"
+            className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-400 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+          >
+            <ChevronLeft className="w-5 h-5" />
           </Link>
-          <h1 className="text-lg font-bold text-white flex-1">Goals</h1>
+        </div>
+        <div className="px-1 pt-2 flex items-center justify-between gap-3">
+          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">Goals</h1>
           <button
             onClick={() => setAdding(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-400 hover:bg-yellow-500 text-black text-xs font-semibold rounded-lg transition-colors"
+            className="h-10 px-4 inline-flex items-center gap-1.5 rounded-full bg-yellow-400 text-black font-semibold text-[15px] active:scale-95 transition-transform"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" strokeWidth={2.4} />
             Add goal
           </button>
         </div>
       </header>
 
-      <main className="px-4 py-4 space-y-6">
+      <main className="px-4 pt-5 pb-4 space-y-8">
         {active.length === 0 && achieved.length === 0 && (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
-            <div className="w-14 h-14 rounded-full bg-yellow-400/10 flex items-center justify-center mx-auto mb-3">
+          <div className="rounded-3xl bg-white/[0.075] p-7 text-center">
+            <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">
               <Target className="w-7 h-7 text-yellow-400" />
             </div>
-            <h2 className="text-white font-semibold mb-1">Set your first goal</h2>
-            <p className="text-zinc-400 text-sm mb-4">
+            <h2 className="text-[17px] font-semibold text-white mb-1">Set your first goal</h2>
+            <p className="text-zinc-400 text-[15px] mb-6">
               A concrete target makes every session matter.
             </p>
             <button
               onClick={() => setAdding(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black text-sm font-semibold rounded-xl"
+              className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-yellow-400 text-black font-semibold active:scale-[0.98] transition-transform"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-5 h-5" />
               Add a goal
             </button>
           </div>
@@ -97,9 +103,10 @@ export default function GoalsPage() {
 
         {active.length > 0 && (
           <section>
-            <h2 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">
-              Active ({active.length})
-            </h2>
+            <div className="flex items-baseline justify-between px-1 mb-3">
+              <h2 className="text-[17px] font-semibold text-white">Active</h2>
+              <span className="text-sm text-zinc-400 tabular-nums">{active.length}</span>
+            </div>
             <div className="space-y-3">
               {active.map((g) => (
                 <GoalCard key={g.id} goal={g} onChange={mutate} />
@@ -110,9 +117,10 @@ export default function GoalsPage() {
 
         {achieved.length > 0 && (
           <section>
-            <h2 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">
-              Achieved ({achieved.length})
-            </h2>
+            <div className="flex items-baseline justify-between px-1 mb-3">
+              <h2 className="text-[17px] font-semibold text-white">Achieved</h2>
+              <span className="text-sm text-zinc-400 tabular-nums">{achieved.length}</span>
+            </div>
             <div className="space-y-3">
               {achieved.map((g) => (
                 <GoalCard key={g.id} goal={g} onChange={mutate} />
@@ -171,37 +179,33 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
       setOptimisticValue(null)
     } catch {
       setOptimisticValue(null)
-      setUpdateError("Couldn't update — try again")
+      setUpdateError("Couldn't update, try again")
     } finally {
       setUpdating(false)
     }
   }
 
   return (
-    <div
-      className={`bg-zinc-900 border rounded-2xl p-4 ${
-        goal.achieved ? 'border-green-500/40' : 'border-zinc-800'
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3 mb-2">
+    <div className="rounded-3xl bg-white/[0.075] p-5">
+      <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex-1 min-w-0">
-          <p className="text-white font-semibold text-sm">{goal.title}</p>
-          <p className="text-zinc-500 text-xs mt-0.5">
+          <p className={`text-[17px] font-semibold leading-snug break-words ${goal.achieved ? 'text-zinc-300' : 'text-white'}`}>{goal.title}</p>
+          <p className="text-zinc-500 text-[13px] mt-0.5">
             {KIND_LABELS[goal.kind].label}
             {goal.metric ? ` · ${goal.metric}` : ''}
             {goal.target_date ? ` · by ${new Date(goal.target_date).toLocaleDateString()}` : ''}
           </p>
         </div>
         {goal.achieved ? (
-          <span className="flex items-center gap-1 px-2 py-1 bg-green-500/20 text-green-400 text-[10px] font-semibold rounded-full flex-shrink-0">
-            <Check className="w-3 h-3" />
+          <span className="flex items-center gap-1.5 text-yellow-400 text-[13.5px] font-medium flex-shrink-0 pt-0.5">
+            <CircleCheck className="w-5 h-5" />
             Achieved
           </span>
         ) : (
           <button
             onClick={handleDelete}
             disabled={updating}
-            className="p-1.5 text-zinc-500 hover:text-red-400 transition-colors flex-shrink-0"
+            className="w-9 h-9 -mr-1.5 -mt-1 rounded-full flex items-center justify-center text-zinc-500 hover:text-red-400 transition-colors flex-shrink-0"
             aria-label="Delete goal"
           >
             {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
@@ -211,18 +215,16 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
 
       {goal.target_value !== null && (
         <div>
-          <div className="flex items-baseline justify-between mb-1">
-            <span className="text-white font-semibold tabular-nums text-sm">
+          <div className="flex items-baseline justify-between mb-2">
+            <span className="text-white font-bold tabular-nums text-[19px]">
               {displayValue}
-              <span className="text-zinc-500 font-normal"> / {goal.target_value}</span>
+              <span className="text-zinc-500 font-normal text-[15px]"> / {goal.target_value}</span>
             </span>
-            {pct !== null && <span className="text-xs text-zinc-500 tabular-nums">{pct}%</span>}
+            {pct !== null && <span className="text-[13px] text-zinc-400 tabular-nums">{pct}%</span>}
           </div>
-          <div className="h-2 bg-zinc-800 rounded-full overflow-hidden">
+          <div className="h-[6px] bg-white/10 rounded-full overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${
-                goal.achieved ? 'bg-green-500' : 'bg-yellow-400'
-              }`}
+              className="h-full rounded-full bg-yellow-400 transition-all"
               style={{ width: `${pct ?? 0}%` }}
             />
           </div>
@@ -231,7 +233,7 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
 
       {/* Manual-update input for custom / body_weight goals */}
       {!goal.achieved && (goal.kind === 'custom' || goal.kind === 'body_weight') && (
-        <div className="mt-3">
+        <div className="mt-4">
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -239,18 +241,18 @@ function GoalCard({ goal, onChange }: { goal: Goal; onChange: () => void }) {
               value={customValue}
               onChange={(e) => setCustomValue(e.target.value)}
               placeholder={`Current (${displayValue})`}
-              className="flex-1 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white text-sm placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-yellow-400"
+              className="flex-1 min-w-0 h-12 px-4 bg-white/10 rounded-2xl text-white text-base placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
             />
             <button
               onClick={handleCustomUpdate}
               disabled={updating || customValue === ''}
-              className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg disabled:opacity-50"
+              className="h-12 px-5 rounded-full bg-white/10 text-white font-semibold text-[15px] active:scale-95 transition-transform disabled:opacity-50"
             >
               Update
             </button>
           </div>
           {updateError && (
-            <p className="mt-2 text-xs text-red-400">{updateError}</p>
+            <p className="mt-2 text-[13px] text-red-400">{updateError}</p>
           )}
         </div>
       )}
@@ -287,63 +289,70 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
     }
   }
 
+  const label = 'block text-[13.5px] font-medium text-zinc-400 mb-2'
+  const field =
+    'w-full h-12 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400'
+
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center px-4 py-6 overflow-y-auto">
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center">
       <form
         onSubmit={handleSave}
-        className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4"
+        className="w-full max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-y-auto bg-white/[0.075] rounded-t-3xl px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] space-y-5"
       >
+        <div className="flex justify-center">
+          <div className="w-10 h-1 bg-white/20 rounded-full" />
+        </div>
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">New goal</h2>
-          <button type="button" onClick={onClose} className="text-zinc-400 hover:text-white">
+          <h2 className="text-[17px] font-semibold text-white">New goal</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-2 -mr-2 text-zinc-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-zinc-400 mb-1.5">Kind</label>
+          <label className={label}>Kind</label>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(KIND_LABELS) as Goal['kind'][]).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKind(k)}
-                className={`py-2 px-3 rounded-lg text-xs font-medium border transition-colors ${
+                className={`h-11 px-3 rounded-full text-[14px] font-medium transition-colors ${
                   kind === k
-                    ? 'bg-yellow-400 text-black border-yellow-400'
-                    : 'bg-zinc-800 text-white border-zinc-700 hover:bg-zinc-700'
+                    ? 'bg-yellow-400 text-black'
+                    : 'bg-white/10 text-white hover:bg-white/15'
                 }`}
               >
                 {KIND_LABELS[k].label}
               </button>
             ))}
           </div>
-          <p className="text-xs text-zinc-500 mt-1.5">{KIND_LABELS[kind].desc}</p>
+          <p className="text-[13px] text-zinc-500 mt-2">{KIND_LABELS[kind].desc}</p>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-zinc-400 mb-1.5">Title</label>
+          <label className={label}>Title</label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="e.g. Squat 200kg by December"
-            className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-yellow-400"
+            className={field}
           />
         </div>
 
         {kind === 'lift' && (
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">Exercise</label>
+            <label className={label}>Exercise</label>
             <input
               type="text"
               value={metric}
               onChange={(e) => setMetric(e.target.value)}
               placeholder={KIND_LABELS.lift.placeholder}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-yellow-400"
+              className={field}
             />
-            <p className="text-xs text-zinc-500 mt-1">
+            <p className="text-[13px] text-zinc-500 mt-2">
               Matches your tested 1RM for this exercise. Update 1RMs at
               <Link href="/1rm-tracking" className="text-yellow-400 underline ml-1">
                 /1rm-tracking
@@ -355,7 +364,7 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+            <label className={label}>
               Target {kind === 'lift' ? '(kg)' : kind === 'workouts' ? '(count)' : ''}
             </label>
             <input
@@ -364,32 +373,32 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
               value={targetValue}
               onChange={(e) => setTargetValue(e.target.value)}
               placeholder="200"
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-yellow-400"
+              className={field}
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-zinc-400 mb-1.5">By (optional)</label>
+            <label className={label}>By (optional)</label>
             <input
               type="date"
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-1 focus:ring-yellow-400"
+              className={`${field} [color-scheme:dark]`}
             />
           </div>
         </div>
 
-        <div className="flex gap-2 pt-2">
+        <div className="flex gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg"
+            className="flex-1 h-14 rounded-full bg-white/10 hover:bg-white/15 text-white font-semibold text-[17px] transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving || !title}
-            className="flex-1 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black text-sm font-semibold rounded-lg disabled:opacity-50"
+            className="flex-1 h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] active:scale-[0.98] transition-transform disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Add goal'}
           </button>

@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
+import { Dumbbell } from 'lucide-react'
 import BottomNav from '../components/BottomNav'
 import PageHeader from '../components/PageHeader'
 import ClientProgramsContent from './ClientProgramsContent'
@@ -38,13 +39,13 @@ export default function ClientPrograms() {
     return (
       <div className="min-h-screen pb-nav">
         <PageHeader title="Programs" />
-        <main className="px-6 py-6">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
-            <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-2xl font-bold text-zinc-600">?</span>
+        <main className="px-4 pt-5 pb-4">
+          <div className="rounded-3xl bg-white/[0.075] p-7 text-center">
+            <div className="w-14 h-14 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Dumbbell className="w-7 h-7 text-yellow-400" />
             </div>
-            <h3 className="text-white font-semibold text-lg mb-2">No Active Program</h3>
-            <p className="text-zinc-400">Your coach will assign your next program soon.</p>
+            <h3 className="text-[17px] font-semibold text-white mb-1">No active program</h3>
+            <p className="text-zinc-400 text-[15px]">Your coach will assign your next program soon.</p>
           </div>
         </main>
         <BottomNav />
@@ -55,7 +56,7 @@ export default function ClientPrograms() {
   return (
     <div className="min-h-screen pb-nav">
       <PageHeader title="Programs" />
-      <main className="px-6 py-6">
+      <main className="px-4 pt-5 pb-4">
         <ClientProgramsContent 
           clientPrograms={data.clientPrograms}
           programWorkoutsMap={data.programWorkoutsMap}

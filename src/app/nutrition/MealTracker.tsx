@@ -762,7 +762,7 @@ function CalorieRing({ percent, children }: { percent: number; children: React.R
     <div className="relative mx-auto" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
-        <circle
+        {p > 0 && <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -771,7 +771,7 @@ function CalorieRing({ percent, children }: { percent: number; children: React.R
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${(c * p) / 100} ${c}`}
-        />
+        />}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
     </div>

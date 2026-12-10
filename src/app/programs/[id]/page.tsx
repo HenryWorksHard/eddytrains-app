@@ -3,6 +3,7 @@ import { createClient } from '../../lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import BottomNav from '../../components/BottomNav'
 import Link from 'next/link'
+import { ChevronLeft, Layers } from 'lucide-react'
 import { entitlementOrFilter } from '@/app/lib/entitlements'
 
 // Force dynamic rendering - no caching
@@ -123,13 +124,13 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
 
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-  const renderExercise = (exercise: WorkoutExercise, isSuperset: boolean = false) => (
-    <div key={exercise.id} className={`p-4 ${isSuperset ? '' : ''}`}>
-      <h3 className={`font-medium ${isSuperset ? 'text-yellow-400' : 'text-white'}`}>
+  const renderExercise = (exercise: WorkoutExercise) => (
+    <div key={exercise.id} className="px-5 py-4">
+      <h3 className="text-[15px] font-semibold text-white break-words">
         {exercise.exercise_name}
       </h3>
       {exercise.notes && (
-        <p className="text-zinc-400 text-sm mt-2 italic">{exercise.notes}</p>
+        <p className="text-zinc-400 text-sm mt-1.5 italic">{exercise.notes}</p>
       )}
       
       {/* Sets */}
@@ -139,11 +140,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
             .sort((a, b) => a.set_number - b.set_number)
             .map((set) => (
             <div key={set.id} className="flex items-center gap-3 text-sm">
-              <span className={`w-6 h-6 rounded flex items-center justify-center text-xs ${
-                isSuperset 
-                  ? 'bg-yellow-400/20 text-yellow-400' 
-                  : 'bg-zinc-800 text-zinc-400'
-              }`}>
+              <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-[13px] text-zinc-400 tabular-nums shrink-0">
                 {set.set_number}
               </span>
               <span className="text-white">{set.reps} reps</span>
@@ -152,11 +149,11 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
                  set.intensity_type === 'rir' ? `${set.intensity_value} RIR` :
                  set.intensity_type === 'rpe' ? `RPE ${set.intensity_value}` : 
                  set.intensity_type === 'time' ? `${set.intensity_value}s` :
-                 set.intensity_type === 'failure' ? 'To Failure' :
+                 set.intensity_type === 'failure' ? 'To failure' :
                  set.intensity_value}
               </span>
               {set.rest_bracket && (
-                <span className="text-zinc-600 text-xs">{set.rest_bracket}s rest</span>
+                <span className="text-zinc-500 text-[13px]">{set.rest_bracket}s rest</span>
               )}
             </div>
           ))}
@@ -167,98 +164,92 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="min-h-screen pb-nav">
-      {/* Header */}
-      <header className="bg-black border-b border-zinc-800">
-        <div className="px-6 py-4">
-          <Link href="/programs" className="text-yellow-400 text-sm font-medium mb-2 inline-flex items-center gap-1">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back
+      {/* Header: round back button, then the title. No bar behind it. */}
+      <header className="px-4 pt-2">
+        <div className="h-10 flex items-center">
+          <Link
+            href="/programs"
+            aria-label="Back"
+            className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-400 flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+          >
+            <ChevronLeft className="w-5 h-5" />
           </Link>
         </div>
-        <div className="px-6 pb-6">
-          <h1 className="text-2xl font-bold text-white">{program?.name || 'Program'}</h1>
+        <div className="px-1 pt-2">
+          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight break-words">{program?.name || 'Program'}</h1>
           {program?.description && (
-            <p className="text-zinc-400 mt-2 text-sm">{program.description}</p>
+            <p className="text-zinc-400 mt-2 text-[15px]">{program.description}</p>
           )}
-          <div className="flex gap-2 mt-3">
+          <div className="flex flex-wrap gap-2 mt-3">
             {program?.category && (
-              <span className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded-lg capitalize">
+              <span className="h-7 px-3 inline-flex items-center rounded-full bg-white/10 text-zinc-300 text-[13px] capitalize">
                 {program.category}
               </span>
             )}
             {program?.difficulty && (
-              <span className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded-lg capitalize">
+              <span className="h-7 px-3 inline-flex items-center rounded-full bg-white/10 text-zinc-300 text-[13px] capitalize">
                 {program.difficulty}
               </span>
             )}
             {program?.duration_weeks && (
-              <span className="px-2 py-1 bg-zinc-800 text-zinc-300 text-xs rounded-lg">
+              <span className="h-7 px-3 inline-flex items-center rounded-full bg-white/10 text-zinc-300 text-[13px]">
                 {program.duration_weeks} weeks
               </span>
             )}
           </div>
           {clientProgram.phase_name && (
-            <div className="mt-3 px-3 py-2 bg-yellow-400/10 border border-yellow-400/20 rounded-lg">
-              <p className="text-yellow-400 text-sm font-medium">{clientProgram.phase_name}</p>
-            </div>
+            <p className="mt-3 text-yellow-400 text-sm font-medium">{clientProgram.phase_name}</p>
           )}
         </div>
       </header>
 
-      <main className="px-6 py-6 space-y-6">
+      <main className="px-4 pt-6 pb-4 space-y-4">
         {/* Workouts */}
         {workouts && workouts.length > 0 ? (
           workouts.map((workout) => {
             const exerciseGroups = groupExercises(workout.workout_exercises as WorkoutExercise[] || [])
             
             return (
-              <div key={workout.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-                {/* Workout Header */}
-                <div className="p-4 border-b border-zinc-800">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-white">{workout.name}</h2>
+              <div key={workout.id} className="rounded-3xl bg-white/[0.075] overflow-hidden">
+                {/* Workout header */}
+                <div className="px-5 pt-5 pb-4 border-b border-white/10">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="text-[17px] font-semibold text-white break-words min-w-0">{workout.name}</h2>
                     {workout.day_of_week !== null && (
-                      <span className="text-yellow-400 text-sm">
+                      <span className="text-zinc-400 text-sm shrink-0">
                         {dayNames[workout.day_of_week]}
                       </span>
                     )}
                   </div>
                   {workout.notes && (
-                    <div className="mt-2 p-3 bg-zinc-800/50 rounded-lg border border-zinc-700">
-                      <p className="text-zinc-400 text-sm">{workout.notes}</p>
+                    <div className="mt-3 px-4 py-3 bg-white/10 rounded-2xl">
+                      <p className="text-zinc-300 text-sm">{workout.notes}</p>
                     </div>
                   )}
                 </div>
 
-                {/* Exercises - grouped by superset */}
-                <div className="divide-y divide-zinc-800/50">
-                  {exerciseGroups.map((group, groupIndex) => {
+                {/* Exercises, grouped by superset */}
+                <div className="divide-y divide-white/10">
+                  {exerciseGroups.map((group) => {
                     if (group.type === 'superset') {
                       return (
-                        <div 
-                          key={group.supersetGroup} 
-                          className="bg-yellow-400/5 border-l-4 border-yellow-400"
-                        >
-                          {/* Superset Header */}
-                          <div className="px-4 py-2 bg-yellow-400/10 flex items-center gap-2">
-                            <svg className="w-4 h-4 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                            </svg>
-                            <span className="text-sm font-medium text-yellow-400">
+                        <div key={group.supersetGroup}>
+                          {/* Superset header */}
+                          <div className="px-5 pt-4 -mb-2 flex items-center gap-2">
+                            <Layers className="w-4 h-4 text-yellow-400" />
+                            <span className="text-[13.5px] font-medium text-yellow-400">
                               Superset
                             </span>
                           </div>
                           
-                          {/* Superset Exercises */}
-                          <div className="divide-y divide-yellow-400/10">
-                            {group.exercises.map((exercise) => renderExercise(exercise, true))}
+                          {/* Superset exercises */}
+                          <div className="divide-y divide-white/10">
+                            {group.exercises.map((exercise) => renderExercise(exercise))}
                           </div>
                         </div>
                       )
                     } else {
-                      return renderExercise(group.exercises[0], false)
+                      return renderExercise(group.exercises[0])
                     }
                   })}
                 </div>
@@ -266,7 +257,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
             )
           })
         ) : (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center">
+          <div className="rounded-3xl bg-white/[0.075] p-6 text-center">
             <p className="text-zinc-400">No workouts in this program yet.</p>
           </div>
         )}
