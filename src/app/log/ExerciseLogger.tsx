@@ -293,6 +293,9 @@ export default function ExerciseLogger({
   // write the same values to the new date.
   const flushedRef = useRef<{ weight: string; reps: string } | null>(null)
   const openSetRef = useRef<number | null>(null)
+  // The date the open set was opened on. A save after the page moved to
+  // another date would land on the wrong day, so it's skipped.
+  const openDateRef = useRef(scheduledDate)
   const unflushed = () => {
     const f = flushedRef.current
     const d = draftRef.current
@@ -301,12 +304,13 @@ export default function ExerciseLogger({
 
   useEffect(() => {
     const prev = openSetRef.current
-    if (prev !== null && prev !== editingSetNumber && !handledRef.current && unflushed()) {
+    if (prev !== null && prev !== editingSetNumber && !handledRef.current && unflushed() && openDateRef.current === scheduledDate) {
       void commitRef.current(prev, draftRef.current)
     }
     handledRef.current = false
     flushedRef.current = null
     openSetRef.current = editingSetNumber
+    openDateRef.current = scheduledDate
     if (editingSetNumber === null) {
       registerFlush?.(null)
       return

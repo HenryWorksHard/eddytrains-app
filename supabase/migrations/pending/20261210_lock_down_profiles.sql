@@ -10,6 +10,10 @@
 -- of an organisation could update or delete ANY profile in it (a client
 -- could delete their trainer's profile), and insert a profile into it.
 --
+-- Known, accepted: a user can still set their own password_changed, because
+-- update-password sets it from the browser. That only lets someone skip a
+-- forced password change on their own account.
+--
 -- WHAT THE APP ACTUALLY NEEDS from a user's own session (checked in code):
 --   browser:  profile_picture_url (Profile), goals / presenting_condition /
 --             medical_history (Profile, and a trainer on users/[id]),
@@ -23,8 +27,9 @@
 -- THE FIX
 --   1. A trigger: a user session may only change the columns above; any
 --      other column must stay as it was. Service role and super admins pass.
---   2. UPDATE: own row, or a client in your org if you are trainer-side
---      staff, or super admin. WITH CHECK mirrors USING.
+--   2. UPDATE: own row, or a CLIENT in your org if you are trainer-side
+--      staff (not other staff: a trainer can't touch an admin's row), or
+--      super admin. WITH CHECK mirrors USING.
 --   3. INSERT and DELETE: super admin only (the app does both with the
 --      service role).
 --
@@ -60,7 +65,7 @@ as $$
 declare
   editable constant text[] := array[
     'profile_picture_url', 'goals', 'presenting_condition', 'medical_history',
-    'password_changed', 'must_change_password', 'timezone', 'updated_at'
+    'password_changed', 'timezone', 'updated_at'
   ];
 begin
   if current_user <> 'authenticated' or public.is_super_admin() then
@@ -86,12 +91,12 @@ create policy profiles_update on public.profiles
   using (
     (select public.is_super_admin())
     or id = (select auth.uid())
-    or (organization_id = (select public.get_user_org_id()) and (select public.is_org_staff()))
+    or (role = 'client' and organization_id = (select public.get_user_org_id()) and (select public.is_org_staff()))
   )
   with check (
     (select public.is_super_admin())
     or id = (select auth.uid())
-    or (organization_id = (select public.get_user_org_id()) and (select public.is_org_staff()))
+    or (role = 'client' and organization_id = (select public.get_user_org_id()) and (select public.is_org_staff()))
   );
 
 -- 3. Inserts and deletes: the server does these with the service role.

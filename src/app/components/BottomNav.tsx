@@ -16,11 +16,18 @@ type DashboardData = {
 // The Workout tab goes straight to today's session when Home has already
 // loaded it (the same one Home's Start button opens: the next one not done,
 // else the first). That skips /workout/today, which has to look the workout
-// up from the phone before it can open it. Read from Home's cache only: no
-// request is made here, and finishing a workout refreshes that cache.
+// up from the phone before it can open it. Reads Home's cache; it only
+// fetches when finishing a workout asks for that cache to be refreshed.
+const dashboardFetcher = (url: string) =>
+  fetch(url).then((r) => (r.ok ? (r.json() as Promise<DashboardData>) : Promise.reject(new Error(String(r.status)))))
+
 function useTodayWorkoutHref(mounted: boolean) {
   const key = mounted ? `/api/dashboard?today=${formatDateToString(new Date())}` : null
-  const { data } = useSWR<DashboardData>(key, null, {
+  // Never fetches by itself (the options below). The fetcher is there so
+  // that when finishing a workout refreshes this key and this is the only
+  // hook on it (the workout page), the refresh actually happens and the tab
+  // moves on to the next session.
+  const { data } = useSWR<DashboardData>(key, dashboardFetcher, {
     revalidateOnMount: false,
     revalidateIfStale: false,
     revalidateOnFocus: false,

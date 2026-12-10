@@ -346,8 +346,9 @@ because those two tables have no link to the profile.
 
 The fix uses the same order as the trainer-side "delete client", which
 works: history and programs, then the profile (which cascades to everything
-else, meals included), then the login. A trainer who still has clients gets
-a message to email support instead of a half-finished delete. It's in PR #70
+else, meals included), then the login. It deletes client accounts only:
+coach and admin accounts are referenced from too many places to remove
+safely here, so they get a message to email support instead. It's in PR #70
 (server-only, can ship now) and in PR #69.
 
 ---

@@ -57,14 +57,17 @@ export function useSignedUrls(
   // Links expire (an hour). A page left open re-signs shortly before they do,
   // so tiles, the viewer and Share keep working.
   useEffect(() => {
+    // Only links that signed: one that can't be (a deleted photo) waits for
+    // the next real refresh instead of being retried every half minute.
     const times = (key ? key.split('\n') : [])
-      .map((u) => cache.get(cacheKey(bucket, u))?.expiresAt)
-      .filter((t): t is number => typeof t === 'number')
+      .map((u) => cache.get(cacheKey(bucket, u)))
+      .filter((h): h is { url: string; expiresAt: number } => !!h?.url)
+      .map((h) => h.expiresAt)
     if (times.length === 0) return
     const wait = Math.max(5_000, Math.min(...times) - REFRESH_MARGIN_MS - Date.now() + 1_000)
     const t = setTimeout(() => setRefresh((r) => r + 1), wait)
     return () => clearTimeout(t)
-  }, [bucket, key, version])
+  }, [bucket, key, version, refresh])
 
   return useCallback(
     (url: string | null | undefined) => {

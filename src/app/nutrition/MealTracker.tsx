@@ -124,6 +124,8 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     return c && Array.isArray(c.logs) && Array.isArray(c.saved) ? c : null
   })
   const [day, setDay] = useState(localDay)
+  const dayRef = useRef(day)
+  dayRef.current = day
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(cached ? 'ready' : 'loading')
   const [logs, setLogs] = useState<MealLog[]>(cached?.logs ?? [])
   const [saved, setSaved] = useState<SavedMeal[]>(cached?.saved ?? [])
@@ -183,7 +185,11 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
       const today = localDay()
-      setDay((d) => (d === today ? d : today))
+      if (dayRef.current === today) return
+      // Loading first, so yesterday's meals are never written back to Home's
+      // cache under today's date while today's are fetched.
+      setStatus('loading')
+      setDay(today)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
