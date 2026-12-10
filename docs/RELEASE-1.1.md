@@ -36,9 +36,8 @@ The update has two halves:
 
 **Now, recommended, both independent of Apple:**
 
-- **Apply the profiles lockdown** (`supabase/migrations/pending/20261210_lock_down_profiles.sql`).
-  Any signed-in user can currently make themselves super admin. Details in
-  "Security" below. Database only, takes effect at once, rollback included.
+- ~~Apply the profiles lockdown.~~ **Done 10 Dec**, on Louis's go. Details in
+  "Security" below.
 - **Merge PR #70.** Delete my account fails for every client today (details
   below). It's server-only, so it can go live during the 1.0 review without
   changing anything the reviewer sees, except that deletion works if they
@@ -311,7 +310,7 @@ Account deletion is available in-app under Profile > Danger zone > Delete my acc
 
 ---
 
-## Security: profiles lockdown (not applied, needs your go)
+## Security: profiles lockdown (APPLIED 10 Dec 2026)
 
 Found by the independent review in this audit, confirmed against the live
 database. It predates 1.1 and is live now.
@@ -324,7 +323,10 @@ database. It predates 1.1 and is live now.
 - Any member of an organisation can update or delete any profile in it
   (a client could delete their trainer's profile), or insert one.
 
-The fix (`supabase/migrations/pending/20261210_lock_down_profiles.sql`):
+The fix (`supabase/migrations/20261210_lock_down_profiles.sql`, applied to
+production 10 Dec; verified: rules and trigger live, a real client save of
+My info still works, no rejected writes in the logs; only one super admin
+exists, unchanged since February, so nothing suggests it was used):
 a user's own session may only change the fields the app actually edits from
 the browser (photo, goals, condition notes, password-changed flag,
 timezone); only trainer-side staff can edit other profiles in their org;
