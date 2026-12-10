@@ -61,6 +61,11 @@ interface SetLog {
   is_skipped?: boolean
 }
 
+// No value and not skipped: what an undone skip or cardio completion leaves.
+function isEmptySetLog(log: SetLog): boolean {
+  return log.weight_kg == null && log.reps_completed == null && log.steps_completed == null && log.is_skipped !== true
+}
+
 interface PreviousSetLog {
   exercise_id: string
   set_number: number
@@ -281,8 +286,23 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
               swapMap.set(s.exercise_id, { exerciseId: s.exercise_id, newName: s.swapped_exercise_name, isCustom: false })
             }
           })
-          setSetLogs(logMap)
-          pendingLogsRef.current = logMap
+          // These rows are in the database, so an undo on any of them has to
+          // be written back (see the save filter).
+          logMap.forEach((_, key) => persistedKeysRef.current.add(key))
+          // Merge, don't replace: a set logged on this screen before the
+          // restore landed must survive it, so entries made this session win.
+          // The exception is an empty entry (an undo with nothing left in
+          // it), which must not wipe values that were saved earlier.
+          const mergeRestored = (current: Map<string, SetLog>) => {
+            const merged = new Map(logMap)
+            current.forEach((entry, key) => {
+              if (logMap.has(key) && isEmptySetLog(entry)) return
+              merged.set(key, entry)
+            })
+            return merged
+          }
+          setSetLogs(prev => mergeRestored(prev))
+          pendingLogsRef.current = mergeRestored(pendingLogsRef.current)
           if (swapMap.size > 0) {
             setSwappedExercises(swapMap)
           }
@@ -497,6 +517,12 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
   // otherwise every Complete burned the full 5s timeout + dozens of
   // redundant upserts + reported timed_out on 100% of completions.
   const hasUnsavedRef = useRef(false)
+  // Keys ("exerciseId-setNumber") of set_logs rows that are, or may be, in
+  // the database: restored on load, or sent in an upsert. An empty row is
+  // only written for these, so "Undo skip" and cardio "Undo" overwrite the
+  // saved skip or completion instead of it coming back on reload, while a
+  // set that was never saved still never gets an empty row.
+  const persistedKeysRef = useRef<Set<string>>(new Set())
   const workoutLogIdRef = useRef<string | null>(null)
   const swappedExercisesRef = useRef<Map<string, SwappedExercise>>(new Map())
   
@@ -828,12 +854,19 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       // skip purely-empty rows so we don't insert blanks. Audit fix
       // (2026-08-23): steps_completed is now persisted — previously
       // steps-based exercises were silently dropped by this filter.
+      // An empty row IS sent when that row is already in the database: it
+      // is an undo (Undo skip, cardio Undo), and dropping it left the old
+      // is_skipped=true / reps_completed=1 in place, so the set came back
+      // skipped or done after a reload. Written as nulls + is_skipped=false,
+      // the same shape a per-set skip row already has, which every set_logs
+      // reader either filters out (weight/reps not null) or already handles.
       const logsToSave = Array.from(logsToProcess.values())
         .filter(log =>
           log.weight_kg !== null ||
           log.reps_completed !== null ||
           (log.steps_completed !== null && log.steps_completed !== undefined) ||
-          log.is_skipped === true
+          log.is_skipped === true ||
+          persistedKeysRef.current.has(`${log.exercise_id}-${log.set_number}`)
         )
         .map(log => {
           // Check if this exercise was swapped
@@ -891,6 +924,10 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         // saved set for the workout was gone. Removed 2026-06-29 as part
         // of the Halley fix. The upsert is the only path now; on error we
         // surface to the user via saveError so they can retry.
+        // Mark these rows as possibly in the database before the call: if
+        // the write lands but the response is lost, a later undo still has
+        // to overwrite it.
+        logsToSave.forEach(l => persistedKeysRef.current.add(`${l.exercise_id}-${l.set_number}`))
         const { data: upsertResult, error: setError } = await supabase
           .from('set_logs')
           .upsert(logsToSave, {

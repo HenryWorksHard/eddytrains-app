@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../lib/supabase/client'
 import BottomNav from '../../components/BottomNav'
+import CmpdLoader from '@/components/CmpdLoader'
 import { entitlementOrFilter } from '@/app/lib/entitlements'
 
 export default function TodayWorkoutPage() {
@@ -67,36 +68,11 @@ export default function TodayWorkoutPage() {
     findTodayWorkout()
   }, [router])
 
-  // Show loading skeleton immediately. Transparent so the page backdrop
-  // shows through; matches the workout screen's header and cards.
+  // While today's workout is looked up, show the CMPD loader like every
+  // other longer load; the tab bar stays so the screen isn't a dead end.
   return (
     <div className="min-h-screen pb-nav">
-      <header className="px-5 pt-4 animate-pulse">
-        <div className="flex items-center justify-between">
-          <div className="w-[38px] h-[38px] rounded-full bg-white/10"></div>
-          <div className="h-4 w-28 bg-white/10 rounded-full"></div>
-          <div className="w-[38px]"></div>
-        </div>
-        <div className="flex gap-[5px] mt-4">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="flex-1 h-[5px] rounded-full bg-white/10"></div>
-          ))}
-        </div>
-        <div className="mt-5 space-y-2">
-          <div className="h-3.5 bg-white/10 rounded-full w-32"></div>
-          <div className="h-5 bg-white/10 rounded-full w-52"></div>
-        </div>
-      </header>
-
-      <main className="px-4 pt-5 animate-pulse">
-        <div className="space-y-2.5">
-          <div className="h-64 bg-white/[0.075] rounded-3xl"></div>
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-14 bg-white/[0.075] rounded-3xl"></div>
-          ))}
-        </div>
-      </main>
-
+      <CmpdLoader />
       <BottomNav />
     </div>
   )

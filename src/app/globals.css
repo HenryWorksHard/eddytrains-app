@@ -229,18 +229,30 @@ html, body {
   overflow-x: hidden;
 }
 
-/* Aurora backdrop (Dec 2026 redesign). Pages are transparent and html
-   carries the look: black, with soft blurred patches of CMPD yellow (top left,
-   bottom left) and warm orange (right). html doesn't scroll (body does), so the
-   light stays put while content and the see-through cards move over it.
-   Light mode (admin only) keeps its own flat background. */
+/* Aurora backdrop (Dec 2026 redesign). Pages are transparent; the look is a
+   fixed layer behind everything: black, with soft blurred patches of CMPD
+   yellow (top left, bottom left) and warm orange (right). It sits on a fixed
+   html::before rather than on html's own background because in the iOS app
+   the html box stops short of the bottom of the screen (the web view's content
+   inset), which left a hard-edged black band behind the tab bar. A fixed layer
+   covers the whole screen and stays put while content scrolls over it. It
+   must hang off html, not body: body is the scroll container, and WebKit drew
+   a fixed body::before over the page content. Light mode (admin only) keeps its own flat background. */
 html:not(.light-mode) {
   background-color: #000 !important;
+}
+
+html:not(.light-mode)::before {
+  content: '';
+  position: fixed;
+  inset: -8vh 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
-    radial-gradient(95% 48% at 0% 0%, rgba(250, 204, 21, 0.34), rgba(250, 204, 21, 0.14) 40%, rgba(250, 204, 21, 0.04) 65%, transparent 85%),
-    radial-gradient(80% 42% at 108% 52%, rgba(255, 112, 40, 0.28), rgba(255, 112, 40, 0.10) 45%, transparent 80%),
-    radial-gradient(90% 34% at 0% 104%, rgba(250, 204, 21, 0.18), rgba(250, 204, 21, 0.05) 50%, transparent 80%) !important;
-  background-repeat: no-repeat !important;
+    radial-gradient(95% 44% at 0% 8%, rgba(250, 204, 21, 0.34), rgba(250, 204, 21, 0.14) 40%, rgba(250, 204, 21, 0.04) 65%, transparent 85%),
+    radial-gradient(80% 38% at 108% 52%, rgba(255, 112, 40, 0.28), rgba(255, 112, 40, 0.10) 45%, transparent 80%),
+    radial-gradient(90% 30% at 0% 96%, rgba(250, 204, 21, 0.18), rgba(250, 204, 21, 0.05) 50%, transparent 80%);
+  background-repeat: no-repeat;
 }
 
 html:not(.light-mode) body {
@@ -323,6 +335,30 @@ body {
   body {
     padding-top: max(env(safe-area-inset-top, 0px), 2.75rem);
   }
+}
+
+/* CMPD loader (src/components/CmpdLoader.tsx). Fades in after 150ms so quick
+   loads never flash it; the yellow line fills fast, then eases towards the
+   end and holds just short of full until the page is ready. */
+@keyframes cmpd-loader-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes cmpd-loader-fill {
+  0% { transform: scaleX(0); }
+  30% { transform: scaleX(0.55); }
+  65% { transform: scaleX(0.84); }
+  100% { transform: scaleX(0.96); }
+}
+.cmpd-loader {
+  animation: cmpd-loader-in 200ms ease-out 150ms both;
+}
+.cmpd-loader-fill {
+  transform-origin: left center;
+  animation: cmpd-loader-fill 3.2s cubic-bezier(0.25, 0.8, 0.3, 1) 150ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmpd-loader-fill { animation: none; transform: scaleX(0.6); }
 }
 
 /* Something that floats at the top of the screen, level with the first line
@@ -803,4 +839,5 @@ a[role="button"]:active,
   background: linear-gradient(90deg, #e4e4e7 0%, #d4d4d8 50%, #e4e4e7 100%);
   background-size: 200% 100%;
 }
+
 

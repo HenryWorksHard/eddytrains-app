@@ -10,6 +10,7 @@ import PRCelebration from '../../components/PRCelebration'
 import { estimateOneRm } from '../../lib/tonnage'
 import { hapticImpact, hapticNotify } from '@/lib/native'
 import { isCardioExercise as isCardioExerciseFor, isSetLogged, isStepsExerciseName } from './exerciseStatus'
+import { useUnloggedDrafts } from './WorkoutProgress'
 
 interface ExerciseSet {
   set_number: number
@@ -109,6 +110,16 @@ interface SetDraft {
   steps: string
 }
 
+// The boxes the client actually typed in for one set. A box not in here
+// shows the prefill instead (dimmed), so an untouched set never looks entered.
+type DraftField = 'weight' | 'reps' | 'steps'
+type DraftEdits = Partial<Record<DraftField, string>>
+
+// No value and not skipped: what an undone skip or cardio completion leaves.
+function isEmptyLog(log: SetLog): boolean {
+  return log.weight_kg == null && log.reps_completed == null && log.steps_completed == null && log.is_skipped !== true
+}
+
 // Empty weight is allowed (bodyweight). Returns value null for empty.
 function parseWeight(raw: string): { value: number | null; valid: boolean } {
   const t = raw.trim()
@@ -149,6 +160,7 @@ function EntryBox({
   label,
   inputMode,
   enterKeyHint,
+  dimmed,
   onChange,
   onEnter,
 }: {
@@ -158,6 +170,9 @@ function EntryBox({
   label: string
   inputMode: 'decimal' | 'numeric'
   enterKeyHint: 'next' | 'done'
+  // A prefilled value nobody has typed over yet: drawn like a placeholder
+  // so it doesn't read as entered.
+  dimmed: boolean
   onChange: (value: string) => void
   onEnter: () => void
 }) {
@@ -183,7 +198,7 @@ function EntryBox({
             onEnter()
           }
         }}
-        className="w-full min-w-0 bg-transparent text-[28px] font-bold tracking-[-0.01em] tabular-nums text-white placeholder:text-zinc-600 outline-none"
+        className={`w-full min-w-0 bg-transparent text-[28px] font-bold tracking-[-0.01em] tabular-nums placeholder:text-zinc-600 outline-none ${dimmed ? 'text-zinc-500' : 'text-white'}`}
       />
       <span className="text-[15px] text-zinc-400 shrink-0">{unit}</span>
     </label>
@@ -508,6 +523,7 @@ function SkipExerciseModal({
 function ExerciseCardInner({
   exerciseId,
   exerciseName,
+  index,
   sets,
   notes,
   supersetGroup,
@@ -571,10 +587,16 @@ function ExerciseCardInner({
   const [clientId, setClientId] = useState<string | null>(null)
   const [muscleGroup, setMuscleGroup] = useState<string>('other')
   // Typed set entry. editingSet is a set the client tapped on purpose (to fix
-  // a logged one, or jump ahead); null means "the next open set". draft holds
-  // what is typed in the boxes for one set; null means "use the prefill".
+  // a logged one, or jump ahead); null means "the next open set". drafts
+  // holds what was typed, per set number, and only the boxes actually typed
+  // in. It is kept when another set is tapped, so going back to a set shows
+  // what was typed there; only Log, Cancel or a skip clear it.
   const [editingSet, setEditingSet] = useState<number | null>(null)
-  const [draft, setDraft] = useState<SetDraft | null>(null)
+  const [drafts, setDrafts] = useState<Map<number, DraftEdits>>(() => new Map())
+  // Values a set had when "Skip set" was tapped on it, so "Undo skip" can put
+  // them back instead of leaving the set empty.
+  const preSkipLogsRef = useRef<Map<number, SetLog>>(new Map())
+  const unloggedDraftRegistry = useUnloggedDrafts()
   const entryRef = useRef<HTMLDivElement>(null)
   const weightInputRef = useRef<HTMLInputElement>(null)
   const repsInputRef = useRef<HTMLInputElement>(null)
@@ -617,6 +639,20 @@ function ExerciseCardInner({
       const m = new Map<number, SetLog>()
       existingLogs.forEach(l => m.set(l.set_number, l))
       setLocalLogs(m)
+    } else if (existingLogs && seededRef.current) {
+      // Already seeded, usually by a set logged here before the saved
+      // session finished loading. Pick up the saved sets that arrived after
+      // that, without touching any set this card already holds a value for.
+      setLocalLogs(prev => {
+        let next: Map<number, SetLog> | null = null
+        for (const l of existingLogs) {
+          const cur = prev.get(l.set_number)
+          if (cur && (!isEmptyLog(cur) || isEmptyLog(l))) continue
+          if (!next) next = new Map(prev)
+          next.set(l.set_number, l)
+        }
+        return next ?? prev
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existingLogs])
@@ -671,23 +707,28 @@ function ExerciseCardInner({
   // Log one set. This is what the wheel picker's confirm used to do, now fed
   // by the typed boxes: update THIS set only (no cascade), autosave through
   // onLogUpdate, then the haptic.
-  const commitSet = (setNumber: number, weight: number | null, reps: number | null, steps?: number | null) => {
+  const commitSet = (setNumber: number, weight: number | null, reps: number | null, steps?: number | null, quiet = false) => {
     if (!setNumber) return // Safety check
-    
-    // Create updated log. Logging a value clears a per-set skip, the same
-    // way WorkoutClient's handleLogUpdate does, so the two stay in step.
-    const current = localLogs.get(setNumber) || { set_number: setNumber, weight_kg: null, reps_completed: null, steps_completed: null }
-    const updated = (steps !== undefined && steps !== null)
-      ? { ...current, steps_completed: steps, is_skipped: false }
-      : { ...current, weight_kg: weight, reps_completed: reps, is_skipped: false }
-    
+
+    // Fresh values replace whatever "Undo skip" would have put back.
+    preSkipLogsRef.current.delete(setNumber)
+
     // Update local state for THIS set only — no cascade. Subsequent sets
     // stay unlogged; their boxes prefill from the most recently logged set
     // via getPreviousSetValues, so a repeat is one tap on Log and a drop or
-    // pyramid set is a quick edit.
-    const newMap = new Map(localLogs)
-    newMap.set(setNumber, updated)
-    setLocalLogs(newMap)
+    // pyramid set is a quick edit. Logging a value clears a per-set skip,
+    // the same way WorkoutClient's handleLogUpdate does, so the two stay in
+    // step. Functional update, so several sets logged in one tap (finishing
+    // with typed sets) don't overwrite each other.
+    setLocalLogs(prev => {
+      const current = prev.get(setNumber) || { set_number: setNumber, weight_kg: null, reps_completed: null, steps_completed: null }
+      const updated = (steps !== undefined && steps !== null)
+        ? { ...current, steps_completed: steps, is_skipped: false }
+        : { ...current, weight_kg: weight, reps_completed: reps, is_skipped: false }
+      const newMap = new Map(prev)
+      newMap.set(setNumber, updated)
+      return newMap
+    })
 
     // Audit fix (2026-08-23): pass steps through so the parent can persist
     // it. Steps-based exercises previously never made it past localLogs.
@@ -714,6 +755,8 @@ function ExerciseCardInner({
         isSessionBest = !!sessionBest // not the very first set of the session
       }
     }
+    // Quiet: logged from the finish prompt, where completing gives its own buzz.
+    if (quiet) return
     if (isSessionBest) hapticNotify('success')
     else hapticImpact('light')
   }
@@ -723,6 +766,31 @@ function ExerciseCardInner({
   // otherwise never see a skip made after the first set was logged.
   const toggleSetSkip = (setNumber: number, skipped: boolean) => {
     if (!onSetSkipToggle) return
+    clearDrafts([setNumber])
+
+    // Skipping a logged set clears its values. Remember them so "Undo skip"
+    // can put them back.
+    if (skipped) {
+      const cur = localLogs.get(setNumber)
+      if (cur && isSetLogged(cur, isStepsExercise)) preSkipLogsRef.current.set(setNumber, cur)
+      else preSkipLogsRef.current.delete(setNumber)
+    }
+    const restore = skipped ? undefined : preSkipLogsRef.current.get(setNumber)
+    if (restore) {
+      // Undo skip on a set that had values: log them again through the same
+      // path as the Log button (it also clears the skip), so the set comes
+      // back exactly as it was, in the database too.
+      preSkipLogsRef.current.delete(setNumber)
+      setLocalLogs(prev => {
+        const m = new Map(prev)
+        m.set(setNumber, { ...restore, is_skipped: false })
+        return m
+      })
+      onLogUpdate(exerciseId, setNumber, restore.weight_kg, restore.reps_completed, restore.steps_completed ?? null)
+      setEditingSet(null)
+      return
+    }
+
     setLocalLogs(prev => {
       const m = new Map(prev)
       const cur = prev.get(setNumber)
@@ -738,10 +806,18 @@ function ExerciseCardInner({
       return m
     })
     onSetSkipToggle(exerciseId, setNumber, skipped)
-    setDraft(null)
     // Skipping moves on to the next open set; undoing keeps this set open
     // so it can be logged straight away.
     setEditingSet(skipped ? null : setNumber)
+  }
+
+  const clearDrafts = (setNumbers: number[]) => {
+    setDrafts(prev => {
+      if (!setNumbers.some(n => prev.has(n))) return prev
+      const m = new Map(prev)
+      setNumbers.forEach(n => m.delete(n))
+      return m
+    })
   }
 
   const isStepsExercise = isStepsExerciseName(currentExerciseName)
@@ -810,6 +886,103 @@ function ExerciseCardInner({
 
     return null
   }
+
+  // Box prefill: getPreviousSetValues, so repeating a set is one tap. A
+  // bodyweight set (logged as 0 kg) leaves the weight box empty. With no
+  // history at all, fall back to the coach's calculated weight and the low
+  // end of the rep target, the same defaults the old wheel picker used.
+  const draftDefaults = (setNumber: number): SetDraft => {
+    const prev = getPreviousSetValues(setNumber)
+    const target = sets.find(s => s.set_number === setNumber)?.reps || ''
+    const targetLead = target.match(/^(\d+)/)?.[1] ?? ''
+    const prevWeight = prev?.weight_kg
+    let weight = ''
+    if (prevWeight !== null && prevWeight !== undefined && prevWeight > 0) weight = String(prevWeight)
+    else if (!prev && calculatedWeight) weight = String(calculatedWeight)
+    return {
+      setNumber,
+      weight,
+      reps: prev?.reps_completed !== null && prev?.reps_completed !== undefined ? String(prev.reps_completed) : targetLead,
+      steps: prev?.steps_completed !== null && prev?.steps_completed !== undefined ? String(prev.steps_completed) : targetLead,
+    }
+  }
+
+  // What one set's boxes hold: typed values where the client typed, the
+  // prefill everywhere else, parsed and checked.
+  const resolveEntry = (setNumber: number) => {
+    const edits = drafts.get(setNumber)
+    const defaults = draftDefaults(setNumber)
+    const values: SetDraft = {
+      setNumber,
+      weight: edits?.weight ?? defaults.weight,
+      reps: edits?.reps ?? defaults.reps,
+      steps: edits?.steps ?? defaults.steps,
+    }
+    const weight = parseWeight(values.weight)
+    const reps = parseWhole(values.reps, MAX_REPS)
+    const steps = parseWhole(values.steps, MAX_STEPS)
+    const canLog = isStepsExercise ? steps.valid : weight.valid && reps.valid
+    return { values, edits, weight, reps, steps, canLog }
+  }
+
+  // Sets the client typed into but hasn't logged: a set with typed values
+  // that isn't logged, or a logged set whose typed values differ from what
+  // was logged. A prefill nobody touched doesn't count. A skipped exercise
+  // has nothing to log.
+  const unloggedDrafts = (skip || isCardioExercise)
+    ? []
+    : sets.flatMap(set => {
+        const n = set.set_number
+        if (!drafts.has(n)) return []
+        const entry = resolveEntry(n)
+        const log = localLogs.get(n)
+        if (log && isSetLogged(log, isStepsExercise) && entry.canLog) {
+          const unchanged = isStepsExercise
+            ? log.steps_completed === entry.steps.value
+            : (log.weight_kg ?? 0) === (entry.weight.value ?? 0) && log.reps_completed === entry.reps.value
+          if (unchanged) return []
+        }
+        return [{ setNumber: n, canLog: entry.canLog, entry }]
+      })
+
+  // Log every typed set that can be logged, through the same commit the Log
+  // button uses. Called from the finish prompt in CompleteWorkoutButton.
+  const logUnloggedDrafts = () => {
+    const logged: number[] = []
+    for (const d of unloggedDrafts) {
+      if (!d.canLog) continue
+      if (isStepsExercise) commitSet(d.setNumber, null, null, d.entry.steps.value, true)
+      else commitSet(d.setNumber, d.entry.weight.value ?? 0, d.entry.reps.value, undefined, true)
+      logged.push(d.setNumber)
+    }
+    if (logged.length === 0) return
+    clearDrafts(logged)
+    if (editingSet !== null && logged.includes(editingSet)) setEditingSet(null)
+  }
+
+  // Open this card on a set and bring it into view.
+  const revealSet = (setNumber: number) => {
+    setUserExpanded(true)
+    setEditingSet(setNumber)
+    requestAnimationFrame(() => {
+      document.getElementById(`exercise-${exerciseId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  // Keep this card's entry in the unlogged-drafts registry current. Runs
+  // after every render so the functions it hands over always see the latest
+  // state; the cleanup drops the entry when the card unmounts.
+  useEffect(() => {
+    if (!unloggedDraftRegistry || unloggedDrafts.length === 0) return
+    unloggedDraftRegistry.set(exerciseId, {
+      order: index,
+      exerciseName: currentExerciseName,
+      sets: unloggedDrafts.map(d => ({ setNumber: d.setNumber, canLog: d.canLog })),
+      logAll: logUnloggedDrafts,
+      reveal: revealSet,
+    })
+    return () => unloggedDraftRegistry.set(exerciseId, null)
+  })
 
   const handleExerciseSwap = async (newExerciseName: string, isCustom: boolean, customExerciseId?: string) => {
     if (!clientId) return
@@ -1001,7 +1174,9 @@ function ExerciseCardInner({
   }
   const doneCount = isCardioExercise ? 0 : sets.filter(s => setIsDone(s.set_number)).length
   const cardioDone = isCardioExercise && !!localLogs.get(1)?.reps_completed
-  const allDone = isCardioExercise ? cardioDone : sets.length > 0 && doneCount === sets.length
+  // No sets means nothing to log, so it counts as done (same rule as
+  // isExerciseComplete, which moves focus past it).
+  const allDone = isCardioExercise ? cardioDone : doneCount === sets.length
 
   // Do the sets differ (pyramids, per-set RPE)? Then each set shows its own
   // target; otherwise the line under the name covers them all.
@@ -1081,75 +1256,66 @@ function ExerciseCardInner({
     ? editingSet
     : firstOpenSet
 
-  // Box prefill: getPreviousSetValues, so repeating a set is one tap. A
-  // bodyweight set (logged as 0 kg) leaves the weight box empty. With no
-  // history at all, fall back to the coach's calculated weight and the low
-  // end of the rep target, the same defaults the old wheel picker used.
-  const draftDefaults = (setNumber: number): SetDraft => {
-    const prev = getPreviousSetValues(setNumber)
-    const target = sets.find(s => s.set_number === setNumber)?.reps || ''
-    const targetLead = target.match(/^(\d+)/)?.[1] ?? ''
-    const prevWeight = prev?.weight_kg
-    let weight = ''
-    if (prevWeight !== null && prevWeight !== undefined && prevWeight > 0) weight = String(prevWeight)
-    else if (!prev && calculatedWeight) weight = String(calculatedWeight)
-    return {
-      setNumber,
-      weight,
-      reps: prev?.reps_completed !== null && prev?.reps_completed !== undefined ? String(prev.reps_completed) : targetLead,
-      steps: prev?.steps_completed !== null && prev?.steps_completed !== undefined ? String(prev.steps_completed) : targetLead,
-    }
-  }
-  const activeDraft: SetDraft | null = activeSetNumber === null
-    ? null
-    : (draft && draft.setNumber === activeSetNumber ? draft : draftDefaults(activeSetNumber))
-
-  const weightCheck = parseWeight(activeDraft?.weight ?? '')
-  const repsCheck = parseWhole(activeDraft?.reps ?? '', MAX_REPS)
-  const stepsCheck = parseWhole(activeDraft?.steps ?? '', MAX_STEPS)
-  const canLog = !!activeDraft && (isStepsExercise ? stepsCheck.valid : weightCheck.valid && repsCheck.valid)
+  // The active set's boxes: typed values plus the prefill (draftDefaults,
+  // above) for any box not typed in.
+  const activeEntry = activeSetNumber === null ? null : resolveEntry(activeSetNumber)
+  const canLog = !!activeEntry && activeEntry.canLog
   let entryError: string | null = null
-  if (activeDraft) {
+  if (activeEntry) {
     if (isStepsExercise) {
-      if (activeDraft.steps.trim() !== '' && !stepsCheck.valid) entryError = 'Steps must be 100,000 or less'
-    } else if (!weightCheck.valid) {
+      if (activeEntry.values.steps.trim() !== '' && !activeEntry.steps.valid) entryError = 'Steps must be 100,000 or less'
+    } else if (!activeEntry.weight.valid) {
       entryError = 'Enter a weight from 0 to 1000 kg'
-    } else if (activeDraft.reps.trim() !== '' && !repsCheck.valid) {
+    } else if (activeEntry.values.reps.trim() !== '' && !activeEntry.reps.valid) {
       entryError = 'Enter reps from 0 to 1000'
     }
   }
 
-  const updateDraft = (field: 'weight' | 'reps' | 'steps', value: string) => {
-    if (!activeDraft) return
+  const updateDraft = (field: DraftField, value: string) => {
+    if (activeSetNumber === null) return
     const pattern = field === 'weight' ? WEIGHT_PATTERN : field === 'reps' ? REPS_PATTERN : STEPS_PATTERN
     if (!pattern.test(value)) return
-    setDraft({ ...activeDraft, [field]: value })
+    const n = activeSetNumber
+    setDrafts(prev => {
+      const m = new Map(prev)
+      m.set(n, { ...prev.get(n), [field]: value })
+      return m
+    })
   }
 
   const handleLogSet = (setNumber: number) => {
-    if (!activeDraft || activeDraft.setNumber !== setNumber || !canLog) return
+    if (!activeEntry || activeSetNumber !== setNumber || !canLog) return
     const active = document.activeElement
     const wasTyping = active instanceof HTMLInputElement && !!entryRef.current?.contains(active)
 
     // Same values the wheel picker handed over: an empty weight logs as 0.
-    if (isStepsExercise) commitSet(setNumber, null, null, stepsCheck.value)
-    else commitSet(setNumber, weightCheck.value ?? 0, repsCheck.value)
+    if (isStepsExercise) commitSet(setNumber, null, null, activeEntry.steps.value)
+    else commitSet(setNumber, activeEntry.weight.value ?? 0, activeEntry.reps.value)
 
     if (wasTyping) {
       // The keyboard is up, so carry it to the next set's first box. Render
       // the next set inside this tap (flushSync) so iOS lets the focus move
       // without dropping the keyboard. No next set: put the keyboard away.
       flushSync(() => {
-        setDraft(null)
+        clearDrafts([setNumber])
         setEditingSet(null)
       })
       const next = isStepsExercise ? stepsInputRef.current : weightInputRef.current
       if (next && next.isConnected) next.focus()
       else if (active instanceof HTMLElement) active.blur()
     } else {
-      setDraft(null)
+      clearDrafts([setNumber])
       setEditingSet(null)
     }
+  }
+
+  // A set row's typed-but-not-logged values, in the same words as a logged set.
+  const unloggedBySet = new Map(unloggedDrafts.map(d => [d.setNumber, d]))
+  const formatDraft = (d: (typeof unloggedDrafts)[number]) => {
+    if (!d.canLog) return 'Not finished'
+    if (isStepsExercise) return `${(d.entry.steps.value ?? 0).toLocaleString()} steps`
+    const w = d.entry.weight.value ?? 0
+    return w > 0 ? `${w} kg × ${d.entry.reps.value}` : `${d.entry.reps.value} reps`
   }
 
   // Cardio: one "Mark complete" for the whole exercise, stored as set 1
@@ -1175,7 +1341,10 @@ function ExerciseCardInner({
     const hint = entryHint(n)
     const perSetTarget = setsVary ? setTarget(set) : null
     const showCancel = editingSet !== null && editingSet !== firstOpenSet
-    const draftValues = activeDraft ?? draftDefaults(n)
+    const entry = activeEntry ?? resolveEntry(n)
+    const draftValues = entry.values
+    // A box shows white once typed in; a prefill nobody touched stays dimmed.
+    const typed = (field: DraftField) => entry.edits?.[field] !== undefined
 
     return (
       <div key={n} ref={entryRef} className="py-4 border-b border-white/10 last:border-b-0">
@@ -1197,6 +1366,7 @@ function ExerciseCardInner({
               label={`Set ${n} steps`}
               inputMode="numeric"
               enterKeyHint="done"
+              dimmed={!typed('steps')}
               onChange={(v) => updateDraft('steps', v)}
               onEnter={() => handleLogSet(n)}
             />
@@ -1209,6 +1379,7 @@ function ExerciseCardInner({
                 label={`Set ${n} weight in kg`}
                 inputMode="decimal"
                 enterKeyHint="next"
+                dimmed={!typed('weight')}
                 onChange={(v) => updateDraft('weight', v)}
                 onEnter={() => repsInputRef.current?.focus()}
               />
@@ -1219,6 +1390,7 @@ function ExerciseCardInner({
                 label={`Set ${n} reps`}
                 inputMode="numeric"
                 enterKeyHint="done"
+                dimmed={!typed('reps')}
                 onChange={(v) => updateDraft('reps', v)}
                 onEnter={() => handleLogSet(n)}
               />
@@ -1256,7 +1428,8 @@ function ExerciseCardInner({
               <button
                 type="button"
                 onClick={() => {
-                  setDraft(null)
+                  // Cancel throws away what was typed on this set.
+                  clearDrafts([n])
                   setEditingSet(null)
                 }}
                 className="h-10 px-1 text-[13.5px] font-medium text-zinc-400 active:text-white"
@@ -1275,26 +1448,31 @@ function ExerciseCardInner({
     const log = localLogs.get(n)
     const skipped = log?.is_skipped === true
     const logged = isSetLogged(log, isStepsExercise)
+    // Typed here but not logged (or, on a logged set, changed but not
+    // updated). Shown so the client can see it is still waiting.
+    const unlogged = unloggedBySet.get(n)
     return (
       <button
         key={n}
         type="button"
-        onClick={() => {
-          setDraft(null)
-          setEditingSet(n)
-        }}
+        // Switching sets keeps what was typed here; coming back restores it.
+        onClick={() => setEditingSet(n)}
         className="w-full flex items-center gap-3 py-3 text-left border-b border-white/10 last:border-b-0"
         aria-label={logged ? `Edit set ${n}` : skipped ? `Set ${n}, skipped` : `Log set ${n}`}
       >
         <span className="w-12 shrink-0 text-[13px] text-zinc-500">Set {n}</span>
-        {skipped ? (
+        {unlogged && !logged ? (
+          <span className="flex-1 min-w-0 text-[17px] font-semibold text-zinc-400 tabular-nums">{formatDraft(unlogged)}</span>
+        ) : skipped ? (
           <span className="flex-1 min-w-0 text-[15px] font-medium text-orange-400">Skipped</span>
         ) : logged && log ? (
           <span className="flex-1 min-w-0 text-[17px] font-semibold text-white tabular-nums">{formatLoggedSet(log)}</span>
         ) : (
           <span className="flex-1 min-w-0 text-[15px] text-zinc-500">{setTarget(set) || 'Not logged yet'}</span>
         )}
-        {skipped ? (
+        {unlogged ? (
+          <span className="text-[13px] font-medium text-yellow-400 shrink-0">{logged ? 'Not updated' : 'Not logged'}</span>
+        ) : skipped ? (
           <Ban className="w-5 h-5 text-orange-400 shrink-0" />
         ) : logged ? (
           <CircleCheck className="w-[22px] h-[22px] text-yellow-400 shrink-0" />

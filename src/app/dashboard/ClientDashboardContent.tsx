@@ -5,6 +5,7 @@ import Link from 'next/link'
 import useSWR from 'swr'
 import { Camera, Check, ChevronRight, CircleCheck, Flame, Moon, Play, Target } from 'lucide-react'
 import { apiFetch } from '@/app/lib/api'
+import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
 import WorkoutCalendar from '../components/WorkoutCalendar'
 
@@ -172,7 +173,10 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
   const hrefFor = (workout: Workout) => `/workout/${workout.workoutId}?clientProgramId=${workout.clientProgramId}`
 
   const nextWorkout = todayWorkouts.find((w) => !isWorkoutCompleted(w)) || null
-  const otherToday = todayWorkouts.filter((w) => w !== nextWorkout)
+  // Everything today except the one the hero card shows (the next one to do,
+  // or the first one when they're all done).
+  const heroWorkout = nextWorkout ?? todayWorkouts[0] ?? null
+  const otherToday = todayWorkouts.filter((w) => w !== heroWorkout)
 
   // This week, Monday to Sunday, from the same completions the calendar uses.
   const doneDates = new Set(
@@ -268,6 +272,7 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
               >
                 <Play className="w-[18px] h-[18px]" strokeWidth={2.4} />
                 Start workout
+                <LinkPendingLoader />
               </Link>
             </div>
           ) : todayWorkouts.length > 0 ? (
@@ -285,6 +290,7 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
               <span className="text-sm text-zinc-400 flex items-center gap-0.5 shrink-0">
                 Review <ChevronRight className="w-4 h-4" />
               </span>
+              <LinkPendingLoader />
             </Link>
           ) : (
             <div className="flex items-center gap-4 rounded-[28px] bg-white/[0.075] p-5">

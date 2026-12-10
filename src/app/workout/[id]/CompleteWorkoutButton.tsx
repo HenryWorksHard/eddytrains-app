@@ -2,11 +2,13 @@
 import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useState, useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Star, X } from 'lucide-react'
 import { mutate } from 'swr'
 import { createClient } from '../../lib/supabase/client'
 import { hapticNotify } from '@/lib/native'
+import { useUnloggedDrafts } from './WorkoutProgress'
 
 interface CompleteWorkoutButtonProps {
   workoutId: string
@@ -156,6 +158,97 @@ function WorkoutRatingModal({
   )
 }
 
+// What the unlogged-sets sheet is asking about. Built from the registry the
+// exercise cards keep (see WorkoutProgress.tsx) at the moment of the tap.
+interface UnloggedPrompt {
+  action: 'complete' | 'update'
+  exerciseName: string
+  setNumber: number
+  // Other typed sets besides the one named.
+  others: number
+  // The named set can't be logged as typed (e.g. its reps box is empty), so
+  // the sheet offers to go to it instead of logging it.
+  blocked: boolean
+  reveal: () => void
+}
+
+// Asked before finishing (or updating) when a set was typed but never
+// logged, so typed values are never dropped without the client knowing.
+function UnloggedSetsSheet({
+  prompt,
+  onLog,
+  onSkip,
+  onGoTo,
+  onClose,
+}: {
+  prompt: UnloggedPrompt
+  onLog: () => void
+  onSkip: () => void
+  onGoTo: () => void
+  onClose: () => void
+}) {
+  const many = prompt.others > 0
+  const it = many ? 'them' : 'it'
+  const finish = prompt.action === 'complete' ? 'finish' : 'save'
+  const Finish = prompt.action === 'complete' ? 'Finish' : 'Save'
+  const others = prompt.others === 1 ? '1 other set' : `${prompt.others} other sets`
+  const message = prompt.blocked
+    ? `You typed set ${prompt.setNumber} of ${prompt.exerciseName} but it can't be logged as it is.`
+    : many
+    ? `You typed set ${prompt.setNumber} of ${prompt.exerciseName} and ${others} but didn't log them.`
+    : `You typed set ${prompt.setNumber} of ${prompt.exerciseName} but didn't log it.`
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center px-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white/[0.075] backdrop-blur-xl rounded-3xl w-full max-w-sm overflow-hidden animate-slide-up"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unlogged-sets-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 pt-5 pb-2">
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="unlogged-sets-title" className="text-[17px] font-semibold text-white">
+              {many ? 'Sets not logged' : 'Set not logged'}
+            </h2>
+            <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 -mt-2 text-zinc-400 hover:text-white">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <p className="text-[15px] text-zinc-400 mt-1.5 break-words">{message}</p>
+        </div>
+        <div className="p-5 pt-3 space-y-2.5">
+          {prompt.blocked ? (
+            <button
+              onClick={onGoTo}
+              className="w-full h-14 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold text-[17px] rounded-full transition-colors"
+            >
+              Go to set {prompt.setNumber}
+            </button>
+          ) : (
+            <button
+              onClick={onLog}
+              className="w-full h-14 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold text-[17px] rounded-full transition-colors"
+            >
+              Log {it} and {finish}
+            </button>
+          )}
+          <button
+            onClick={onSkip}
+            className="w-full h-14 bg-white/10 hover:bg-white/15 text-white font-semibold text-[17px] rounded-full transition-colors"
+          >
+            {Finish} without {it}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Full-screen blocking overlay shown while /api/workouts/complete is in
 // flight. Prevents users from exiting the app mid-save (the top failure
 // mode observed in diagnostic data: users tapped Complete then swiped out
@@ -213,6 +306,9 @@ export default function CompleteWorkoutButton({
   // that window so the UI doesn't flash through the gray "Update Workout"
   // state on its way home.
   const [navigatingHome, setNavigatingHome] = useState(false)
+  // Sets typed on the cards but never logged, and the sheet asking about them.
+  const unloggedDrafts = useUnloggedDrafts()
+  const [unloggedPrompt, setUnloggedPrompt] = useState<UnloggedPrompt | null>(null)
   const router = useRouter()
   const supabase = createClient()
 
@@ -336,7 +432,67 @@ export default function CompleteWorkoutButton({
     return run
   }
 
+  // A set typed but not logged would be lost on finishing, so ask first.
+  // Returns the sheet to show, or null when there is nothing unlogged.
+  const findUnlogged = (action: UnloggedPrompt['action']): UnloggedPrompt | null => {
+    const typed = (unloggedDrafts?.list() ?? []).flatMap(entry =>
+      entry.sets.map(s => ({ entry, setNumber: s.setNumber, canLog: s.canLog })),
+    )
+    if (typed.length === 0) return null
+    const target = typed.find(t => !t.canLog) ?? typed[0]
+    return {
+      action,
+      exerciseName: target.entry.exerciseName,
+      setNumber: target.setNumber,
+      others: typed.length - 1,
+      blocked: !target.canLog,
+      reveal: () => target.entry.reveal(target.setNumber),
+    }
+  }
+
+  const continueAfterPrompt = (action: UnloggedPrompt['action']) => {
+    if (action === 'complete') completeNow()
+    else updateNow()
+  }
+
+  // "Log it and finish": log the typed sets through the cards' own Log path,
+  // then carry on. flushSync commits the logs (and WorkoutClient's autosave
+  // effect, which marks them unsaved) before the completion starts, so the
+  // flush that runs ahead of the completion POST saves them first.
+  const logUnloggedAndContinue = () => {
+    const prompt = unloggedPrompt
+    if (!prompt) return
+    const entries = unloggedDrafts?.list() ?? []
+    flushSync(() => {
+      entries.forEach(entry => entry.logAll())
+    })
+    setUnloggedPrompt(null)
+    continueAfterPrompt(prompt.action)
+  }
+
+  const continueWithoutUnlogged = () => {
+    const prompt = unloggedPrompt
+    setUnloggedPrompt(null)
+    if (prompt) continueAfterPrompt(prompt.action)
+  }
+
+  const goToUnlogged = () => {
+    const prompt = unloggedPrompt
+    setUnloggedPrompt(null)
+    prompt?.reveal()
+  }
+
   const handleComplete = () => {
+    if (isCompleted || isLoading) return
+    const prompt = findUnlogged('complete')
+    if (prompt) {
+      setUnloggedPrompt(prompt)
+      return
+    }
+    completeNow()
+  }
+
+  const completeNow = () => {
     if (isCompleted || isLoading) return
     // One-time explainer under the "How was it?" copy so clients
     // understand what the rating is used for the first time they see it.
@@ -437,6 +593,43 @@ export default function CompleteWorkoutButton({
     submitWorkoutCompletion()
   }
 
+  // "Update workout" on an already-completed day.
+  const updateNow = () => {
+    // Trigger a save by dispatching a custom event that WorkoutClient listens to
+    window.dispatchEvent(new CustomEvent('forceSaveWorkout'))
+    // Show brief feedback
+    const btn = document.getElementById('update-workout-btn')
+    if (btn) {
+      btn.textContent = 'Saved'
+      btn.classList.remove('bg-white/10', 'text-white')
+      btn.classList.add('bg-yellow-400', 'text-black')
+      setTimeout(() => {
+        btn.textContent = 'Update workout'
+        btn.classList.remove('bg-yellow-400', 'text-black')
+        btn.classList.add('bg-white/10', 'text-white')
+      }, 1500)
+    }
+  }
+
+  const handleUpdate = () => {
+    const prompt = findUnlogged('update')
+    if (prompt) {
+      setUnloggedPrompt(prompt)
+      return
+    }
+    updateNow()
+  }
+
+  const unloggedSheet = unloggedPrompt && (
+    <UnloggedSetsSheet
+      prompt={unloggedPrompt}
+      onLog={logUnloggedAndContinue}
+      onSkip={continueWithoutUnlogged}
+      onGoTo={goToUnlogged}
+      onClose={() => setUnloggedPrompt(null)}
+    />
+  )
+
   // For already-completed workouts, show "Update Workout" button.
   // Inline (not fixed) — sits centered after the last exercise card with
   // breathing room. Page wrapper has pb-nav so BottomNav clearance is OK.
@@ -445,22 +638,7 @@ export default function CompleteWorkoutButton({
       <>
         <div className="px-4 mt-6 mb-8">
           <button
-            onClick={async () => {
-              // Trigger a save by dispatching a custom event that WorkoutClient listens to
-              window.dispatchEvent(new CustomEvent('forceSaveWorkout'))
-              // Show brief feedback
-              const btn = document.getElementById('update-workout-btn')
-              if (btn) {
-                btn.textContent = 'Saved'
-                btn.classList.remove('bg-white/10', 'text-white')
-                btn.classList.add('bg-yellow-400', 'text-black')
-                setTimeout(() => {
-                  btn.textContent = 'Update workout'
-                  btn.classList.remove('bg-yellow-400', 'text-black')
-                  btn.classList.add('bg-white/10', 'text-white')
-                }, 1500)
-              }
-            }}
+            onClick={handleUpdate}
             id="update-workout-btn"
             className="w-full h-14 bg-white/10 text-white px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
           >
@@ -470,6 +648,7 @@ export default function CompleteWorkoutButton({
             Update workout
           </button>
         </div>
+        {unloggedSheet}
         {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
       </>
     )
@@ -536,6 +715,9 @@ export default function CompleteWorkoutButton({
         </button>
       </div>
       
+      {/* Typed sets that were never logged: asked about before finishing */}
+      {unloggedSheet}
+
       {/* Rating Modal */}
       {showRatingModal && (
         <WorkoutRatingModal

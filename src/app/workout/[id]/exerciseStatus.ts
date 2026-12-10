@@ -48,7 +48,9 @@ export function isSetLogged(log: LogShape | undefined, stepsMode: boolean): bool
 }
 
 // An exercise is complete when it was skipped as a whole, when a cardio
-// exercise was marked complete, or when every set is logged or skipped.
+// exercise was marked complete, or when every set is logged or skipped. One
+// with no sets has nothing to log, so it counts as complete; otherwise focus
+// and "Exercise N of M" would stop on it for good.
 export function isExerciseComplete(
   sets: SetShape[],
   name: string,
@@ -57,7 +59,7 @@ export function isExerciseComplete(
 ): boolean {
   if (exerciseSkipped) return true
   if (isCardioExercise(sets, name)) return !!getLog(1)?.reps_completed
-  if (sets.length === 0) return false
+  if (sets.length === 0) return true
   const stepsMode = isStepsExerciseName(name)
   return sets.every(s => {
     const log = getLog(s.set_number)

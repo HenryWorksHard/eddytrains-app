@@ -1,11 +1,10 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   Menu,
-  X,
-  Home,
   Dumbbell,
   Calendar,
   TrendingUp,
@@ -16,6 +15,7 @@ import {
   Target,
   LogOut,
   Shield,
+  type LucideIcon,
 } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 import { signOutAndClear } from '../lib/auth-helpers'
@@ -25,26 +25,32 @@ interface SlideOutMenuProps {
   onClose: () => void
 }
 
-const menuItems = [
-  { href: '/dashboard', label: 'Home', icon: Home },
-  { href: '/log', label: 'Workout Log', icon: ClipboardList },
+// The menu is a sheet that slides up from the bottom (Dec 2026 redesign):
+// the main places as big tiles in thumb reach, the rest as small links, then
+// sign out. Home isn't here because it's a tab in the bottom bar.
+// The name SlideOutMenu is kept so the pages that use it don't change.
+const tiles: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: '/log', label: 'Workout log', icon: ClipboardList },
   { href: '/programs', label: 'Programs', icon: Dumbbell },
   { href: '/schedule', label: 'Schedule', icon: Calendar },
   { href: '/progress', label: 'Progress', icon: TrendingUp },
   { href: '/goals', label: 'Goals', icon: Target },
+  { href: '/profile', label: 'Profile', icon: User },
 ]
 
-const bottomItems = [
-  { href: '/profile', label: 'Profile', icon: User },
-  { href: 'mailto:contact@cmpdcollective.com', label: 'Contact Support', icon: HelpCircle, external: true },
-  { href: 'https://www.instagram.com/eddytrains/', label: 'Follow on Instagram', icon: Instagram, external: true },
-  { href: '/privacy', label: 'Privacy Policy', icon: Shield },
+const links: { href: string; label: string; icon: LucideIcon; external?: boolean }[] = [
+  { href: 'mailto:contact@cmpdcollective.com', label: 'Contact support', icon: HelpCircle, external: true },
+  { href: 'https://www.instagram.com/eddytrains/', label: 'Instagram', icon: Instagram, external: true },
+  { href: '/privacy', label: 'Privacy policy', icon: Shield },
 ]
 
 export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
   const pathname = usePathname()
   const router = useRouter()
   const supabase = createClient()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => setMounted(true), [])
 
   const handleSignOut = async () => {
     // signOutAndClear also POSTs to /api/auth/sign-out-cleanup which
@@ -56,14 +62,13 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
     router.refresh()
   }
 
-  // Close menu when route changes
+  // Close when the route changes
   useEffect(() => {
-    if (isOpen) {
-      onClose()
-    }
+    if (isOpen) onClose()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  // Close on escape key
+  // Close on Escape, and stop the page scrolling under the sheet
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -78,119 +83,100 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
     }
   }, [isOpen, onClose])
 
-  const handleNavClick = (href: string) => {
-    // Navigate first - menu will close when route changes
-    router.push(href)
-  }
+  if (!mounted) return null
 
-  return (
+  // Portalled to <body> so a header with a blur or transform can't trap the
+  // fixed sheet inside it.
+  return createPortal(
     <>
-      {/* Backdrop */}
-      <div 
-        className={`fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300 ${
+      <div
+        className={`fixed inset-0 z-[70] bg-black/45 backdrop-blur-md transition-opacity duration-300 ${
           isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
         onClick={onClose}
+        aria-hidden="true"
       />
-      
-      {/* Drawer */}
+
       <div
-        className={`fixed top-0 left-0 h-full w-72 bg-zinc-900 border-r border-zinc-800 z-50 transform transition-transform duration-300 ease-out pt-[env(safe-area-inset-top)] ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu"
+        aria-hidden={!isOpen}
+        className={`fixed left-0 right-0 bottom-0 z-[71] rounded-t-[34px] bg-[rgba(24,24,24,0.72)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] px-[18px] pt-3 transition-transform duration-300 ease-out ${
+          isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
+        style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom) + 0.5rem), 1.5rem)' }}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-zinc-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-yellow-400 rounded-xl flex items-center justify-center">
-              <span className="text-black font-bold text-lg">E</span>
-            </div>
-            <div>
-              <span className="text-white font-semibold block">eddytrains</span>
-              <span className="text-zinc-500 text-[10px]">Powered by CMPD</span>
-            </div>
-          </div>
-          <button 
-            onClick={onClose}
-            className="p-2 text-zinc-400 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        
-        {/* Main Navigation */}
-        <nav className="p-3 space-y-1">
-          {menuItems.map((item) => {
-            const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
-            const Icon = item.icon
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close menu"
+          className="block mx-auto mb-[18px] w-10 h-[5px] rounded-full bg-white/25"
+        />
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {tiles.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || pathname.startsWith(href + '/')
             return (
               <button
-                key={item.href}
-                onClick={() => handleNavClick(item.href)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all active:scale-95 active:bg-zinc-700 ${
-                  isActive 
-                    ? 'bg-yellow-400/10 text-yellow-400' 
-                    : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                key={href}
+                type="button"
+                onClick={() => router.push(href)}
+                className={`h-[92px] rounded-[22px] bg-white/[0.08] p-4 flex flex-col justify-between items-start text-left active:scale-[0.97] transition-transform ${
+                  active ? 'ring-1 ring-inset ring-yellow-400/60' : ''
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="font-medium">{item.label}</span>
+                <Icon className="w-6 h-6 text-yellow-400" />
+                <span className="text-base font-semibold text-white">{label}</span>
               </button>
             )
           })}
-        </nav>
-        
-        {/* Divider */}
-        <div className="mx-4 my-2 border-t border-zinc-800" />
-        
-        {/* Bottom Items */}
-        <nav className="p-3 space-y-1">
-          {bottomItems.map((item) => {
-            const Icon = item.icon
-            if (item.external) {
-              return (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={onClose}
-                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-400 hover:bg-zinc-800 hover:text-white transition-colors"
-                >
-                  <Icon className="w-5 h-5" />
-                  <span className="font-medium">{item.label}</span>
-                </a>
-              )
-            }
-            return (
-              <button
-                key={item.href}
-                onClick={() => handleNavClick(item.href)}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-400 hover:bg-zinc-800 hover:text-white transition-all active:scale-95 active:bg-zinc-700"
-              >
-                <Icon className="w-5 h-5" />
-                <span className="font-medium">{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
+        </div>
 
-        {/* Sign Out - pinned to bottom */}
-        <div className="absolute bottom-0 left-0 right-0 p-3 border-t border-zinc-800 bg-zinc-900">
+        <div className="flex flex-wrap gap-2 mt-4">
+          {links.map(({ href, label, icon: Icon, external }) =>
+            external ? (
+              <a
+                key={href}
+                href={href}
+                target={href.startsWith('http') ? '_blank' : undefined}
+                rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                className="h-9 px-3.5 rounded-full bg-white/[0.08] inline-flex items-center gap-1.5 text-[13.5px] text-zinc-400 active:scale-95 transition-transform"
+              >
+                <Icon className="w-[15px] h-[15px]" />
+                {label}
+              </a>
+            ) : (
+              <button
+                key={href}
+                type="button"
+                onClick={() => router.push(href)}
+                className="h-9 px-3.5 rounded-full bg-white/[0.08] inline-flex items-center gap-1.5 text-[13.5px] text-zinc-400 active:scale-95 transition-transform"
+              >
+                <Icon className="w-[15px] h-[15px]" />
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+
+        <div className="flex justify-center mt-5">
           <button
+            type="button"
             onClick={handleSignOut}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-red-400 hover:bg-red-500/10 transition-colors active:scale-95"
+            className="h-11 px-4 inline-flex items-center gap-2.5 text-zinc-400 font-medium active:text-white"
           >
             <LogOut className="w-5 h-5" />
-            <span className="font-medium">Sign out</span>
+            Sign out
           </button>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   )
 }
 
-// Hamburger button component to use in headers
+// The menu button used in headers
 export function HamburgerButton({ onClick }: { onClick: () => void }) {
   return (
     <button
