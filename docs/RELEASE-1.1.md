@@ -24,7 +24,7 @@ The update has two halves:
 | Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
 | Database migration for meals | Applied in production, 10 Dec |
 | `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
-| Version 1.1, build 4 | Set in the Xcode project |
+| Version 1.1, build 4 | Uploaded 10 Dec (delivery e64c31b2), processed VALID, filed under 1.1. Not attached to anything; 1.0 still has build 3 |
 | Camera and photo-library wording | Updated in `Info.plist` |
 | Privacy policy (meal photos, Anthropic) | Updated, ships with the merge |
 | 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
@@ -46,7 +46,7 @@ The update has two halves:
 
 1. Merge PR #69 and confirm the production deploy (Claude, on your go).
 2. Give the review account nutrition access (Claude, on your go).
-3. Archive and upload build 4.
+3. ~~Archive and upload build 4.~~ Done 10 Dec. Just attach it to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
 
@@ -161,15 +161,14 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
 
 ### Part 2: the 1.1 build
 
-4. **Point the native config back at production.** The local
-   `ios/App/App/capacitor.config.json` points at `http://localhost:3000` for
-   simulator testing. Run `npx cap copy ios` (it regenerates the file from
-   `capacitor.config.ts`, which says `https://app.cmpdcollective.com`), then
-   check `server.url` and that `cleartext` is gone. A build with the
-   localhost URL would ship an app that can't load.
-5. **Archive and upload build 4.** Version 1.1 (4) is already set. In Xcode:
-   Product, Archive, Distribute App, App Store Connect (the same way builds 1
-   to 3 went up).
+4. ~~Point the native config back at production.~~ Done 10 Dec.
+5. ~~Archive and upload build 4.~~ Done 10 Dec: archived (version 1.1,
+   build 4, `server.url` https://app.cmpdcollective.com, meal-photo camera
+   wording), exported with Apple Distribution, uploaded, processed VALID.
+   Export compliance is answered in Info.plist, so it won't wait on that.
+   (If the simulator is ever rebuilt for local testing, point
+   `ios/App/App/capacitor.config.json` back at `http://localhost:3000`
+   first, and run `npx cap copy ios` again before the next real build.)
 6. **App Privacy** (App Store Connect, by hand). See below.
 7. **Create version 1.1** in App Store Connect:
    - paste the text below;
