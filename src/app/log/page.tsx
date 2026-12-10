@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import LogClient from './LogClient'
@@ -40,5 +40,10 @@ export default function LogPage() {
     return <LogSkeleton />
   }
 
-  return <LogClient scheduleByDay={data.scheduleByDay} />
+  // LogClient reads useSearchParams, which needs a Suspense boundary.
+  return (
+    <Suspense fallback={null}>
+      <LogClient scheduleByDay={data.scheduleByDay} />
+    </Suspense>
+  )
 }

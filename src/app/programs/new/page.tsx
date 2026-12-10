@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Save, Loader2, ChevronDown } from 'lucide-react'
@@ -19,7 +19,18 @@ const difficulties = [
   { value: 'advanced', label: 'Advanced' },
 ]
 
+// useSearchParams needs a Suspense boundary or the production build fails to
+// prerender this page. The route loading.tsx files used to provide one; they
+// were removed so page switches are instant (Dec 2026).
 export default function CreateProgramPage() {
+  return (
+    <Suspense fallback={null}>
+      <CreateProgramForm />
+    </Suspense>
+  )
+}
+
+function CreateProgramForm() {
   const router = useRouter()
 
   const [saving, setSaving] = useState(false)
