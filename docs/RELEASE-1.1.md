@@ -34,10 +34,15 @@ The update has two halves:
 
 ## Left to do
 
-**Now, recommended: merge PR #70.** Delete my account fails for every client
-today (details below). It's server-only, so it can go live during the 1.0
-review without changing anything the reviewer sees, except that deletion
-works if they try it.
+**Now, recommended, both independent of Apple:**
+
+- **Apply the profiles lockdown** (`supabase/migrations/pending/20261210_lock_down_profiles.sql`).
+  Any signed-in user can currently make themselves super admin. Details in
+  "Security" below. Database only, takes effect at once, rollback included.
+- **Merge PR #70.** Delete my account fails for every client today (details
+  below). It's server-only, so it can go live during the 1.0 review without
+  changing anything the reviewer sees, except that deletion works if they
+  try it.
 
 **After 1.0 is approved:**
 
@@ -109,6 +114,19 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
 
 **Fixes**
 - Delete my account works (also in PR #70, see below).
+- Workout log keeps typed sets: they save when you leave the set by any
+  route except Cancel (another set, collapsing, Complete, changing the date,
+  leaving the page). Before, only Save set wrote them, so Complete could
+  finish a workout without them. Save with nothing typed no longer writes an
+  empty set.
+- The Next button no longer points at an EMOM finisher it can't open.
+- The Workout tab's lookup page falls back to Home if it can't load.
+- The menu closes after Contact support or Instagram.
+- "This week" can't read more sessions than scheduled (it said "4 of 3").
+- Coaches see client profile photos again (private bucket, now signed).
+- Photo links re-sign before they expire on a page left open.
+- Profile: the Theme switch is gone. It was wired to a theme system that is
+  never loaded, so it did nothing, and the new design is dark only.
 - Profile shows the version as 1.1.
 - Profile and progress photos load again. Both storage buckets are private,
   but the app had been rendering public links, so every photo was broken.
@@ -290,6 +308,30 @@ Clients do not make purchases in the app. Trainers subscribe to the platform on 
 
 Account deletion is available in-app under Profile > Danger zone > Delete my account.
 ```
+
+---
+
+## Security: profiles lockdown (not applied, needs your go)
+
+Found by the independent review in this audit, confirmed against the live
+database. It predates 1.1 and is live now.
+
+- Any signed-in user can update their own profile row with no limits, and
+  that includes `role`. One line from a browser console
+  (`update({ role: 'super_admin' })`) makes a client a super admin, which
+  opens every organisation's clients, photos and logs. The same goes for
+  `can_access_*`, `access_paused`, `organization_id` and `trainer_id`.
+- Any member of an organisation can update or delete any profile in it
+  (a client could delete their trainer's profile), or insert one.
+
+The fix (`supabase/migrations/pending/20261210_lock_down_profiles.sql`):
+a user's own session may only change the fields the app actually edits from
+the browser (photo, goals, condition notes, password-changed flag,
+timezone); only trainer-side staff can edit other profiles in their org;
+inserts and deletes are super admin only. Every other profile change in the
+app already goes through the server with the service key, which the rule
+lets through, so nothing the app does is blocked. Rollback is at the bottom
+of the file.
 
 ---
 
