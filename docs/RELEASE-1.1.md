@@ -50,6 +50,19 @@ The update has two halves:
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
 
+**TestFlight preview (build 5, for Louis only).** Build 5 is the same app
+pointed at the update's preview site, so Louis can use the new design in the
+real app before the merge. It's internal only (Louis is the only tester; no
+Apple review) and labelled "PREVIEW ONLY, DO NOT SUBMIT". It carries a
+Vercel protection-bypass secret (Vercel > project > Settings > Deployment
+Protection > Protection Bypass for Automation; the local copy is
+`~/.cmpd-preview-bypass`). It uses the real database.
+- **Never attach build 5 to version 1.1.** The release is build 4.
+- **The next real upload must be build 6 or higher** (5 is taken). The
+  project file still says 4 on purpose.
+- **After PR #69 is merged:** expire build 5 in TestFlight, delete the
+  secret in Vercel, and delete `~/.cmpd-preview-bypass`.
+
 Apple only allows one version in flight, so version 1.1 can't be created in
 App Store Connect while 1.0 is waiting for review. Everything else is ready.
 
@@ -174,7 +187,7 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
    - paste the text below;
    - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
      `slide-1.png` to `slide-6.png` in order;
-   - attach build 4 once it has processed;
+   - attach **build 4** (not build 5, the preview);
    - paste the review note;
    - submit.
 
