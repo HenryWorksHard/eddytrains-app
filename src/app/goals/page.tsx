@@ -348,9 +348,9 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
               className={field}
             />
             <p className="text-[13px] text-zinc-500 mt-2">
-              Matches your tested 1RM for this exercise. Update 1RMs at
-              <Link href="/1rm-tracking" className="text-yellow-400 underline ml-1">
-                /1rm-tracking
+              Matches your tested 1RM for this exercise. You can update your 1RMs in the{' '}
+              <Link href="/1rm-tracking" className="text-yellow-400">
+                1RM tracker
               </Link>
               .
             </p>
@@ -358,7 +358,7 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className={label}>
               Target {kind === 'lift' ? '(kg)' : kind === 'workouts' ? '(count)' : ''}
             </label>
@@ -371,13 +371,15 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
               className={field}
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className={label}>By (optional)</label>
+            {/* WebKit gives date inputs a wide minimum width; without min-w-0
+                and appearance-none it runs off the right of the sheet. */}
             <input
               type="date"
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
-              className={`${field} [color-scheme:dark]`}
+              className={`${field} min-w-0 max-w-full appearance-none text-left [color-scheme:dark]`}
             />
           </div>
         </div>
