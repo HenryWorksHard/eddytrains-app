@@ -7,6 +7,19 @@ import { Home, Utensils, Dumbbell, type LucideIcon } from 'lucide-react'
 import useSWR from 'swr'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { formatDateToString } from '../lib/dateUtils'
+import { dashboardFetcher, dashboardKey } from '../dashboard/homeData'
+import { createClient } from '../lib/supabase/client'
+import { getVerifiedUser } from '../lib/auth-claims'
+
+// Screens check who's signed in before loading their data, and the first
+// check fetches the public key that check needs (about 0.2s). Doing it once
+// as soon as the tab bar is up means no screen waits for it.
+let keyWarmed = false
+function warmSignInKey() {
+  if (keyWarmed) return
+  keyWarmed = true
+  void getVerifiedUser(createClient()).catch(() => {})
+}
 
 type DashboardData = {
   workoutsByDay?: Record<number, { workoutId: string; clientProgramId: string }[]>
@@ -18,11 +31,8 @@ type DashboardData = {
 // else the first). That skips /workout/today, which has to look the workout
 // up from the phone before it can open it. Reads Home's cache; it only
 // fetches when finishing a workout asks for that cache to be refreshed.
-const dashboardFetcher = (url: string) =>
-  fetch(url).then((r) => (r.ok ? (r.json() as Promise<DashboardData>) : Promise.reject(new Error(String(r.status)))))
-
 function useTodayWorkoutHref(mounted: boolean) {
-  const key = mounted ? `/api/dashboard?today=${formatDateToString(new Date())}` : null
+  const key = mounted ? dashboardKey(formatDateToString(new Date())) : null
   // Never fetches by itself (the options below). The fetcher is there so
   // that when finishing a workout refreshes this key and this is the only
   // hook on it (the workout page), the refresh actually happens and the tab
@@ -44,9 +54,12 @@ function useTodayWorkoutHref(mounted: boolean) {
 // shadow or shade behind it. Only the open tab's icon and name turn yellow, so
 // the yellow stays for the one action on each screen.
 //
-// Tapping a tab lights it straight away, before the next page arrives, so the
-// switch feels instant; the page itself swaps in when it's ready, and only a
-// slow one shows the CMPD loader (LinkPendingLoader).
+// All three tabs are loaded ahead (prefetch), so a tap opens the screen at
+// once from memory rather than waiting on the server. Next.js keeps each one
+// for five minutes, and anything that changes what a tab shows (finishing a
+// workout, saving a plan) refreshes them. Tapping a tab also lights it
+// straight away and gives a light haptic; if a screen ever isn't ready, only
+// a slow one shows the CMPD loader (LinkPendingLoader).
 //
 // The pill floats above the home indicator: its bottom gap follows the
 // safe-area inset (less a little, since the inset already includes room for
@@ -57,7 +70,10 @@ export default function BottomNav() {
   const [mounted, setMounted] = useState(false)
   const workoutHref = useTodayWorkoutHref(mounted)
 
-  useEffect(() => setMounted(true), [])
+  useEffect(() => {
+    setMounted(true)
+    warmSignInKey()
+  }, [])
   // Once the route has changed, the real pathname takes over again.
   useEffect(() => setTapped(null), [pathname])
 
@@ -79,6 +95,8 @@ export default function BottomNav() {
             <Link
               key={href}
               href={href}
+              prefetch
+              data-haptic
               onClick={() => setTapped(href)}
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 h-full px-5 transition-colors tap-target active:scale-95 ${

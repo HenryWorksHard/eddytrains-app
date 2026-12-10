@@ -3,6 +3,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { mutate } from 'swr'
 import { ChevronLeft, ChevronRight, Calendar, Check, CircleCheck, Moon, Pencil } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 import ExerciseLogger from './ExerciseLogger'
@@ -37,6 +38,8 @@ interface WorkoutSchedule {
 
 interface LogClientProps {
   scheduleByDay: Record<number, WorkoutSchedule[]>
+  // 'screen-in' when the log arrived after a loading state (useFadeInOnLoad).
+  fadeIn?: string
 }
 
 // Format date as YYYY-MM-DD
@@ -72,7 +75,7 @@ function getDayName(date: Date): string {
   return date.toLocaleDateString(undefined, { weekday: 'long' })
 }
 
-export default function LogClient({ scheduleByDay }: LogClientProps) {
+export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -456,6 +459,10 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
         })
 
       setCompletedWorkouts(prev => ({ ...prev, [workoutId]: true }))
+      // Home and the Workout tab (loaded ahead) still show it as not done:
+      // drop them, the same as finishing from the workout screen.
+      mutate((key) => typeof key === 'string' && (key.startsWith('/api/dashboard') || key.startsWith('/api/adherence')))
+      router.refresh()
     } catch (err) {
       console.error('Failed to complete workout:', err)
     }
@@ -530,7 +537,7 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
           and the tab bar shows. Then the day with round prev/next buttons.
           No bar behind it. */}
       <FloatingMenu />
-      <header className="px-4 pt-2">
+      <header className={`px-4 pt-2 ${fadeIn ?? ''}`}>
         <div className="h-10" />
         
         {/* Date navigation */}
@@ -578,7 +585,7 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
       </header>
 
       {/* Content */}
-      <main className="px-4 pt-5 pb-nav">
+      <main className={`px-4 pt-5 pb-nav ${fadeIn ?? ''}`}>
         {loadingHistory ? (
           // Loading historical data
           <div className="flex flex-col items-center justify-center py-16">

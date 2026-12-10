@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -19,6 +19,26 @@ import {
 } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 import { signOutAndClear } from '../lib/auth-helpers'
+import { acquireLoader, releaseLoader } from '@/components/loaderOverlay'
+import { preload, useSWRConfig } from 'swr'
+import { formatDateToString } from '../lib/dateUtils'
+
+// The data behind the heavier menu screens, with the same keys and the same
+// fetch as those screens use, so starting it here means the screen finds it
+// ready (or on its way) when it opens.
+const menuDataFetcher = (url: string) =>
+  fetch(url).then((res) => {
+    if (!res.ok) throw new Error('Failed to fetch')
+    return res.json()
+  })
+function menuDataKeys(): string[] {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return [
+    `/api/log?today=${formatDateToString(new Date())}`,
+    `/api/progress?tz=${encodeURIComponent(tz)}`,
+    '/api/programs',
+  ]
+}
 
 interface SlideOutMenuProps {
   isOpen: boolean
@@ -68,6 +88,34 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
+  // Opening the menu loads its screens in the background, so a tap usually
+  // opens one at once. The tapped tile lights up straight away, and a screen
+  // still not there after 0.8s brings up the CMPD loader, like the tab bar.
+  const [tapped, setTapped] = useState<string | null>(null)
+  const [navigating, startNavigation] = useTransition()
+  const { cache } = useSWRConfig()
+  useEffect(() => {
+    if (!isOpen) {
+      setTapped(null)
+      return
+    }
+    for (const { href } of tiles) router.prefetch(href)
+    router.prefetch('/privacy')
+    // Their data too, once per session (anything already loaded is skipped).
+    for (const key of menuDataKeys()) {
+      if (cache.get(key)?.data === undefined) preload(key, menuDataFetcher)
+    }
+  }, [isOpen, router, cache])
+  useEffect(() => {
+    if (!navigating) return
+    acquireLoader(800)
+    return () => releaseLoader()
+  }, [navigating])
+  const go = (href: string) => {
+    setTapped(href)
+    startNavigation(() => router.push(href))
+  }
+
   // Close on Escape, and stop the page scrolling under the sheet
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -116,12 +164,12 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
 
         <div className="grid grid-cols-2 gap-2.5">
           {tiles.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(href + '/')
+            const active = tapped ? tapped === href : pathname === href || pathname.startsWith(href + '/')
             return (
               <button
                 key={href}
                 type="button"
-                onClick={() => router.push(href)}
+                onClick={() => go(href)}
                 className={`h-[92px] rounded-[22px] bg-white/[0.08] p-4 flex flex-col justify-between items-start text-left active:scale-[0.97] transition-transform ${
                   active ? 'ring-1 ring-inset ring-yellow-400/60' : ''
                 }`}
@@ -151,7 +199,7 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
               <button
                 key={href}
                 type="button"
-                onClick={() => router.push(href)}
+                onClick={() => go(href)}
                 className="h-9 px-3.5 rounded-full bg-white/[0.08] inline-flex items-center gap-1.5 text-[13.5px] text-zinc-400 active:scale-95 transition-transform"
               >
                 <Icon className="w-[15px] h-[15px]" />

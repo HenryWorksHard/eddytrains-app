@@ -22,7 +22,12 @@
 
 type State = 'idle' | 'pending' | 'showing' | 'finishing'
 
-const SHOW_DELAY = 150 // ms: quick loads never flash the loader
+// Only slow loads show it (Dec 2026). A screen that is ready within this
+// time just appears; the loader is for the loads you'd otherwise wonder about.
+const SHOW_DELAY = 600 // ms
+// Once it shows, it stays at least this long, so a load that finishes just
+// after the delay doesn't blink the logo on and straight off again.
+const MIN_VISIBLE = 300 // ms
 const CAP = 0.9 // the line approaches this while loading
 const TAU = 800 // ms: how fast it approaches (about 65% after 1s, 85% after 2s)
 const GRACE = 50 // ms: lets one loading state hand over to the next without finishing in between
@@ -30,12 +35,15 @@ const FINISH_MS = 160 // the run to a full logo, while the screen fades in
 const FADE_MS = 180 // matches .cmpd-loader's opacity transition
 
 let state: State = 'idle'
+const initialPath = typeof window === 'undefined' ? '' : window.location.pathname
 let holders = 0
 let everShown = false
 let root: HTMLDivElement | null = null
 let fill: HTMLDivElement | null = null
+let logo: HTMLImageElement | null = null
 let showTimer: ReturnType<typeof setTimeout> | null = null
 let showAt = 0
+let shownAt = 0
 let graceTimer: ReturnType<typeof setTimeout> | null = null
 let finishTimer: ReturnType<typeof setTimeout> | null = null
 let raf = 0
@@ -54,7 +62,16 @@ function ensureDom() {
     '<div class="cmpd-loader-line"><div class="cmpd-loader-fill"></div></div>' +
     '</div>'
   fill = root.querySelector('.cmpd-loader-fill')
+  logo = root.querySelector('img')
   document.body.appendChild(root)
+}
+
+// Build it (hidden) as soon as the app loads, so the logo image is already
+// loaded the first time the loader shows. Built on demand, the first frame
+// could show the yellow line with no letters above it.
+if (typeof window !== 'undefined') {
+  if (document.body) ensureDom()
+  else document.addEventListener('DOMContentLoaded', ensureDom, { once: true })
 }
 
 function setFill(p: number) {
@@ -90,21 +107,48 @@ function show(instant: boolean) {
   if (!root || !fill) return
   everShown = true
   state = 'showing'
+  // The cold-start loader carries on from the splash, so it can go the
+  // moment the screen is ready; only a delayed one has a minimum (timed from
+  // when it actually appears, in reveal).
+  shownAt = -Infinity
+  const minimum = !instant
   fill.style.transition = 'none'
-  floor = 0
+  // The cold-start loader takes over from the native splash, which already
+  // shows the whole logo, line and all. Starting its line again from zero
+  // read as the loader glitching and restarting, so it holds the full logo
+  // and just fades when the screen is ready.
+  floor = instant ? 1 : 0
   startedAt = performance.now()
-  setFill(0)
+  setFill(floor)
   root.classList.toggle('is-instant', instant)
+  cancelAnimationFrame(raf)
+  raf = requestAnimationFrame(tick)
+  // Never show the line without the letters: wait for the image if it is
+  // somehow not ready yet (it normally is, see above).
+  if (logo && !logo.complete) {
+    logo.decode().catch(() => {}).finally(() => reveal(minimum))
+  } else {
+    reveal(minimum)
+  }
+}
+
+function reveal(minimum: boolean) {
+  // Nothing to reveal if the load finished while the image was coming in.
+  if (state !== 'showing' || holders === 0 || !root) return
+  if (minimum) shownAt = performance.now()
   // Force the start state to paint before the fade-in runs.
   void root.offsetWidth
   root.classList.add('is-visible')
-  cancelAnimationFrame(raf)
-  raf = requestAnimationFrame(tick)
 }
 
 function finish() {
   graceTimer = null
   if (holders > 0 || !root || !fill) return
+  const early = MIN_VISIBLE - (performance.now() - shownAt)
+  if (early > 0) {
+    graceTimer = setTimeout(finish, early)
+    return
+  }
   state = 'finishing'
   cancelAnimationFrame(raf)
   // The screen is ready: start showing it now. The line finishes while the
@@ -154,7 +198,9 @@ export function acquireLoader(delay = SHOW_DELAY) {
     // logo doesn't blink between the two.
     // Only for a page's own loading state: a tab tap in the first seconds
     // keeps its usual delay so a quick switch doesn't flash the overlay.
-    if (!everShown && delay <= SHOW_DELAY && performance.now() < 8000) {
+    // "The very first load" means before any in-app navigation: a screen
+    // opened from the menu a few seconds after launch waits like any other.
+    if (!everShown && delay <= SHOW_DELAY && performance.now() < 8000 && location.pathname === initialPath) {
       show(true)
       return
     }

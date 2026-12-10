@@ -7,6 +7,7 @@ import { ChevronLeft, Plus, Target, Trash2, CircleCheck, Loader2, X } from 'luci
 import BottomNav from '../components/BottomNav'
 import FloatingMenu from '../components/FloatingMenu'
 import GoalsSkeleton from '@/components/skeletons/GoalsSkeleton'
+import { useFadeInOnLoad } from '../lib/useFadeInOnLoad'
 
 type Goal = {
   id: string
@@ -52,6 +53,7 @@ export default function GoalsPage() {
     dedupingInterval: 60000,
   })
   const [adding, setAdding] = useState(false)
+  const fadeIn = useFadeInOnLoad(!!data)
 
   if (!data) return <GoalsSkeleton />
 
@@ -62,7 +64,7 @@ export default function GoalsPage() {
     <div className="min-h-screen pb-nav">
       {/* A main section: the menu button floats top-left, like Home. */}
       <FloatingMenu />
-      <header className="px-4 pt-2">
+      <header className={`px-4 pt-2 ${fadeIn ?? ''}`}>
         <div className="h-10" />
         <div className="px-1 pt-2 flex items-center justify-between gap-3">
           <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">Goals</h1>
@@ -76,7 +78,7 @@ export default function GoalsPage() {
         </div>
       </header>
 
-      <main className="px-4 pt-5 pb-4 space-y-8">
+      <main className={`px-4 pt-5 pb-4 space-y-8 ${fadeIn ?? ''}`}>
         {active.length === 0 && achieved.length === 0 && (
           <div className="rounded-3xl bg-white/[0.075] p-7 text-center">
             <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">

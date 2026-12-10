@@ -7,7 +7,7 @@ import { createClient } from '../../lib/supabase/client'
 import BottomNav from '../../components/BottomNav'
 import { ChevronDown, ChevronLeft, Save } from 'lucide-react'
 import Link from 'next/link'
-import AppLoading from '@/components/AppLoading'
+import LoadingFrame from '@/components/skeletons/LoadingFrame'
 
 interface CalcData {
   height_cm: number
@@ -172,10 +172,12 @@ export default function NutritionCalculatorPage() {
 
     setSaving(false)
     router.push('/nutrition')
+    // The Nutrition tab may be loaded ahead with the old plan: drop it.
+    router.refresh()
   }
 
   if (loading) {
-    return <AppLoading />
+    return <LoadingFrame />
   }
 
   // Shared look for the fields on this page (Dec 2026 redesign): raised glass,
@@ -186,7 +188,7 @@ export default function NutritionCalculatorPage() {
 
   return (
     <div className="min-h-screen pb-nav">
-      <header className="px-4 pt-3 flex items-center gap-3">
+      <header className="px-4 pt-3 flex items-center gap-3 screen-in">
         <Link
           href="/nutrition"
           aria-label="Back to nutrition"
@@ -202,7 +204,7 @@ export default function NutritionCalculatorPage() {
         </div>
       </header>
 
-      <main className="px-4 pt-6 pb-4 space-y-4">
+      <main className="px-4 pt-6 pb-4 space-y-4 screen-in">
         <section className="bg-white/[0.075] rounded-3xl p-5 space-y-5">
           <h2 className="text-[17px] font-semibold text-white">Your details</h2>
 

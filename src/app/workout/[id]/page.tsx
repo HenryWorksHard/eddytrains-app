@@ -5,7 +5,7 @@ import BottomNav from '../../components/BottomNav'
 import CompleteWorkoutButton from './CompleteWorkoutButton'
 import WorkoutClient from './WorkoutClient'
 import WorkoutHeader from './WorkoutHeader'
-import { WorkoutProgressProvider } from './WorkoutProgress'
+import { SessionReveal, WorkoutProgressProvider } from './WorkoutProgress'
 import { estimateOneRm } from '../../lib/tonnage'
 import { todayInTz } from '@/app/lib/dateUtils'
 
@@ -401,15 +401,17 @@ export default async function WorkoutDetailPage({
           )}
 
           {exercises.length > 0 ? (
-            <WorkoutClient
-              workoutId={workoutId}
-              exercises={exercises}
-              oneRMs={oneRMs}
-              personalBests={personalBests}
-              clientProgramId={clientProgramId}
-              scheduledDate={effectiveDate}
-              finishers={finishers}
-            />
+            <SessionReveal>
+              <WorkoutClient
+                workoutId={workoutId}
+                exercises={exercises}
+                oneRMs={oneRMs}
+                personalBests={personalBests}
+                clientProgramId={clientProgramId}
+                scheduledDate={effectiveDate}
+                finishers={finishers}
+              />
+            </SessionReveal>
           ) : !workout.notes ? (
             /* Only show "No exercises yet" if there are also no notes */
             <div className="bg-white/[0.075] rounded-3xl p-8 text-center">
@@ -423,14 +425,25 @@ export default async function WorkoutDetailPage({
           {exercises.length > 0 && <div id="workout-end-sentinel" className="h-1" />}
         </main>
 
-        {(exercises.length > 0 || workout.notes) && (
+        {exercises.length > 0 ? (
+          // Waits with the list, so it doesn't sit under closed cards and
+          // then get pushed down when the current one opens.
+          <SessionReveal>
+            <CompleteWorkoutButton
+              workoutId={workoutId}
+              clientProgramId={clientProgramId}
+              scheduledDate={effectiveDate}
+              isCompleted={isCompleted}
+            />
+          </SessionReveal>
+        ) : workout.notes ? (
           <CompleteWorkoutButton
             workoutId={workoutId}
             clientProgramId={clientProgramId}
             scheduledDate={effectiveDate}
             isCompleted={isCompleted}
           />
-        )}
+        ) : null}
       </WorkoutProgressProvider>
 
       <BottomNav />

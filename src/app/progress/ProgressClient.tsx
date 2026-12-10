@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import useSWR from 'swr'
 import SignedPhoto from '../components/SignedPhoto'
 import { useSignedUrls } from '../lib/useSignedUrls'
 import Link from 'next/link'
@@ -63,6 +64,24 @@ type ChartMode = 'volume' | 'exercise'
 type VolumePoint = { label: string; value: number }
 type ExercisePoint = { date: string; weight: number; reps: number }
 
+// The volume chart's data. Its key is exported so the Progress page can
+// start this request alongside its own, instead of after this component
+// mounts (they used to load one after the other).
+export const volumeChartKey = (period: Period, tz: string) =>
+  `/api/progress/tonnage?period=${period}&tz=${encodeURIComponent(tz)}`
+export const chartFetcher = (url: string) =>
+  fetch(url).then((r) => {
+    if (!r.ok) throw new Error(String(r.status))
+    return r.json()
+  })
+const chartOptions = {
+  revalidateOnFocus: false,
+  dedupingInterval: 300000,
+  // Switching period or exercise keeps the current chart up until the new
+  // one is in, rather than dropping to a spinner and back.
+  keepPreviousData: true,
+}
+
 export default function ProgressClient({
   oneRMs,
   estimated1RMs,
@@ -87,10 +106,42 @@ export default function ProgressClient({
   const [selectedExercise, setSelectedExercise] = useState<string>('')
   const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false)
 
-  // Chart data
-  const [volumePoints, setVolumePoints] = useState<VolumePoint[]>([])
-  const [exercisePoints, setExercisePoints] = useState<ExercisePoint[]>([])
-  const [chartLoading, setChartLoading] = useState(false)
+  // Chart data, cached per period and exercise, so a chart seen once this
+  // session shows at once.
+  const [tz] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const volume = useSWR<{ series?: VolumePoint[]; tonnage?: number }>(
+    mode === 'volume' ? volumeChartKey(period, tz) : null,
+    chartFetcher,
+    chartOptions,
+  )
+  const progression = useSWR<{ progression?: { date: string; weight: number; reps: number }[] }>(
+    mode === 'exercise' && selectedExercise
+      ? `/api/progress/progression?exercise=${encodeURIComponent(selectedExercise)}&period=${period}&tz=${encodeURIComponent(tz)}`
+      : null,
+    chartFetcher,
+    chartOptions,
+  )
+  const volumePoints: VolumePoint[] = useMemo(() => {
+    const d = volume.data
+    if (!d) return []
+    if (Array.isArray(d.series) && d.series.length > 0) return d.series
+    return [{ label: labelFor(period), value: d.tonnage ?? 0 }]
+  }, [volume.data, period])
+  const exercisePoints: ExercisePoint[] = useMemo(
+    () =>
+      (progression.data?.progression || []).map((p) => ({
+        date: new Date(p.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        weight: p.weight,
+        reps: p.reps,
+      })),
+    [progression.data],
+  )
+  // Loading only when there's nothing to show yet: before the first answer
+  // (an error counts as an answer, and shows the empty state).
+  const chartLoading =
+    mode === 'volume'
+      ? volume.data === undefined && !volume.error
+      : !!selectedExercise && progression.data === undefined && !progression.error
 
   // Merge tested + estimated PRs into one sorted list.
   // Audit fix (2026-08-23): also carry weight_kg through so the display
@@ -148,52 +199,6 @@ export default function ProgressClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Fetch chart data when mode/period/exercise changes.
-  useEffect(() => {
-    setChartLoading(true)
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-
-    if (mode === 'volume') {
-      fetch(`/api/progress/tonnage?period=${period}&tz=${encodeURIComponent(tz)}`)
-        .then((r) => r.json())
-        .then((d) => {
-          if (Array.isArray(d.series) && d.series.length > 0) {
-            setVolumePoints(d.series)
-          } else {
-            setVolumePoints([{ label: labelFor(period), value: d.tonnage ?? 0 }])
-          }
-        })
-        .catch(() => setVolumePoints([]))
-        .finally(() => setChartLoading(false))
-      return
-    }
-
-    if (!selectedExercise) {
-      setExercisePoints([])
-      setChartLoading(false)
-      return
-    }
-
-    fetch(
-      `/api/progress/progression?exercise=${encodeURIComponent(selectedExercise)}&period=${period}&tz=${encodeURIComponent(tz)}`
-    )
-      .then((r) => r.json())
-      .then((d) => {
-        const points: ExercisePoint[] = (d.progression || []).map(
-          (p: { date: string; weight: number; reps: number }) => ({
-            date: new Date(p.date).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-            }),
-            weight: p.weight,
-            reps: p.reps,
-          })
-        )
-        setExercisePoints(points)
-      })
-      .catch(() => setExercisePoints([]))
-      .finally(() => setChartLoading(false))
-  }, [mode, period, selectedExercise])
 
   return (
     <main className="px-4 pt-5 pb-4 space-y-8">
@@ -304,8 +309,12 @@ export default function ProgressClient({
 
         <div className="mt-4">
           {chartLoading ? (
+            // Same height as the chart and its total line below, so nothing
+            // moves when it lands. The spinner only fades in if it's slow.
             <div className="h-36 flex items-center justify-center">
-              <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+              <div className="delayed-in">
+                <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+              </div>
             </div>
           ) : mode === 'volume' ? (
             <VolumeChart points={volumePoints} />
@@ -319,6 +328,11 @@ export default function ProgressClient({
           <div className="flex items-center justify-between mt-4 pt-4 border-t border-white/10 text-[13px] text-zinc-400 tabular-nums">
             <span>Best: {Math.max(...exercisePoints.map((p) => p.weight))}kg</span>
             <span>{exercisePoints.length} sessions</span>
+          </div>
+        )}
+        {mode === 'volume' && chartLoading && (
+          <div aria-hidden className="mt-4 pt-4 border-t border-white/10 text-[13px] invisible">
+            <span>Total</span>
           </div>
         )}
         {mode === 'volume' && volumePoints.length > 0 && (

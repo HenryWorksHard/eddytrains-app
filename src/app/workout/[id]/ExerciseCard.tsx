@@ -1423,6 +1423,8 @@ function ExerciseCardInner({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => handleLogSet(n)}
           disabled={!canLog}
+          // Logging buzzes on its own (stronger for a session best).
+          data-haptic="off"
           className={`${PRIMARY_BUTTON} mt-4`}
         >
           {editingLogged ? `Update set ${n}` : `Log set ${n}`}
@@ -1640,7 +1642,7 @@ function ExerciseCardInner({
                     </button>
                   </div>
                 ) : (
-                  <button type="button" onClick={toggleCardioComplete} className={PRIMARY_BUTTON}>
+                  <button type="button" onClick={toggleCardioComplete} data-haptic="off" className={PRIMARY_BUTTON}>
                     Mark complete
                   </button>
                 )}

@@ -582,6 +582,9 @@ export default function CompleteWorkoutButton({
 
     setTimeout(() => {
       router.replace('/dashboard?completed=true')
+      // The tabs are loaded ahead (BottomNav), and this workout's screen in
+      // memory still says it isn't done: drop them so they reload.
+      router.refresh()
     }, 600)
   }
 

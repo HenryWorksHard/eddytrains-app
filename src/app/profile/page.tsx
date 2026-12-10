@@ -12,7 +12,7 @@ import WorkoutReminders from '@/components/WorkoutReminders'
 import BottomNav from '../components/BottomNav'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
 import { Sparkles, Camera, ChevronRight, Loader2 } from 'lucide-react'
-import AppLoading from '@/components/AppLoading'
+import LoadingFrame from '@/components/skeletons/LoadingFrame'
 import { useSignedUrls } from '../lib/useSignedUrls'
 
 // NB: Progress pictures live on the dedicated /progress-pictures page.
@@ -305,7 +305,7 @@ export default function ProfilePage() {
   }
 
   if (loading) {
-    return <AppLoading />
+    return <LoadingFrame />
   }
 
   const initial = (profile?.full_name || profile?.email || '?').trim().charAt(0).toUpperCase() || '?'
@@ -326,7 +326,7 @@ export default function ProfilePage() {
         <HamburgerButton onClick={() => setMenuOpen(true)} />
       </div>
 
-      <header className="px-6 pt-12 pb-2 text-center">
+      <header className="px-6 pt-12 pb-2 text-center screen-in">
         <button
           onClick={startPfpUpload}
           disabled={uploadingPfp}
@@ -364,7 +364,7 @@ export default function ProfilePage() {
         <p className="text-zinc-400 text-[15px] mt-1 break-all">{profile?.email}</p>
       </header>
 
-      <main className="px-4 pt-6 pb-4 space-y-8">
+      <main className="px-4 pt-6 pb-4 space-y-8 screen-in">
         {/* Account section */}
         <section>
           <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Account</h2>

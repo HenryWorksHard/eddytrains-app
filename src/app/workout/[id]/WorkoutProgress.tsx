@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 
 // Session progress for the header. WorkoutClient owns the logged sets, the
 // header sits above it in the server-rendered page, so the two meet here.
@@ -93,4 +93,26 @@ export function useWorkoutProgressSetter() {
 
 export function useUnloggedDrafts() {
   return useContext(UnloggedDraftsContext)
+}
+
+// How long the exercise list waits for this session's saved sets before it
+// shows anyway (no signal), collapsed rather than with the current one open.
+const REVEAL_BACKSTOP_MS = 2500
+
+/**
+ * Holds part of the workout screen back until this session's saved sets have
+ * loaded (WorkoutClient reports progress), then fades it in. The screen then
+ * arrives with the current exercise already open, instead of showing every
+ * exercise closed and jumping one open half a second later. It keeps its
+ * space while hidden, so nothing around it moves.
+ */
+export function SessionReveal({ children }: { children: ReactNode }) {
+  const progress = useContext(ProgressValueContext)
+  const [waitedOut, setWaitedOut] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setWaitedOut(true), REVEAL_BACKSTOP_MS)
+    return () => clearTimeout(t)
+  }, [])
+  const shown = progress !== null || waitedOut
+  return <div className={shown ? 'screen-in' : 'opacity-0'}>{children}</div>
 }

@@ -1,9 +1,6 @@
-import CmpdLoader from '@/components/CmpdLoader'
+import LoadingFrame from './LoadingFrame'
 
-/**
- * Was a grey placeholder layout. Longer loads now all show the CMPD loader,
- * so this keeps its name for the pages that import it and renders that.
- */
+/** The screen's loading state: see LoadingFrame. */
 export default function DashboardSkeleton() {
-  return <CmpdLoader />
+  return <LoadingFrame />
 }

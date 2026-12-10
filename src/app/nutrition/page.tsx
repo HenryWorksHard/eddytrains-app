@@ -10,7 +10,7 @@ import Sidebar from '@/components/Sidebar'
 import TrainerNutritionView from './TrainerNutritionView'
 import MealTracker from './MealTracker'
 
-export const revalidate = 0 // Disable caching for debugging
+export const revalidate = 0
 
 // Admin client for bypassing RLS if needed
 function getAdminClient() {
@@ -36,42 +36,49 @@ export default async function NutritionPage() {
     redirect('/login')
   }
 
-  // Get user profile with role - try admin client first, fallback to regular
-  let profile = null
-  let profileError = null
-  
-  try {
-    const adminClient = getAdminClient()
-    const result = await adminClient
-      .from('profiles')
-      .select('role, can_access_nutrition, organization_id')
-      .eq('id', user.id)
-      .single()
-    profile = result.data
-    profileError = result.error
-  } catch (e) {
-    console.error('[Nutrition] Admin client failed, using regular client:', e)
-    // Fallback to regular client
-    const result = await supabase
-      .from('profiles')
-      .select('role, can_access_nutrition, organization_id')
-      .eq('id', user.id)
-      .single()
-    profile = result.data
-    profileError = result.error
+  // The profile and both plans are independent, so they load together in
+  // one round (they used to be two rounds, one after the other). A trainer
+  // has no plans of their own, so for them the plan lookups just come back
+  // empty.
+  const loadProfile = async () => {
+    try {
+      const { data } = await getAdminClient()
+        .from('profiles')
+        .select('role, can_access_nutrition, organization_id')
+        .eq('id', user.id)
+        .single()
+      return data
+    } catch (e) {
+      console.error('[Nutrition] Admin client failed, using regular client:', e)
+      const { data } = await supabase
+        .from('profiles')
+        .select('role, can_access_nutrition, organization_id')
+        .eq('id', user.id)
+        .single()
+      return data
+    }
   }
 
-  console.log('[Nutrition] Profile query:', { 
-    userId: user.id, 
-    userEmail: user.email,
-    profile: profile,
-    error: profileError?.message 
-  })
+  const [profile, trainerPlanResult, clientPlanResult] = await Promise.all([
+    loadProfile(),
+    supabase
+      .from('client_nutrition')
+      .select(`*, nutrition_plans (*)`)
+      .eq('client_id', user.id)
+      .eq('is_active', true)
+      .eq('created_by_type', 'trainer')
+      .maybeSingle(),
+    supabase
+      .from('client_nutrition')
+      .select('*')
+      .eq('client_id', user.id)
+      .eq('is_active', true)
+      .eq('created_by_type', 'client')
+      .maybeSingle(),
+  ])
 
   const role = profile?.role || 'client'
   const isTrainer = ['trainer', 'admin', 'company_admin', 'super_admin'].includes(role)
-  
-  console.log('[Nutrition] Role detection:', { role, isTrainer })
 
   // TRAINER VIEW - Show client selector
   if (isTrainer) {
@@ -122,24 +129,6 @@ export default async function NutritionPage() {
   }
 
   // CLIENT VIEW - Show their own nutrition
-  const [trainerPlanResult, clientPlanResult] = await Promise.all([
-    supabase
-      .from('client_nutrition')
-      .select(`*, nutrition_plans (*)`)
-      .eq('client_id', user.id)
-      .eq('is_active', true)
-      .eq('created_by_type', 'trainer')
-      .single(),
-    
-    supabase
-      .from('client_nutrition')
-      .select('*')
-      .eq('client_id', user.id)
-      .eq('is_active', true)
-      .eq('created_by_type', 'client')
-      .single()
-  ])
-
   const trainerPlan = trainerPlanResult.data
   const clientPlan = clientPlanResult.data
 

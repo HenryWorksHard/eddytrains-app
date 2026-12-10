@@ -2,9 +2,8 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import Link from 'next/link'
-import useSWR from 'swr'
 import { Camera, Check, ChevronRight, CircleCheck, Flame, Moon, Play, Target, Utensils } from 'lucide-react'
-import { apiFetch } from '@/app/lib/api'
+import type { GoalSummary, MealDay } from './homeData'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
 import WorkoutCalendar from '../components/WorkoutCalendar'
@@ -42,27 +41,9 @@ interface DashboardClientProps {
   streak?: number
   longestStreak?: number
   lastProgressPhotoDate?: string | null
-}
-
-type GoalSummary = {
-  id: string
-  title: string
-  kind: 'lift' | 'workouts' | 'body_weight' | 'custom'
-  target_value: number | null
-  current_value: number
-  achieved: boolean
-}
-const goalsFetcher = (url: string): Promise<{ goals: GoalSummary[] }> =>
-  fetch(url).then((r) => r.json())
-
-// Today's meal log and target, for the calories tile. Clients without
-// nutrition access get a 403 here, and the tile just doesn't show.
-type MealDay = { target: { calories: number } | null; logs: { calories: number }[] }
-const mealDayFetcher = async (url: string): Promise<MealDay | null> => {
-  const res = await apiFetch(url)
-  if (!res.ok || res.redirected) return null
-  const data = await res.json().catch(() => null)
-  return data && Array.isArray(data.logs) ? (data as MealDay) : null
+  // Fetched by ClientDashboard alongside the dashboard, so Home draws once.
+  goalsData?: { goals: GoalSummary[] }
+  mealDay?: MealDay | null
 }
 
 /** YYYY-MM-DD in the device's own timezone. */
@@ -146,7 +127,7 @@ function Ring({ percent, size = 48, stroke = 5, icon }: { percent: number; size?
   )
 }
 
-export default function DashboardClient({ firstName, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null }: DashboardClientProps) {
+export default function DashboardClient({ firstName, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null, goalsData, mealDay }: DashboardClientProps) {
   const completedSet = new Set(completedWorkouts)
   // False for the server render and the hydration pass (dates and the
   // greeting depend on the phone's clock), true on every client render after
@@ -157,20 +138,9 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
   const greeting = greetingFor(now.getHours())
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const { data: goalsData } = useSWR('/api/goals', goalsFetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 300000,
-    shouldRetryOnError: false,
-  })
   const topGoal = (goalsData?.goals || []).find((g) => !g.achieved) || null
 
   const todayKey = dayKey(now)
-  const { data: mealDay } = useSWR(mounted ? `/api/nutrition/meals?day=${todayKey}` : null, mealDayFetcher, {
-    revalidateOnFocus: true,
-    dedupingInterval: 60000,
-    shouldRetryOnError: false,
-  })
-
 
   const todayDayOfWeek = now.getDay()
   const todayWorkouts = workoutsByDay[todayDayOfWeek] || []

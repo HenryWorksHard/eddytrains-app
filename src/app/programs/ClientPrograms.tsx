@@ -8,6 +8,7 @@ import BottomNav from '../components/BottomNav'
 import PageHeader from '../components/PageHeader'
 import ClientProgramsContent from './ClientProgramsContent'
 import ProgramsSkeleton from '@/components/skeletons/ProgramsSkeleton'
+import { useFadeInOnLoad } from '../lib/useFadeInOnLoad'
 
 const fetcher = (url: string) => fetch(url).then(res => {
   if (!res.ok) throw new Error('Failed to fetch')
@@ -22,6 +23,7 @@ export default function ClientPrograms() {
     revalidateOnReconnect: false,
     dedupingInterval: 300000,
   })
+  const fadeIn = useFadeInOnLoad(!!data)
 
   useEffect(() => {
     if (error) {
@@ -39,7 +41,7 @@ export default function ClientPrograms() {
     return (
       <div className="min-h-screen pb-nav">
         <PageHeader title="Programs" />
-        <main className="px-4 pt-5 pb-4">
+        <main className={`px-4 pt-5 pb-4 ${fadeIn ?? ''}`}>
           <div className="rounded-3xl bg-white/[0.075] p-7 text-center">
             <div className="w-14 h-14 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <Dumbbell className="w-7 h-7 text-yellow-400" />
@@ -56,7 +58,7 @@ export default function ClientPrograms() {
   return (
     <div className="min-h-screen pb-nav">
       <PageHeader title="Programs" />
-      <main className="px-4 pt-5 pb-4">
+      <main className={`px-4 pt-5 pb-4 ${fadeIn ?? ''}`}>
         <ClientProgramsContent 
           clientPrograms={data.clientPrograms}
           programWorkoutsMap={data.programWorkoutsMap}

@@ -8,9 +8,9 @@ import { acquireLoader, releaseLoader } from './loaderOverlay'
  * app's one CMPD loader open (see loaderOverlay.ts), so loading states that
  * follow each other share one unbroken line instead of each starting again.
  *
- * Only longer loads use it: the first load of a screen's data, and a
- * navigation still pending after half a second (LinkPendingLoader).
- * Ordinary page switches have no loading screen at all.
+ * It only shows for slow loads: a screen's data still loading after 0.6s, or
+ * a navigation still pending after 0.8s (LinkPendingLoader). Anything faster
+ * just appears.
  *
  * `inline` and `cover` are kept so existing callers compile; every loader is
  * now the same full-screen one.

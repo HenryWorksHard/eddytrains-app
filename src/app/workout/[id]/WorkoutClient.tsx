@@ -241,16 +241,58 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       const user = await getVerifiedUser(supabase)
       if (!user) return
 
-      // Check if there's an existing workout_log for today's scheduled workout
-      const { data: todayLog } = await supabase
-        .from('workout_logs')
-        .select('id')
-        .eq('client_id', user.id)
-        .eq('workout_id', workoutId)
-        .eq('scheduled_date', scheduledDate || formatDateToString(new Date()))
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle()
+      // Today's session in ONE round trip: the workout_log with its sets,
+      // skips and swaps embedded (each of those tables has exactly one
+      // foreign key to workout_logs). This used to be four calls one after
+      // another from the phone, and the screen waited on all four before it
+      // could open the current exercise, so it visibly jumped half a second
+      // after arriving. Same rows, same RLS, just fetched together.
+      const sessionDate = scheduledDate || formatDateToString(new Date())
+      const logFor = (cols: string) =>
+        supabase
+          .from('workout_logs')
+          .select(cols)
+          .eq('client_id', user.id)
+          .eq('workout_id', workoutId)
+          .eq('scheduled_date', sessionDate)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      const SET_COLS = 'exercise_id, set_number, weight_kg, reps_completed, steps_completed, swapped_exercise_name, is_skipped'
+      const SKIP_COLS = 'workout_exercise_id, reason_category, reason_details'
+      const SWAP_COLS = 'workout_exercise_id, substituted_exercise_name, is_custom'
+      type SessionRow = {
+        id: string
+        set_logs: { exercise_id: string; set_number: number; weight_kg: number | null; reps_completed: number | null; steps_completed: number | null; swapped_exercise_name: string | null; is_skipped: boolean | null }[] | null
+        workout_exercise_skips: { workout_exercise_id: string; reason_category: string | null; reason_details: string | null }[] | null
+        workout_exercise_swaps: { workout_exercise_id: string; substituted_exercise_name: string; is_custom: boolean | null }[] | null
+      }
+
+      const embedded = await logFor(
+        `id, set_logs(${SET_COLS}), workout_exercise_skips(${SKIP_COLS}), workout_exercise_swaps(${SWAP_COLS})`,
+      )
+      let todayLog = (embedded.data as unknown as SessionRow | null) ?? null
+
+      if (embedded.error) {
+        // Never lose a restore to the combined query: fall back to separate
+        // calls (in parallel) if it is ever rejected.
+        console.error('[loadTodaySession] combined load failed, loading separately:', embedded.error.message)
+        const { data: idData } = await logFor('id')
+        const idRow = idData as unknown as { id: string } | null
+        if (idRow) {
+          const [setsRes, skipsRes, swapsRes] = await Promise.all([
+            supabase.from('set_logs').select(SET_COLS).eq('workout_log_id', idRow.id),
+            supabase.from('workout_exercise_skips').select(SKIP_COLS).eq('workout_log_id', idRow.id),
+            supabase.from('workout_exercise_swaps').select(SWAP_COLS).eq('workout_log_id', idRow.id),
+          ])
+          todayLog = {
+            id: idRow.id,
+            set_logs: setsRes.data as SessionRow['set_logs'],
+            workout_exercise_skips: skipsRes.data as SessionRow['workout_exercise_skips'],
+            workout_exercise_swaps: swapsRes.data as SessionRow['workout_exercise_swaps'],
+          }
+        }
+      }
 
       if (todayLog) {
         console.log('[loadTodaySession] Found existing session for today:', todayLog.id)
@@ -260,10 +302,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         // Load today's set_logs into setLogs state (these are CONFIRMED logs).
         // Also pull swapped_exercise_name + is_skipped so per-session swap
         // and per-set skip state survive a page reload.
-        const { data: todaySets } = await supabase
-          .from('set_logs')
-          .select('exercise_id, set_number, weight_kg, reps_completed, steps_completed, swapped_exercise_name, is_skipped')
-          .eq('workout_log_id', todayLog.id)
+        const todaySets = todayLog.set_logs
 
         if (todaySets && todaySets.length > 0) {
           console.log('[loadTodaySession] Restoring', todaySets.length, 'logged sets from today')
@@ -310,10 +349,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
 
         // Also load any skipped exercises for this session so the cards
         // render in the skipped state on revisit.
-        const { data: skipRows } = await supabase
-          .from('workout_exercise_skips')
-          .select('workout_exercise_id, reason_category, reason_details')
-          .eq('workout_log_id', todayLog.id)
+        const skipRows = todayLog.workout_exercise_skips
 
         if (skipRows && skipRows.length > 0) {
           const m = new Map<string, { reasonCategory: 'injury' | 'equipment' | 'time' | 'other' | null; reasonDetails: string | null }>()
@@ -330,10 +366,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         // immediately when the user picks a swap, even if they leave without
         // logging any sets. The set_logs fallback above only covers sessions
         // where at least one set was saved after the swap.
-        const { data: swapRows } = await supabase
-          .from('workout_exercise_swaps')
-          .select('workout_exercise_id, substituted_exercise_name, is_custom')
-          .eq('workout_log_id', todayLog.id)
+        const swapRows = todayLog.workout_exercise_swaps
 
         if (swapRows && swapRows.length > 0) {
           setSwappedExercises((prev) => {

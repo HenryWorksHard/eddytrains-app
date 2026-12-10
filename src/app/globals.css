@@ -337,9 +337,24 @@ body {
   }
 }
 
-/* CMPD loader (src/components/CmpdLoader.tsx). Fades in after 150ms so quick
-   loads never flash it; the yellow line fills fast, then eases towards the
-   end and holds just short of full until the page is ready. */
+/* Content that arrives after a loading state fades in instead of popping.
+   backwards, not both: once it has played it leaves no stacking context. */
+@keyframes screen-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.screen-in {
+  animation: screen-in 220ms cubic-bezier(0.2, 0, 0.2, 1) backwards;
+}
+/* A small in-place spinner that only appears if the wait passes 0.4s, the
+   same rule as the CMPD loader: quick loads show nothing. */
+.delayed-in {
+  animation: screen-in 200ms ease-out 400ms backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-in { animation: none; }
+}
+
 /* Sign-in screens are plain black, no aurora: on a phone the strip behind
    the status bar is black, and these screens look cleanest as one black
    field with the logo, like the splash and the loader. Any page with a
@@ -604,22 +619,11 @@ tr:hover td {
    MOBILE UTILITIES & TOUCH FEEDBACK
    ==================================== */
 
-/* Touch feedback - active states for tap */
+/* Press feedback (the dip and spring back on every button, link and card)
+   is done in one place, src/components/PressFeedback.tsx, not here: a CSS
+   :active snap was invisible on a normal quick tap. */
 .touch-feedback {
-  transition: transform 0.1s ease, opacity 0.1s ease;
   -webkit-tap-highlight-color: transparent;
-}
-
-.touch-feedback:active {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-/* Smaller scale for buttons */
-button:active,
-a[role="button"]:active,
-.btn-active:active {
-  transform: scale(0.97);
 }
 
 /* Minimum tap target - 44px */

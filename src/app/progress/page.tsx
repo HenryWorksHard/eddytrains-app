@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import BottomNav from '../components/BottomNav'
 import PageHeader from '../components/PageHeader'
-import ProgressClient from './ProgressClient'
+import ProgressClient, { chartFetcher, volumeChartKey } from './ProgressClient'
 import ProgressSkeleton from '@/components/skeletons/ProgressSkeleton'
+import { useFadeInOnLoad } from '../lib/useFadeInOnLoad'
 
 const fetcher = (url: string) => fetch(url).then(res => {
   if (!res.ok) throw new Error('Failed to fetch')
@@ -22,6 +23,13 @@ export default function ProgressPage() {
     revalidateOnReconnect: false,
     dedupingInterval: 300000,
   })
+  // The chart's first view (this month's volume) starts loading now too,
+  // alongside the page's data, not after it.
+  useSWR(typeof window !== 'undefined' ? volumeChartKey('month', tz) : null, chartFetcher, {
+    revalidateOnFocus: false,
+    dedupingInterval: 300000,
+  })
+  const fadeIn = useFadeInOnLoad(!!data)
 
   useEffect(() => {
     if (error) {
@@ -38,6 +46,7 @@ export default function ProgressPage() {
   return (
     <div className="min-h-screen pb-nav">
       <PageHeader title="Progress" />
+      <div className={fadeIn}>
       <ProgressClient
         oneRMs={data.oneRMs}
         estimated1RMs={data.estimated1RMs || []}
@@ -49,6 +58,7 @@ export default function ProgressPage() {
         streak={data.streak ?? 0}
         longestStreak={data.longestStreak ?? 0}
       />
+      </div>
       <BottomNav />
     </div>
   )
