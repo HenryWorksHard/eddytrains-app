@@ -30,7 +30,7 @@ The update has two halves:
 | 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
 | Subtitle, promo text, keywords, description, What's New, review note | Below, ready to paste |
 | Production build | Passes locally (92 of 92 pages) and on Vercel |
-| Account deletion fix | [PR #70](https://github.com/HenryWorksHard/eddytrains-app/pull/70), separate, safe to ship now (see below) |
+| Account deletion fix | [PR #70](https://github.com/HenryWorksHard/eddytrains-app/pull/70), merged and live 10 Dec |
 
 ## Left to do
 
@@ -38,10 +38,9 @@ The update has two halves:
 
 - ~~Apply the profiles lockdown.~~ **Done 10 Dec**, on Louis's go. Details in
   "Security" below.
-- **Merge PR #70.** Delete my account fails for every client today (details
-  below). It's server-only, so it can go live during the 1.0 review without
-  changing anything the reviewer sees, except that deletion works if they
-  try it.
+- ~~Merge PR #70.~~ **Done 10 Dec**: merged as 791c2bc, live on
+  app.cmpdcollective.com (production deployment confirmed). Delete my
+  account works for clients.
 
 **After 1.0 is approved:**
 
