@@ -79,6 +79,22 @@ type SendInviteArgs = {
   orgName?: string | null
 }
 
+
+/**
+ * Escape a value before it goes into an email's HTML. Names and org names
+ * come from people (the public /signup form included); unescaped, someone
+ * could sign up a victim's address with markup in their org name and send
+ * them a phishing email from app@cmpdcollective.com.
+ */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 export async function sendInviteEmail({
   email,
   fullName,
@@ -92,11 +108,11 @@ export async function sendInviteEmail({
   const resend = getResend()
   const link = `${getAppUrl()}/accept-invite?token=${token}`
   const logoUrl = `${getAppUrl()}/logo.svg`
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
   const fromLine = trainerName
-    ? `${trainerName} has set up your CMPD Fitness account.`
+    ? `${escapeHtml(trainerName)} has set up your CMPD Fitness account.`
     : orgName
-    ? `${orgName} has set up your CMPD Fitness account.`
+    ? `${escapeHtml(orgName)} has set up your CMPD Fitness account.`
     : 'Your CMPD Fitness account is ready.'
 
   const html = `
@@ -190,9 +206,9 @@ export async function sendAccessRestoredEmail({
   const resend = getResend()
   const logoUrl = `${getAppUrl()}/logo.svg`
   const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
   const fromLine = trainerName
-    ? `Your trainer ${trainerName} has restored your CMPD Fitness app access.`
+    ? `Your trainer ${escapeHtml(trainerName)} has restored your CMPD Fitness app access.`
     : 'Your CMPD Fitness app access has been restored.'
 
   const html = `
@@ -276,9 +292,9 @@ export async function sendAccessPausedEmail({
   }
   const resend = getResend()
   const logoUrl = `${getAppUrl()}/logo.svg`
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
   const fromLine = trainerName
-    ? `Your trainer ${trainerName} has paused your CMPD Fitness app access.`
+    ? `Your trainer ${escapeHtml(trainerName)} has paused your CMPD Fitness app access.`
     : 'Your trainer has paused your CMPD Fitness app access.'
 
   const html = `
@@ -364,7 +380,7 @@ export async function sendPasswordChangedEmail({
   const resend = getResend()
   const logoUrl = `${getAppUrl()}/logo.svg`
   const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
 
   // Format timestamp in Adelaide time when Intl supports it; otherwise UTC.
   let when: string
@@ -476,7 +492,7 @@ export async function sendPasswordResetEmail({
   }
   const resend = getResend()
   const logoUrl = `${getAppUrl()}/logo.svg`
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
 
   const html = `
     <!doctype html>
@@ -567,10 +583,10 @@ export async function sendProgramAssignedEmail({
   const resend = getResend()
   const logoUrl = `${getAppUrl()}/logo.svg`
   const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
   const assignerLine = trainerName
-    ? `<strong>${trainerName}</strong> has assigned you a new program: <strong>${programName}</strong>`
-    : `You've been assigned a new program: <strong>${programName}</strong>`
+    ? `<strong>${escapeHtml(trainerName)}</strong> has assigned you a new program: <strong>${escapeHtml(programName)}</strong>`
+    : `You've been assigned a new program: <strong>${escapeHtml(programName)}</strong>`
 
   const html = `
     <!doctype html>
@@ -664,9 +680,9 @@ export async function sendWelcomeAfterSignupEmail({
   const resend = getResend()
   const logoUrl = `${getAppUrl()}/logo.svg`
   const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${fullName.split(' ')[0]},` : 'Hi,'
+  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
   const trainerLine = trainerName
-    ? `<br><br>${trainerName} will be checking in on your progress.`
+    ? `<br><br>${escapeHtml(trainerName)} will be checking in on your progress.`
     : ''
 
   const html = `
@@ -770,8 +786,8 @@ export async function sendIntakeNotificationEmail({
   const appUrl = getAppUrl()
   const link = `${appUrl}/enquiries/${id}`
 
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // Quotes too: some values sit inside href="mailto:..." and href="tel:...".
+  const esc = escapeHtml
 
   const flagBlock = redFlags.length
     ? `<tr><td style="padding-bottom:24px;">

@@ -4,7 +4,10 @@ import { createClient } from '@/app/lib/supabase/server'
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
-  const next = searchParams.get('next') ?? '/dashboard'
+  // Only a same-site path. "//evil.com", or a backslash after the slash, would turn
+  // `${origin}${next}` into a redirect off the site.
+  const requested = searchParams.get('next') ?? '/dashboard'
+  const next = /^\/(?![\/\\])/.test(requested) ? requested : '/dashboard'
 
   if (code) {
     const supabase = await createClient()

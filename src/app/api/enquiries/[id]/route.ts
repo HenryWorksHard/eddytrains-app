@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getAuthContext, isTrainerRole, unauthorized, forbidden } from '@/app/lib/auth-guard'
+import { getAuthContext, canSeeEnquiries, unauthorized, forbidden } from '@/app/lib/auth-guard'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { isIntakeStatus } from '@/app/lib/intake'
 
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await getAuthContext()
   if (!ctx) return unauthorized()
-  if (!isTrainerRole(ctx.role)) return forbidden()
+  if (!canSeeEnquiries(ctx)) return forbidden()
 
   const { id } = await params
   const admin = getSupabaseAdmin()
@@ -33,7 +33,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await getAuthContext()
   if (!ctx) return unauthorized()
-  if (!isTrainerRole(ctx.role)) return forbidden()
+  if (!canSeeEnquiries(ctx)) return forbidden()
 
   const { id } = await params
   let body: { status?: string; notes?: string }

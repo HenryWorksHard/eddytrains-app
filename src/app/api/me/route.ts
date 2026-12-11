@@ -4,6 +4,7 @@ import { createClient as createServerClient } from '@/app/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { IMPERSONATION_COOKIE } from '@/app/lib/org-context'
+import { CMPD_ORG_ID } from '@/app/lib/catalog'
 
 // Admin client for bypassing RLS
 function getAdminClient() {
@@ -88,6 +89,11 @@ export async function GET() {
       orgName,
       orgLogoUrl,
       impersonating,
+      // Same rule as canSeeEnquiries in auth-guard: the landing-page inbox is
+      // CMPD's own, so other tenants don't get the nav item.
+      canSeeEnquiries:
+        profile.role === 'super_admin' ||
+        (['trainer', 'admin', 'company_admin'].includes(profile.role) && profile.organization_id === CMPD_ORG_ID),
     })
   } catch (error) {
     console.error('[API /me] Error:', error)

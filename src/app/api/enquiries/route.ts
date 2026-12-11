@@ -1,20 +1,21 @@
 import { NextResponse } from 'next/server'
-import { getAuthContext, isTrainerRole, unauthorized, forbidden } from '@/app/lib/auth-guard'
+import { getAuthContext, canSeeEnquiries, unauthorized, forbidden } from '@/app/lib/auth-guard'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { isIntakeStatus } from '@/app/lib/intake'
 
 // The enquiry list for the trainer side.
 //
 // Intake submissions are not scoped to an organisation: they come from the
-// public landing page, before the person is anyone's client. Any trainer-role
-// account can see them, which today means Eddy and the super admin.
+// public landing page, before the person is anyone's client. They belong to
+// CMPD's own org, so only its staff and super admins can see them
+// (canSeeEnquiries).
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: Request) {
   const ctx = await getAuthContext()
   if (!ctx) return unauthorized()
-  if (!isTrainerRole(ctx.role)) return forbidden()
+  if (!canSeeEnquiries(ctx)) return forbidden()
 
   const url = new URL(req.url)
   const status = url.searchParams.get('status')

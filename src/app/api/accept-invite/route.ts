@@ -68,8 +68,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'This invite link has expired. Ask your trainer to send a new one.' }, { status: 410 })
     }
 
-    // Set the password
-    const { error: updateError } = await admin.auth.admin.updateUserById(row.user_id, { password })
+    // Set the password, and confirm the email: the token arrived in that inbox,
+    // which is the proof. Self-serve trainers are created unconfirmed, so if
+    // Supabase's "Confirm email" setting is on they could otherwise never
+    // sign in after setting a password.
+    const { error: updateError } = await admin.auth.admin.updateUserById(row.user_id, { password, email_confirm: true })
     if (updateError) {
       console.error('[accept-invite] updateUserById error:', updateError)
       return NextResponse.json({ error: 'Failed to set password' }, { status: 500 })
