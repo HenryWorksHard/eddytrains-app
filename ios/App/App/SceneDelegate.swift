@@ -22,6 +22,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        // Black behind everything, so nothing can ever show white.
+        window?.backgroundColor = .black
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()
 
@@ -53,17 +55,45 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// It also fixes a dip: iOS crossfades from the launch screen to the app's
 /// first frame, which used to be the bare black web view because the splash
 /// only goes up after it.
+///
+/// AND THE WHITE SCREEN ON RETURN. iOS often kills the web view's process
+/// while the app sits in the background, to free memory; Capacitor reloads
+/// the page when that happens. Capacitor's web view is opaque after its first
+/// load, and an opaque web view with nothing in it draws white, so coming back
+/// to the app showed a white screen for a few seconds (Louis, 11 Dec 2026,
+/// after 21 minutes away). The web view is now see-through over black for
+/// good, and when its process is killed the logo comes up with its line
+/// building, exactly like a cold start, until the page is back.
 final class MainViewController: CAPBridgeViewController {
     private var launchCover: UIView?
     private var splashWatch: CADisplayLink?
     private let openedAt = Date()
     private let openedAtMedia = CACurrentMediaTime()
+    private var navigationProxy: WebViewTerminationProxy?
+    private var recoveryCover: UIView?
+    private var recoveryStartedAt: CFTimeInterval = 0
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
-        // The web loader (src/components/loaderOverlay.ts) reads this to carry
-        // the line on from where the native one is.
-        let ms = Int64(openedAt.timeIntervalSince1970 * 1000)
+        // See-through over black. Set here, before Capacitor's first load:
+        // Capacitor saves this value then and puts it back afterwards, so
+        // setting it later would be undone.
+        if let webView {
+            webView.isOpaque = false
+            webView.backgroundColor = .black
+            webView.scrollView.backgroundColor = .black
+            if #available(iOS 15.0, *) {
+                webView.underPageBackgroundColor = .black
+            }
+        }
+        stampOpenTime(openedAt)
+    }
+
+    /// The web loader (src/components/loaderOverlay.ts) reads this to carry
+    /// the line on from where the native one is. A later stamp runs after an
+    /// earlier one, so the newest open time wins.
+    private func stampOpenTime(_ time: Date) {
+        let ms = Int64(time.timeIntervalSince1970 * 1000)
         webView?.configuration.userContentController.addUserScript(
             WKUserScript(source: "window.__cmpdLaunchAt=\(ms);", injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
@@ -71,6 +101,16 @@ final class MainViewController: CAPBridgeViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Hear about the web view's process being killed (Capacitor's own
+        // navigation delegate still gets every call, this one included).
+        if let webView, let capacitorDelegate = webView.navigationDelegate {
+            let proxy = WebViewTerminationProxy(forwardingTo: capacitorDelegate) { [weak self] in
+                self?.webViewWasKilled()
+            }
+            navigationProxy = proxy
+            webView.navigationDelegate = proxy
+        }
+
         guard let cover = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()?.view else {
             return
         }
@@ -116,6 +156,83 @@ final class MainViewController: CAPBridgeViewController {
     private func stopWatching() {
         splashWatch?.invalidate()
         splashWatch = nil
+    }
+
+    // MARK: - Coming back after iOS killed the web view
+
+    /// Runs just before Capacitor reloads the page.
+    private func webViewWasKilled() {
+        let now = Date()
+        recoveryStartedAt = CACurrentMediaTime()
+        stampOpenTime(now)
+        recoveryCover?.removeFromSuperview()
+        guard let cover = UIStoryboard(name: "LaunchScreen", bundle: nil).instantiateInitialViewController()?.view else {
+            return
+        }
+        cover.frame = view.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.isUserInteractionEnabled = false
+        view.addSubview(cover)
+        recoveryCover = cover
+        if let logo = cover.viewWithTag(LaunchLine.logoTag) {
+            LaunchLine.draw(on: logo, since: recoveryStartedAt)
+        }
+        waitForPage()
+    }
+
+    /// The page sets window.__cmpdMounted once it is running (NativeShell), and
+    /// its own loader is up by then, carrying the line on. Then the cover goes.
+    private func waitForPage() {
+        guard let cover = recoveryCover else { return }
+        if CACurrentMediaTime() - recoveryStartedAt > 15 {
+            dropRecoveryCover(cover)
+            return
+        }
+        webView?.evaluateJavaScript("window.__cmpdMounted === true") { [weak self] result, _ in
+            guard let self, self.recoveryCover === cover else { return }
+            if (result as? Bool) == true {
+                self.dropRecoveryCover(cover)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                    self?.waitForPage()
+                }
+            }
+        }
+    }
+
+    private func dropRecoveryCover(_ cover: UIView) {
+        if recoveryCover === cover { recoveryCover = nil }
+        UIView.animate(withDuration: 0.15, animations: { cover.alpha = 0 }, completion: { _ in
+            cover.removeFromSuperview()
+        })
+    }
+}
+
+/// Stands in as the web view's navigation delegate only to hear when iOS kills
+/// the web view's process, and passes every call, that one included, straight
+/// on to Capacitor's own delegate.
+final class WebViewTerminationProxy: NSObject, WKNavigationDelegate {
+    private weak var target: WKNavigationDelegate?
+    private let onTerminate: () -> Void
+
+    init(forwardingTo target: WKNavigationDelegate, onTerminate: @escaping () -> Void) {
+        self.target = target
+        self.onTerminate = onTerminate
+        super.init()
+    }
+
+    override func responds(to aSelector: Selector!) -> Bool {
+        super.responds(to: aSelector) || (target?.responds(to: aSelector) ?? false)
+    }
+
+    override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        if let target, target.responds(to: aSelector) { return target }
+        return super.forwardingTarget(for: aSelector)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        onTerminate()
+        target?.webViewWebContentProcessDidTerminate?(webView)
     }
 }
 

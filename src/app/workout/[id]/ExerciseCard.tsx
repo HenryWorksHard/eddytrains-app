@@ -87,6 +87,9 @@ interface ExerciseCardProps {
   // The first exercise not yet complete (WorkoutClient decides). It opens on
   // its own as the focus card; everything else starts as a compact row.
   isCurrent?: boolean
+  // Finished: every set logged or skipped, or the exercise skipped. Decides
+  // whether the card stays open when it stops being the current one.
+  isDone?: boolean
   // The next unfinished exercise, for the "Next: ..." button a finished card
   // shows. Null on the last one.
   nextExercise?: { id: string; name: string } | null
@@ -290,7 +293,7 @@ function SwapExerciseModal({
       onClick={onClose}
     >
       <div
-        className="bg-white/[0.075] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+        className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle */}
@@ -450,7 +453,7 @@ function SkipExerciseModal({
       onClick={onClose}
     >
       <div
-        className="bg-white/[0.075] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+        className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-center pt-2.5 pb-1 shrink-0">
@@ -547,6 +550,7 @@ function ExerciseCardInner({
   onSkipChange,
   existingSwap,
   isCurrent = false,
+  isDone = false,
   nextExercise = null,
 }: ExerciseCardProps) {
   // Expansion: the current exercise opens on its own as the focus card and
@@ -558,8 +562,10 @@ function ExerciseCardInner({
   if (prevIsCurrent !== isCurrent) {
     setPrevIsCurrent(isCurrent)
     // Just finished (was current, isn't now): stay open so the "Next" button
-    // is right there, and moving on is the client's call.
-    setUserExpanded(prevIsCurrent && !isCurrent ? true : null)
+    // is right there, and moving on is the client's call. Only when it really
+    // is finished: undoing a skip on an earlier exercise also stops this one
+    // being current, and then it should fold away, not leave two open.
+    setUserExpanded(prevIsCurrent && !isCurrent && isDone ? true : null)
   }
   const expanded = userExpanded ?? isCurrent
 
@@ -1126,6 +1132,10 @@ function ExerciseCardInner({
       onSkipChange?.(exerciseId, null)
     } catch (e) {
       console.error('[skip] undo failed:', e)
+      // Say so, the same as a failed skip: the card staying skipped with no
+      // word read as Undo not working.
+      hapticNotify('error')
+      alert('Could not undo the skip. Check your connection and try again.')
     } finally {
       setSkipSubmitting(false)
     }

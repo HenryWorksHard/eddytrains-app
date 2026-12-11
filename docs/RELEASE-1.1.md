@@ -24,8 +24,8 @@ The update has two halves:
 | Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
 | Database migration for meals | Applied in production, 10 Dec |
 | `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
-| Version 1.1, build 8 (the release) | Uploaded 11 Dec (delivery deaef191). Build 4 plus the new launch: CMPD letters from the tap and the yellow line drawing while the app loads. Attach this one |
-| Builds 4 and 6 | Superseded by build 8. Never attached; leave them unused |
+| Version 1.1, build 10 (the release) | Uploaded 11 Dec. Build 4 plus the new launch (letters from the tap, the yellow line drawing while the app loads) and no white screen on return (black web view; logo while the page reloads if iOS killed it). Attach this one |
+| Builds 4, 6 and 8 | Superseded by build 10. Never attached; leave them unused |
 | Camera and photo-library wording | Updated in `Info.plist` |
 | Privacy policy (meal photos, Anthropic) | Updated, ships with the merge |
 | 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
@@ -47,23 +47,22 @@ The update has two halves:
 
 1. Merge PR #69 and confirm the production deploy (Claude, on your go).
 2. Give the review account nutrition access (Claude, on your go).
-3. ~~Archive and upload the 1.1 build.~~ Build 8 uploaded 11 Dec (replaces builds 4 and 6). Just attach build 8 to version 1.1.
+3. ~~Archive and upload the 1.1 build.~~ Build 10 uploaded 11 Dec (replaces builds 4, 6 and 8). Just attach build 10 to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
 
-**TestFlight previews (builds 5, 7 and 9, for Louis only).** All three are
+**TestFlight previews (builds 5, 7, 9 and 11, for Louis only).** All are
 the app pointed at the update's preview site, so Louis can use the new design
-in the real app before the merge. Build 9 (11 Dec, delivery 34535059) is
-build 8 with that preview setting, so it has the current launch; 5 and 7 are
-older. All are internal only (Louis is the only tester; no Apple review) and
+in the real app before the merge. Build 11 (11 Dec) is build 10 with that
+preview setting, so it has the current native code; 5, 7 and 9 are older. All are internal only (Louis is the only tester; no Apple review) and
 labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
 `~/.cmpd-preview-bypass`). They use the real database.
-- **Never attach build 5, 7 or 9 to version 1.1.** The release is build 8.
+- **Never attach build 5, 7, 9 or 11 to version 1.1.** The release is build 10.
 - Preview builds are archived with a build-number override, so the project
-  file says 8. Any later upload must be **10 or higher**.
-- **After PR #69 is merged:** expire builds 5, 7 and 9 in TestFlight, delete
+  file says 10. Any later upload must be **12 or higher**.
+- **After PR #69 is merged:** expire builds 5, 7, 9 and 11 in TestFlight, delete
   the secret in Vercel, and delete `~/.cmpd-preview-bypass`.
 
 Apple only allows one version in flight, so version 1.1 can't be created in
@@ -203,13 +202,25 @@ build in the simulator, before and after)
    (`window.__cmpdLaunchAt`), so the web loader carries the line on from the
    same point; measured on the simulator, same position and thickness from
    native to web, no step. Build 6's still logo had looked static.
+   **Build 10, 11 Dec:** no white screen when coming back to the app.
+   iOS often kills the web view's process in the background, and Capacitor
+   reloads the page; its web view is opaque after the first load, so the
+   reload showed white for a few seconds (Louis hit it after 21 minutes
+   away; Vercel logs: document request at 10:54:00, data at 10:54:04). The
+   web view is now see-through over black for good, and a killed web view
+   brings up the logo with its line building until the page is back
+   (`WebViewTerminationProxy` and `webViewWasKilled` in
+   `SceneDelegate.swift`; the page reports in with `window.__cmpdMounted`).
+   Tested by killing the simulator's WebContent process: logo, then Home,
+   no white. The web side no longer reloads the page after 30 minutes away
+   either; it refreshes data in place.
 6. **App Privacy** (App Store Connect, by hand). See below.
 7. **Create version 1.1** in App Store Connect:
    - paste the text below;
    - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
      `slide-1.png` to `slide-6.png` in order;
-   - attach **build 8** (not 4 or 6, which it replaces, and not 5, 7 or 9,
-     the previews);
+   - attach **build 10** (not 4, 6 or 8, which it replaces, and not 5, 7, 9
+     or 11, the previews);
    - paste the review note;
    - submit.
 

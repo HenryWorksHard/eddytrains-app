@@ -1157,6 +1157,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         existingSwap={swap ? { newName: swap.newName, isCustom: swap.isCustom } : null}
         existingSkip={skips.get(exercise.id) ?? null}
         isCurrent={currentIds.has(exercise.id)}
+        isDone={isComplete(exercise)}
         nextExercise={nextAfter(exercise)}
         onSkipChange={(exId, next) => {
           setSkips((prev) => {

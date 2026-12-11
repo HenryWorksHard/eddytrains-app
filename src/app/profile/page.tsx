@@ -618,7 +618,7 @@ export default function ProfilePage() {
           onClick={() => !deleting && setShowDeleteModal(false)}
         >
           <div
-            className="bg-white/[0.075] rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+            className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-center pt-2.5 pb-1 shrink-0 sm:hidden">

@@ -716,7 +716,7 @@ export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
           onClick={() => setShowDatePicker(false)}
         >
           <div 
-            className="bg-white/[0.075] rounded-t-3xl w-full max-w-md px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+            className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-center pb-3">

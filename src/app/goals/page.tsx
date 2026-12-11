@@ -294,7 +294,7 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center">
       <form
         onSubmit={handleSave}
-        className="w-full max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-y-auto bg-white/[0.075] rounded-t-3xl px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] space-y-5"
+        className="w-full max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-y-auto bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] space-y-5"
       >
         <div className="flex justify-center">
           <div className="w-10 h-1 bg-white/20 rounded-full" />

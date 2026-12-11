@@ -25,6 +25,15 @@ const TILE_WAIT_MS = 400
 export default function ClientDashboard() {
   const router = useRouter()
 
+  // Coming back to the app on a new day moves Home to it (NativeShell sends
+  // 'cmpd:resume'; this re-render picks up the new date).
+  const [, setResumedAt] = useState(0)
+  useEffect(() => {
+    const onResume = () => setResumedAt(Date.now())
+    window.addEventListener('cmpd:resume', onResume)
+    return () => window.removeEventListener('cmpd:resume', onResume)
+  }, [])
+
   // Pass the client's local "today" so the server anchors the calendar
   // window and "today's completions" to the user's timezone, not Vercel's.
   const today = formatDateToString(new Date())
@@ -117,6 +126,8 @@ export default function ClientDashboard() {
     <div className="min-h-screen pb-nav">
       <div className={fadeIn}>
         <ClientDashboardContent
+          // A new day starts its date and greeting afresh.
+          key={today}
           firstName={data.firstName}
           workoutsByDay={data.workoutsByDay}
           programCount={data.programCount}
