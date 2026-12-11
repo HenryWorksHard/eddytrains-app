@@ -130,7 +130,18 @@ export async function PATCH(
     // company_admin account, or demote the owner to client.
     const isSelf = ctx.userId === userId
     const callerRank = roleRank(ctx.role)
-    const touchesAccount = email !== undefined || newRole !== undefined || permissions !== undefined
+    // The client page always sends email and permissions, even unchanged, so
+    // only a real change counts; otherwise a name-only save between two
+    // coaches of equal rank was refused.
+    const emailChanges =
+      email !== undefined && String(email).trim().toLowerCase() !== String(profile.email ?? '').trim().toLowerCase()
+    const roleChanges = newRole !== undefined && newRole !== profile.role
+    const permissionsChange =
+      permissions !== undefined && permissions !== null && (
+        !!permissions.programs !== !!profile.can_access_strength ||
+        !!permissions.nutrition !== !!profile.can_access_nutrition
+      )
+    const touchesAccount = emailChanges || roleChanges || permissionsChange
     if (touchesAccount && !isSelf && ctx.role !== 'super_admin' && callerRank <= roleRank(profile.role)) {
       return forbidden()
     }

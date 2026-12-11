@@ -786,8 +786,8 @@ export async function sendIntakeNotificationEmail({
   const appUrl = getAppUrl()
   const link = `${appUrl}/enquiries/${id}`
 
-  const esc = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // Quotes too: some values sit inside href="mailto:..." and href="tel:...".
+  const esc = escapeHtml
 
   const flagBlock = redFlags.length
     ? `<tr><td style="padding-bottom:24px;">

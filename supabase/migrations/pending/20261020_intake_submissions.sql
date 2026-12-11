@@ -6,8 +6,9 @@
 --
 -- This table holds health information: date of birth, injury history, prior
 -- diagnoses, medication-adjacent answers and three screening questions about
--- neurological and bowel/bladder symptoms. Treat it accordingly. RLS is on and
--- nothing but a trainer-role profile or the service role can read a row.
+-- neurological and bowel/bladder symptoms. Treat it accordingly. RLS is on with
+-- no policies: only the service role (the app's API routes, which allow CMPD's
+-- own staff and super admins) can read or write a row.
 
 create table if not exists public.intake_submissions (
   id          uuid primary key default gen_random_uuid(),
