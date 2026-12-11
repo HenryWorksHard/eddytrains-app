@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { grantPurchasedProgram } from './grant-program'
 import { sendInviteEmail } from './email'
+import { CMPD_ORG_ID } from './catalog'
 
 /**
  * Turns a paid Stripe checkout into app access.
@@ -41,12 +42,14 @@ export async function fulfilProgramPurchase(
   const email = params.email.trim().toLowerCase()
   if (!email) return { ok: false, error: 'No email on the checkout session' }
 
-  // The program decides the organisation, so nothing here hardcodes an org id.
+  // Pinned to CMPD's own org: another tenant may own a catalog program with
+  // the same slug, and a global lookup would then match two rows.
   const { data: program } = await admin
     .from('programs')
     .select('organization_id')
     .eq('slug', params.slug)
     .eq('program_kind', 'catalog')
+    .eq('organization_id', CMPD_ORG_ID)
     .maybeSingle()
 
   if (!program?.organization_id) {
@@ -122,9 +125,26 @@ export async function fulfilProgramPurchase(
   if (!grant.ok) return { ok: false, error: grant.error }
 
   // ── let them in ────────────────────────────────────────────────────────
-  // Only a brand-new buyer needs a password link. Someone who already had an
-  // account just finds the program waiting for them.
-  if (created) {
+  // A buyer who has never set a password needs a link. That is a brand-new
+  // buyer, and also one whose account was made by an earlier delivery that
+  // then failed at the grant: on Stripe's retry `created` is false, and before
+  // 11 Dec 2026 that buyer paid and never got an email. Someone who already
+  // uses the app just finds the program waiting for them.
+  let needsInvite = created
+  if (!needsInvite) {
+    const { data: buyer } = await admin
+      .from('profiles').select('password_changed').eq('id', clientId!).maybeSingle()
+    if (buyer && buyer.password_changed === false) {
+      const { count: liveTokens } = await admin
+        .from('invite_tokens')
+        .select('token', { count: 'exact', head: true })
+        .eq('user_id', clientId!)
+        .is('used_at', null)
+        .gt('expires_at', new Date().toISOString())
+      needsInvite = (liveTokens ?? 0) === 0
+    }
+  }
+  if (needsInvite) {
     try {
       const { data: tokenRow } = await admin
         .from('invite_tokens')

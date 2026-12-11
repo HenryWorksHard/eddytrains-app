@@ -15,6 +15,17 @@ function getAdminClient() {
   )
 }
 
+// Higher number outranks lower. admin and company_admin are the org owners.
+function roleRank(role: string | null | undefined): number {
+  switch (role) {
+    case 'super_admin': return 3
+    case 'company_admin':
+    case 'admin': return 2
+    case 'trainer': return 1
+    default: return 0
+  }
+}
+
 // Resolve slug, email, or UUID to profile
 async function resolveProfile(adminClient: ReturnType<typeof getAdminClient>, identifier: string) {
   const decoded = decodeURIComponent(identifier)
@@ -112,6 +123,18 @@ export async function PATCH(
     const userId = profile.id
     const callerIsTrainer = isTrainerRole(ctx.role)
 
+    // Account-level changes (email, role, access) on someone else need a
+    // caller who outranks them. canAccessUser lets any staff member reach any
+    // profile in the org, so before 11 Dec 2026 a plain trainer could point
+    // the owner's email at their own inbox, reset the password and take the
+    // company_admin account, or demote the owner to client.
+    const isSelf = ctx.userId === userId
+    const callerRank = roleRank(ctx.role)
+    const touchesAccount = email !== undefined || newRole !== undefined || permissions !== undefined
+    if (touchesAccount && !isSelf && ctx.role !== 'super_admin' && callerRank <= roleRank(profile.role)) {
+      return forbidden()
+    }
+
     // Build update object
     const updateData: Record<string, unknown> = {
       updated_at: new Date().toISOString()
@@ -145,6 +168,8 @@ export async function PATCH(
       if (!allowedRoles.includes(newRole)) {
         return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
       }
+      // Nobody but a super admin can hand out a role equal to or above their own.
+      if (ctx.role !== 'super_admin' && roleRank(newRole) >= callerRank) return forbidden()
       updateData.role = newRole
     }
 
@@ -159,16 +184,21 @@ export async function PATCH(
       updateData.can_access_nutrition = permissions.nutrition || false
     }
 
+    // Change the sign-in email first, so a rejected address (taken, invalid)
+    // stops the save instead of leaving the profile and the login disagreeing.
+    if (email && email !== profile.email) {
+      const { error: authEmailError } = await adminClient.auth.admin.updateUserById(userId, { email })
+      if (authEmailError) {
+        return NextResponse.json({ error: `Could not change the email: ${authEmailError.message}` }, { status: 400 })
+      }
+    }
+
     const { error: profileError } = await adminClient
       .from('profiles')
       .update(updateData)
       .eq('id', userId)
 
     if (profileError) throw profileError
-
-    if (email && email !== profile.email) {
-      await adminClient.auth.admin.updateUserById(userId, { email })
-    }
 
     return NextResponse.json({ success: true })
   } catch (error) {
