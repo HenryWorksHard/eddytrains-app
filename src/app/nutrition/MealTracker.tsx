@@ -878,9 +878,13 @@ function EatenOnlyView({ eaten }: { eaten: Macros }) {
  */
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   const [text, setText] = useState(String(value))
-  useEffect(() => {
-    setText((prev) => (Number(prev || 0) === value ? prev : String(value)))
-  }, [value])
+  // Follow a new value from outside (an estimate, a removed item) unless the
+  // text already says it, so typing "1." isn't rewritten to "1".
+  const [prevValue, setPrevValue] = useState(value)
+  if (value !== prevValue) {
+    setPrevValue(value)
+    if (Number(text || 0) !== value) setText(String(value))
+  }
   return (
     <label className="block">
       <input

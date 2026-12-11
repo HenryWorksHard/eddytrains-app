@@ -167,15 +167,45 @@ build in the simulator, before and after)
 1. **Merge PR #69**, then confirm the production deploy is live on
    `app.cmpdcollective.com`.
 2. **Smoke test on production**, signed in as Louis: home, start a workout
-   and log a set, Workout log, Nutrition, one real AI meal estimate (the
-   first time, accept the photo permission screen; this is the one path not
-   yet run end to end with a real meal), Profile photo, sign out and back
-   in.
+   and log a set, Workout log, Nutrition, one meal estimate (Louis already
+   ran real estimates on TestFlight build 9 on 11 Dec, so this is a quick
+   repeat on production), Profile photo, sign out and back in.
 3. **Give the review account nutrition.** `appreview@cmpdcollective.com`
-   has `can_access_nutrition = false` and no plan, so the reviewer would hit
-   "Nutrition isn't on yet". Turn access on, give it a plan, and log one meal
-   so the screen isn't empty. Not before the merge: 1.0 is being reviewed on
-   that account.
+   has `can_access_nutrition = false` and no plan (checked 11 Dec), so the
+   reviewer would hit "Nutrition isn't on yet". Not before the merge: 1.0 is
+   being reviewed on that account. Either Claude does it (needs the Supabase
+   connector on the CMPD project), or paste this into the Supabase SQL
+   editor for the CMPD project (it is safe to run twice):
+
+   ```sql
+   -- 1.1 review account: nutrition on, a coach plan, one saved meal.
+   begin;
+   update public.profiles set can_access_nutrition = true
+   where id = (select id from auth.users where email = 'appreview@cmpdcollective.com');
+
+   insert into public.client_nutrition
+     (client_id, custom_calories, custom_protein, custom_carbs, custom_fats, notes, is_active, created_by_type)
+   select u.id, 2400, 170, 260, 70, 'Demo plan for App Review.', true, 'trainer'
+   from auth.users u
+   where u.email = 'appreview@cmpdcollective.com'
+     and not exists (select 1 from public.client_nutrition c where c.client_id = u.id and c.is_active);
+
+   insert into public.saved_meals (client_id, name, calories, protein, carbs, fats, items, times_logged)
+   select u.id, 'Chicken, rice and broccoli', 566, 54, 60, 11,
+     '[{"name":"Chicken breast","portion":"palm-sized (about 150 g)","calories":248,"protein":46,"carbs":0,"fats":5},
+       {"name":"White rice, cooked","portion":"1 cup (about 190 g)","calories":247,"protein":5,"carbs":54,"fats":1},
+       {"name":"Broccoli","portion":"1 cup (about 90 g)","calories":31,"protein":3,"carbs":6,"fats":0},
+       {"name":"Olive oil","portion":"1 tsp (about 5 g)","calories":40,"protein":0,"carbs":0,"fats":5}]'::jsonb, 1
+   from auth.users u
+   where u.email = 'appreview@cmpdcollective.com'
+     and not exists (select 1 from public.saved_meals m where m.client_id = u.id and m.name = 'Chicken, rice and broccoli');
+   commit;
+   ```
+
+   The saved meal shows under My meals, one tap to log it, so the screen
+   isn't empty on whatever day the reviewer opens it. The SQL editor runs as
+   the database owner, so the profiles lockdown trigger lets the access
+   change through (it only restricts signed-in app users).
 
 ### Part 2: the 1.1 build
 
