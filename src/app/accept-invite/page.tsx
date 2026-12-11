@@ -92,8 +92,8 @@ function AcceptInviteForm() {
 
       setSuccess(true)
       setTimeout(() => {
-        router.push('/dashboard')
-        router.refresh()
+        // Full page load, so nothing cached from a previous account shows.
+        window.location.replace('/dashboard')
       }, 1200)
     } catch {
       setError('An unexpected error occurred')

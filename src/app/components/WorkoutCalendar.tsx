@@ -96,7 +96,10 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
     
     // Calculate days since program start
     const diffTime = dateStart.getTime() - programStart.getTime()
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+    // Round, not floor: across a daylight-saving change the gap between two
+    // local midnights is an hour short, which put a program's start weekday
+    // in the previous week.
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24))
     
     const weekNum = Math.floor(diffDays / 7) + 1
 

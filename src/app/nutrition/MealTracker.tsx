@@ -427,7 +427,10 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         <p>Meal tracking didn&apos;t load. Check your connection and try again.</p>
         <button
           type="button"
-          onClick={() => load(day)}
+          onClick={() => {
+            setStatus('loading')
+            load(day)
+          }}
           className="mt-3 rounded-xl bg-white/10 px-4 py-2 text-sm font-medium text-white"
         >
           Try again

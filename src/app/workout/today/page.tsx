@@ -72,7 +72,10 @@ export default function TodayWorkoutPage() {
             if (startStr) {
               const start = parseLocalDate(startStr)
               if (todayLocal >= start) {
-                const days = Math.floor((todayLocal.getTime() - start.getTime()) / 86_400_000)
+                // Round: across a daylight-saving change a local-midnight gap is an
+                // hour short or long, and flooring put the program's start weekday
+                // in the previous week.
+                const days = Math.round((todayLocal.getTime() - start.getTime()) / 86_400_000)
                 week = Math.min(Math.floor(days / 7) + 1, maxWeek)
               }
             }

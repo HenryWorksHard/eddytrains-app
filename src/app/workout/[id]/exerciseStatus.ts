@@ -34,7 +34,8 @@ export function isCardioExercise(sets: SetShape[], name: string): boolean {
   // cardio (they contain "run") and "Walking lunges" cardio, so the client
   // got one Mark complete box instead of their sets. A strength movement
   // word in the name rules it out even next to a cardio word.
-  const cardioWords = /\b(running|run|cycling|bike|rowing|row machine|treadmill|elliptical|walking|walk|swim|swimming|cardio)\b/
+  // No bare "walk": Farmers Walk, Crab Walk and Walk-Outs are strength work.
+  const cardioWords = /\b(running|run|cycling|bike|bikeerg|skierg|rowerg|rowing|row machine|treadmill|elliptical|walking|swim|swimming|cardio)\b/
   const strengthWords = /\b(lunges?|carry|carries|squats?|deadlifts?|press|curls?|raises?|planks?|crunch(es)?)\b/
   const nameLower = name.toLowerCase()
   const isCardioName = cardioWords.test(nameLower) && !strengthWords.test(nameLower)
