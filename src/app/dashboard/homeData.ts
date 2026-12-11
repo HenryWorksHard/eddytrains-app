@@ -69,10 +69,16 @@ export async function readHomeSnapshot(day: string): Promise<Record<string, unkn
   }
 }
 
-async function remember(key: string, value: unknown) {
+/**
+ * Keep a copy of a fetched value for the user who asked for it. `askedBy` is
+ * read before the fetch starts; if a different account is signed in by the
+ * time it lands (sign out, sign in as someone else), the value is dropped
+ * rather than saved under the new account.
+ */
+async function remember(key: string, value: unknown, askedBy: Promise<string | null>) {
   const day = dayOf(key)
-  const uid = await userId()
-  if (!uid) return
+  const [uid, now] = await Promise.all([askedBy, userId()])
+  if (!uid || uid !== now) return
   try {
     const raw = localStorage.getItem(PREFIX + uid)
     const prev = raw ? (JSON.parse(raw) as Snapshot) : null
@@ -101,24 +107,27 @@ export function clearHomeSnapshots() {
 }
 
 export const dashboardFetcher = async (url: string) => {
+  const askedBy = userId()
   const res = await fetch(url)
   if (!res.ok) throw new Error('Failed to fetch')
   const data = await res.json()
-  void remember(url, data)
+  void remember(url, data, askedBy)
   return data
 }
 
 export const goalsFetcher = async (url: string): Promise<{ goals: GoalSummary[] }> => {
+  const askedBy = userId()
   const data = await fetch(url).then((r) => r.json())
-  if (data && Array.isArray(data.goals)) void remember(url, data)
+  if (data && Array.isArray(data.goals)) void remember(url, data, askedBy)
   return data
 }
 
 export const mealDayFetcher = async (url: string): Promise<MealDay | null> => {
+  const askedBy = userId()
   const res = await apiFetch(url)
   if (!res.ok || res.redirected) return null
   const data = await res.json().catch(() => null)
   if (!(data && Array.isArray(data.logs))) return null
-  void remember(url, data)
+  void remember(url, data, askedBy)
   return data as MealDay
 }

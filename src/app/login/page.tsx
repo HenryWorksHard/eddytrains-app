@@ -110,15 +110,11 @@ function LoginInner() {
         // Show redirecting state
         setRedirecting(true)
 
-        // Redirect based on role - all roles allowed
-        if (role === 'super_admin') {
-          router.push('/platform')
-        } else {
-          // All other roles (client, trainer, admin, company_admin) go to dashboard
-          // Dashboard component handles showing different views based on role
-          router.push('/dashboard')
-        }
-        router.refresh()
+        // Redirect based on role - all roles allowed. A full page load rather
+        // than router.push, so nothing cached in memory from a previous
+        // account on this phone (an expired session never runs sign-out)
+        // can show under the new one.
+        window.location.replace(role === 'super_admin' ? '/platform' : '/dashboard')
       }
     } catch {
       setError('An unexpected error occurred')

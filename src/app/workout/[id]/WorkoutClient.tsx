@@ -317,6 +317,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
               reps_completed: s.reps_completed,
               steps_completed: s.steps_completed ?? null,
               is_skipped: !!s.is_skipped,
+              swapped_exercise_name: s.swapped_exercise_name ?? null,
             })
             if (s.swapped_exercise_name && !swapMap.has(s.exercise_id)) {
               // isCustom isn't stored on set_logs — default to false; only the
@@ -495,7 +496,11 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         reps_completed: reps,
         steps_completed: steps,
         is_skipped: false,
-        swapped_exercise_name: existing?.swapped_exercise_name ?? null,
+        // The swap in force when this set was logged. Stamped here, not at
+        // save time: sets logged before a mid-session swap belong to the
+        // original exercise, and re-labelling them moved them out of its
+        // history and PBs.
+        swapped_exercise_name: swappedExercisesRef.current.get(exerciseId)?.newName ?? null,
       })
       console.log('📝 [handleLogUpdate] Updated setLogs, total entries:', updated.size)
       return updated
@@ -614,11 +619,21 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       }
     }
     
+    // saveWorkoutLogs queues itself behind an in-flight save, so these call it
+    // whenever something is unsaved. Skipping while a save was running lost a
+    // set typed during that save if the page then closed.
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pendingLogsRef.current.size > 0 && !isSavingRef.current) {
+      if (pendingLogsRef.current.size > 0 && hasUnsavedRef.current) {
         saveWorkoutLogs()
         e.preventDefault()
         e.returnValue = ''
+      }
+    }
+
+    // iOS-specific: pagehide fires more reliably than beforeunload
+    const handlePageHide = () => {
+      if (pendingLogsRef.current.size > 0 && hasUnsavedRef.current) {
+        saveWorkoutLogs()
       }
     }
     
@@ -687,23 +702,19 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('beforeunload', handleBeforeUnload)
     window.addEventListener('forceSaveWorkout', handleForceSave)
-    // iOS-specific: pagehide fires more reliably than beforeunload
-    window.addEventListener('pagehide', () => {
-      if (pendingLogsRef.current.size > 0) {
-        saveWorkoutLogs()
-      }
-    })
+    window.addEventListener('pagehide', handlePageHide)
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('beforeunload', handleBeforeUnload)
       window.removeEventListener('forceSaveWorkout', handleForceSave)
+      window.removeEventListener('pagehide', handlePageHide)
       delete (window as unknown as { __cmpdFlushWorkoutSaves?: () => Promise<void> }).__cmpdFlushWorkoutSaves
       // Force save on unmount
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)
       }
-      if (pendingLogsRef.current.size > 0 && !isSavingRef.current) {
+      if (pendingLogsRef.current.size > 0 && hasUnsavedRef.current) {
         saveWorkoutLogs()
       }
     }
@@ -894,6 +905,11 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       // the same shape a per-set skip row already has, which every set_logs
       // reader either filters out (weight/reps not null) or already handles.
       const logsToSave = Array.from(logsToProcess.values())
+        // Only sets for an exercise that is in this workout now. A set restored
+        // from a row whose exercise the coach has since removed or replaced
+        // has exercise_id null; sending it back inserted a fresh nameless copy
+        // on every save (ON CONFLICT never matches a null).
+        .filter(log => !!log.exercise_id && allExercisesForLookup.some(e => e.id === log.exercise_id))
         .filter(log =>
           log.weight_kg !== null ||
           log.reps_completed !== null ||
@@ -925,7 +941,8 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
             // survives — but exercise_id goes null, so the snapshot is
             // what keeps history queryable by exercise name.
             exercise_name: exercise?.exercise_name || null,
-            swapped_exercise_name: swapped?.newName || null,
+            swapped_exercise_name:
+              log.swapped_exercise_name !== undefined ? log.swapped_exercise_name : (swapped?.newName || null),
             is_skipped: log.is_skipped === true,
           }
         })

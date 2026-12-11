@@ -7,6 +7,7 @@ import { createClient } from '../../lib/supabase/client'
 import BottomNav from '../../components/BottomNav'
 import CmpdLoader from '@/components/CmpdLoader'
 import { entitlementOrFilter } from '@/app/lib/entitlements'
+import { formatDateToString, parseLocalDate } from '@/app/lib/dateUtils'
 
 export default function TodayWorkoutPage() {
   const router = useRouter()
@@ -22,17 +23,23 @@ export default function TodayWorkoutPage() {
         return
       }
 
-      const todayDayOfWeek = new Date().getDay()
-      const today = new Date().toISOString().split('T')[0]
+      const now = new Date()
+      const todayDayOfWeek = now.getDay()
+      // The phone's own date, not UTC: in Australia the UTC date is still
+      // yesterday until mid-morning.
+      const today = formatDateToString(now)
+      const todayLocal = parseLocalDate(today)
 
       const { data: clientPrograms } = await supabase
         .from('client_programs')
         .select(`
           id,
+          start_date,
           programs (
             program_workouts (
               id,
               day_of_week,
+              week_number,
               parent_workout_id
             )
           )
@@ -46,12 +53,31 @@ export default function TodayWorkoutPage() {
       if (clientPrograms) {
         for (const cp of clientPrograms) {
           const program = (Array.isArray(cp.programs) ? cp.programs[0] : cp.programs) as {
-            program_workouts?: { id: string; day_of_week: number | null; parent_workout_id: string | null }[]
+            program_workouts?: {
+              id: string
+              day_of_week: number | null
+              week_number: number | null
+              parent_workout_id: string | null
+            }[]
           } | null
 
           if (program?.program_workouts) {
+            // This program's current week, worked out the same way as
+            // /api/dashboard (from its own start date, capped at its last
+            // week). Without it a multi-week program served week 1's workout
+            // for today's weekday whatever week the client was in.
+            const maxWeek = Math.max(1, ...program.program_workouts.map((w) => w.week_number || 1))
+            let week = 1
+            const startStr = (cp as { start_date?: string | null }).start_date
+            if (startStr) {
+              const start = parseLocalDate(startStr)
+              if (todayLocal >= start) {
+                const days = Math.floor((todayLocal.getTime() - start.getTime()) / 86_400_000)
+                week = Math.min(Math.floor(days / 7) + 1, maxWeek)
+              }
+            }
             const workout = program.program_workouts.find(
-              w => w.day_of_week === todayDayOfWeek && !w.parent_workout_id
+              w => w.day_of_week === todayDayOfWeek && !w.parent_workout_id && (w.week_number || 1) === week
             )
             if (workout) {
               router.replace(`/workout/${workout.id}?clientProgramId=${cp.id}`)

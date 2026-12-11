@@ -12,8 +12,10 @@ export default function AccessPausedPage() {
 
   const handleLogout = async () => {
     await signOutAndClear(supabase)
-    router.push('/login')
-    router.refresh()
+    // A full page load, not router.push: the in-memory SWR cache would
+    // otherwise survive, and the next person to sign in on this phone would
+    // briefly see this account's Home, meals and workout.
+    window.location.replace('/login')
   }
 
   // Dec 2026 redesign: the same look as the sign-in screen.

@@ -424,7 +424,14 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   if (status === 'error') {
     return (
       <section className="rounded-3xl bg-white/[0.075] p-5 text-zinc-400 text-sm">
-        Meal tracking isn&apos;t available right now. Pull down to refresh, or try again later.
+        <p>Meal tracking didn&apos;t load. Check your connection and try again.</p>
+        <button
+          type="button"
+          onClick={() => load(day)}
+          className="mt-3 rounded-xl bg-white/10 px-4 py-2 text-sm font-medium text-white"
+        >
+          Try again
+        </button>
       </section>
     )
   }

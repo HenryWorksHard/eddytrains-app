@@ -77,9 +77,10 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
     // deletes the impersonation + profile-cache cookies that
     // supabase.auth.signOut() doesn't touch (audit fix, 2026-08-23).
     await signOutAndClear(supabase)
-    // Force a full navigation so middleware + SWR caches are cleared.
-    router.push('/login')
-    router.refresh()
+    // A full page load, not router.push: the in-memory SWR cache would
+    // otherwise survive, and the next person to sign in on this phone would
+    // briefly see this account's Home, meals and workout.
+    window.location.replace('/login')
   }
 
   // Close when the route changes

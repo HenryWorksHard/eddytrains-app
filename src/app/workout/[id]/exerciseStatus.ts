@@ -30,9 +30,14 @@ export function isCardioExercise(sets: SetShape[], name: string): boolean {
   const hasCardioType = sets.some(s => s.cardio_type && s.cardio_type !== '')
   if (hasCardioType) return true
 
-  const cardioKeywords = ['running', 'run', 'cycling', 'bike', 'rowing', 'row machine', 'treadmill', 'elliptical', 'walking', 'swim', 'cardio']
+  // Whole words only: a substring match made "Crunch" and "Trunk rotation"
+  // cardio (they contain "run") and "Walking lunges" cardio, so the client
+  // got one Mark complete box instead of their sets. A strength movement
+  // word in the name rules it out even next to a cardio word.
+  const cardioWords = /\b(running|run|cycling|bike|rowing|row machine|treadmill|elliptical|walking|walk|swim|swimming|cardio)\b/
+  const strengthWords = /\b(lunges?|carry|carries|squats?|deadlifts?|press|curls?|raises?|planks?|crunch(es)?)\b/
   const nameLower = name.toLowerCase()
-  const isCardioName = cardioKeywords.some(k => nameLower.includes(k))
+  const isCardioName = cardioWords.test(nameLower) && !strengthWords.test(nameLower)
   const isBodyweight = sets.some(s => s.weight_type === 'bodyweight')
 
   return isCardioName && isBodyweight

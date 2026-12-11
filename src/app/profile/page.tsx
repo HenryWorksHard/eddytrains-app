@@ -250,16 +250,26 @@ export default function ProfilePage() {
     setSavingInfo(true)
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          goals: goals || null,
-          presenting_condition: presentingCondition || null,
-          medical_history: medicalHistory || null
-        })
-        .eq('id', profile.id)
+      // Only the fields that actually changed. If the profile failed to load,
+      // the boxes start blank; sending all three then wiped the saved
+      // medical history when someone only added a goal.
+      const changes: Record<string, string | null> = {}
+      if ((goals || null) !== (profile.goals || null)) changes.goals = goals || null
+      if ((presentingCondition || null) !== (profile.presenting_condition || null)) {
+        changes.presenting_condition = presentingCondition || null
+      }
+      if ((medicalHistory || null) !== (profile.medical_history || null)) {
+        changes.medical_history = medicalHistory || null
+      }
 
-      if (error) throw error
+      if (Object.keys(changes).length > 0) {
+        const { error } = await supabase
+          .from('profiles')
+          .update(changes)
+          .eq('id', profile.id)
+
+        if (error) throw error
+      }
 
       // Update local profile state
       setProfile(prev => prev ? {
@@ -281,8 +291,10 @@ export default function ProfilePage() {
 
   const handleLogout = async () => {
     await signOutAndClear(supabase)
-    router.push('/login')
-    router.refresh()
+    // A full page load, not router.push: the in-memory SWR cache would
+    // otherwise survive, and the next person to sign in on this phone would
+    // briefly see this account's Home, meals and workout.
+    window.location.replace('/login')
   }
 
   const handleDeleteAccount = async () => {
@@ -296,8 +308,7 @@ export default function ProfilePage() {
       }
       // Sign the client out and bounce to the login screen.
       await signOutAndClear(supabase)
-      router.replace('/login?deleted=1')
-      router.refresh()
+      window.location.replace('/login?deleted=1')
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : 'Failed to delete account')
       setDeleting(false)
