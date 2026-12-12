@@ -16,19 +16,10 @@ interface Program {
   is_active: boolean
 }
 
-const categoryColors: Record<string, string> = {
-  strength: 'from-blue-500 to-blue-600',
-  cardio: 'from-green-500 to-green-600',
-  hyrox: 'from-yellow-400 to-yellow-500',
-  hybrid: 'from-purple-500 to-purple-600',
-  nutrition: 'from-teal-500 to-teal-600',
-  recovery: 'from-pink-500 to-pink-600',
-}
-
 const difficultyBadges: Record<string, string> = {
-  beginner: 'badge-success',
-  intermediate: 'badge-warning',
-  advanced: 'badge-error',
+  beginner: 'badge-info',
+  intermediate: 'badge-info',
+  advanced: 'badge-info',
 }
 
 export default function ProgramCard({ program }: { program: Program }) {
@@ -180,8 +171,8 @@ export default function ProgramCard({ program }: { program: Program }) {
     <>
       <div className="card p-6 group">
         <div className="flex items-start justify-between mb-4">
-          <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${categoryColors[program.category] || 'from-zinc-500 to-zinc-600'} flex items-center justify-center`}>
-            <Dumbbell className="w-6 h-6 text-white" />
+          <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
+            <Dumbbell className="w-6 h-6 text-yellow-400" />
           </div>
           <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <button

@@ -488,7 +488,7 @@ export default function PlatformPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setShowAddCompany(true)}
-                className="flex items-center gap-2 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl font-medium transition-colors"
+                className="flex items-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-white px-4 py-2 rounded-xl font-medium transition-colors"
               >
                 <Building2 className="w-5 h-5" />
                 Add Company
@@ -516,7 +516,7 @@ export default function PlatformPage() {
 
               <div className="bg-zinc-900 rounded-xl border border-zinc-800 p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <Building2 className="w-5 h-5 text-blue-400" />
+                  <Building2 className="w-5 h-5 text-yellow-400" />
                   <span className="text-zinc-400 text-sm">Companies</span>
                 </div>
                 <p className="text-2xl font-bold text-white">{stats.totalCompanies}</p>
@@ -524,7 +524,7 @@ export default function PlatformPage() {
 
               <div className="bg-zinc-900 rounded-xl border border-zinc-800 p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <Users className="w-5 h-5 text-purple-400" />
+                  <Users className="w-5 h-5 text-yellow-400" />
                   <span className="text-zinc-400 text-sm">Clients</span>
                 </div>
                 <p className="text-2xl font-bold text-white">{stats.totalClients}</p>
@@ -532,7 +532,7 @@ export default function PlatformPage() {
 
               <div className="bg-zinc-900 rounded-xl border border-zinc-800 p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <TrendingUp className="w-5 h-5 text-green-400" />
+                  <TrendingUp className="w-5 h-5 text-yellow-400" />
                   <span className="text-zinc-400 text-sm">Paying</span>
                 </div>
                 <p className="text-2xl font-bold text-white">{stats.activeSubscriptions}</p>
@@ -540,7 +540,7 @@ export default function PlatformPage() {
 
               <div className="bg-zinc-900 rounded-xl border border-zinc-800 p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <DollarSign className="w-5 h-5 text-green-400" />
+                  <DollarSign className="w-5 h-5 text-yellow-400" />
                   <span className="text-zinc-400 text-sm">MRR</span>
                 </div>
                 <p className="text-2xl font-bold text-white">${stats.mrr}</p>
@@ -973,7 +973,7 @@ export default function PlatformPage() {
 
               <div className="flex gap-3 pt-4">
                 <button type="button" onClick={() => setShowAddCompany(false)} className="flex-1 px-4 py-3 bg-zinc-800 text-white rounded-xl">Cancel</button>
-                <button type="submit" disabled={addingCompany} className="flex-1 px-4 py-3 bg-blue-500 text-white rounded-xl font-medium disabled:opacity-50">
+                <button type="submit" disabled={addingCompany} className="flex-1 px-4 py-3 bg-yellow-400 hover:bg-yellow-300 text-black rounded-xl font-medium disabled:opacity-50">
                   {addingCompany ? 'Creating...' : 'Create Company'}
                 </button>
               </div>
@@ -1039,7 +1039,7 @@ export default function PlatformPage() {
 
             <div className="flex gap-3 mt-6">
               <button onClick={() => setEditingCompany(null)} className="flex-1 px-4 py-3 bg-zinc-800 text-white rounded-xl">Cancel</button>
-              <button onClick={handleSaveCompany} className="flex-1 px-4 py-3 bg-blue-500 text-white rounded-xl font-medium">Save Changes</button>
+              <button onClick={handleSaveCompany} className="flex-1 px-4 py-3 bg-yellow-400 hover:bg-yellow-300 text-black rounded-xl font-medium">Save Changes</button>
             </div>
           </div>
         </div>

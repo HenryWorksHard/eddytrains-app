@@ -17,14 +17,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMounted(true)
-    // Check localStorage for saved theme
-    const savedTheme = localStorage.getItem('admin-theme') as Theme | null
-    if (savedTheme) {
-      setTheme(savedTheme)
-      if (savedTheme === 'light') {
-        document.documentElement.classList.add('light-mode')
-      }
-    }
+    // Light mode is retired (Dec 2026): everyone gets the app's dark look.
+    // Clear any old saved choice rather than applying it.
+    localStorage.removeItem('admin-theme')
+    document.documentElement.classList.remove('light-mode')
   }, [])
 
   const toggleTheme = () => {

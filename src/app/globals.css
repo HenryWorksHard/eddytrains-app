@@ -255,6 +255,17 @@ html:not(.light-mode)::before {
   background-repeat: no-repeat;
 }
 
+/* On a laptop or a wide monitor the phone-sized patches above become one big
+   wash. Same three lights, sized for a wide screen. */
+@media (min-width: 1024px) {
+  html:not(.light-mode)::before {
+    background-image:
+      radial-gradient(52% 62% at 0% 0%, rgba(250, 204, 21, 0.26), rgba(250, 204, 21, 0.10) 42%, rgba(250, 204, 21, 0.03) 68%, transparent 86%),
+      radial-gradient(42% 58% at 104% 56%, rgba(255, 112, 40, 0.22), rgba(255, 112, 40, 0.08) 45%, transparent 80%),
+      radial-gradient(48% 42% at 6% 104%, rgba(250, 204, 21, 0.14), rgba(250, 204, 21, 0.04) 50%, transparent 80%);
+  }
+}
+
 html:not(.light-mode) body {
   background: transparent !important;
 }
@@ -494,13 +505,16 @@ html:has(.plain-black)::before {
    ADMIN STYLES (Sidebar, Tables, Cards)
    ==================================== */
 
-/* Card hover effect */
+/* Cards: the app's see-through Aurora card (Dec 2026). */
 .card {
-  @apply bg-zinc-900 border border-zinc-800 rounded-xl transition-all;
+  background-color: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 24px;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .card:hover {
-  @apply border-zinc-700;
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 /* Light mode - card class */
@@ -527,16 +541,19 @@ table {
   @apply w-full text-left;
 }
 
+/* Column labels read like the app's small grey labels: sentence case, no
+   tracking, no shaded header band. */
 th {
-  @apply px-4 py-3 text-xs font-semibold text-zinc-400 uppercase tracking-wider bg-zinc-900/50;
+  @apply px-4 py-3 text-[13px] font-medium text-zinc-500;
 }
 
 td {
-  @apply px-4 py-4 text-sm text-zinc-300 border-t border-zinc-800;
+  @apply px-4 py-4 text-sm text-zinc-300;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 tr:hover td {
-  @apply bg-zinc-900/50;
+  background-color: rgba(255, 255, 255, 0.03);
 }
 
 /* Light mode - tables */
@@ -572,7 +589,7 @@ tr:hover td {
 }
 
 .badge-info {
-  @apply bg-blue-500/10 text-blue-400 border border-blue-500/20;
+  @apply bg-white/10 text-zinc-300 border border-white/[0.06];
 }
 
 /* Badge that stays dark in both modes */
@@ -587,9 +604,17 @@ tr:hover td {
 }
 
 /* Light mode - sidebar */
-.light-mode aside.bg-zinc-900 {
+.light-mode aside.bg-zinc-900,
+.light-mode .portal-nav {
   background-color: #ffffff !important;
   border-color: #e4e4e7 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.light-mode .portal-nav a:not(.bg-yellow-400\/15):hover,
+.light-mode .portal-nav button:hover {
+  background-color: #f4f4f5 !important;
 }
 
 .light-mode aside .border-zinc-800 {
@@ -889,3 +914,83 @@ tr:hover td {
 }
 
 
+
+/* ====================================
+   PORTAL (trainer, company and platform pages) IN THE APP'S LOOK
+   ====================================
+   The portal pages were built on the old flat theme: black pages, solid
+   zinc-900 cards, zinc-800 controls. Rather than rewrite every screen, this
+   maps those classes onto the app's Aurora tokens wherever the portal
+   Sidebar (.portal-nav) is on the page, or a portal page without the sidebar
+   marks itself .portal-page:
+     page backgrounds   transparent, so the Aurora light shows through
+     cards              see-through white 7.5%, 24px corners
+     raised / controls  white 10%, hover 14%
+     lines              white 7% / 12%
+     popovers, modals   the app's sheet: rgba(24,24,24,0.94) + blur
+     buttons            pills, like the app
+   Light mode is left alone. Everything sits in the utilities layer behind a
+   :where() scope, so it has the same weight as a Tailwind class and the
+   hover/focus variants on an element still win, as they did before. */
+@layer utilities {
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.min-h-screen, main):is(.bg-black, .bg-zinc-950) { background-color: transparent; }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-950 { background-color: rgba(0, 0, 0, 0.32); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-950\/50 { background-color: rgba(0, 0, 0, 0.22); }
+
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-900 { background-color: rgba(255, 255, 255, 0.075); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-900\/50 { background-color: rgba(255, 255, 255, 0.05); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-800 { background-color: rgba(255, 255, 255, 0.10); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-800\/70 { background-color: rgba(255, 255, 255, 0.09); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-800\/50 { background-color: rgba(255, 255, 255, 0.06); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-800\/30 { background-color: rgba(255, 255, 255, 0.045); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-700 { background-color: rgba(255, 255, 255, 0.14); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-700\/50 { background-color: rgba(255, 255, 255, 0.08); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .bg-zinc-600 { background-color: rgba(255, 255, 255, 0.18); }
+
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .border-zinc-800 { border-color: rgba(255, 255, 255, 0.07); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .border-zinc-700 { border-color: rgba(255, 255, 255, 0.12); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .border-zinc-600 { border-color: rgba(255, 255, 255, 0.16); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.divide-zinc-800, .divide-zinc-700) > :not(:last-child) { border-color: rgba(255, 255, 255, 0.07); }
+
+  /* Cards get the app's rounder corners. */
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.bg-zinc-900, .bg-zinc-900\/50):is(.rounded-xl, .rounded-2xl) { border-radius: 24px; }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.bg-zinc-900, .bg-zinc-900\/50).rounded-lg { border-radius: 16px; }
+
+  /* Anything that floats over content (menus, popovers, sticky bars, modal
+     panels) can't be see-through, or the content behind shows through it.
+     These take the app's sheet colour with a blur. */
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.absolute, .fixed):is(.bg-zinc-900, .bg-zinc-800),
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.fixed.inset-0, .fixed.z-50) :is(.bg-zinc-900, .bg-zinc-950) {
+    background-color: rgba(24, 24, 24, 0.94);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+  }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.fixed.inset-0, .fixed.z-50) :is(.bg-zinc-900, .bg-zinc-950):is(.rounded-xl, .rounded-2xl) { border-radius: 28px; }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .sticky:is(.bg-zinc-900, .bg-zinc-950, .bg-black),
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(.bg-zinc-900\/80, .bg-zinc-900\/90, .bg-zinc-900\/95, .bg-zinc-950\/80, .bg-zinc-950\/90, .bg-zinc-950\/95, .bg-black\/80.sticky) {
+    background-color: rgba(12, 12, 12, 0.72);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+
+  /* Form fields: the app's soft, raised fields. */
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(input, select, textarea):is(.bg-zinc-800, .bg-zinc-900, .bg-zinc-950, .bg-black) {
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(input, select, textarea):is(.rounded, .rounded-md, .rounded-lg, .rounded-xl) { border-radius: 14px; }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) select option { background-color: #181818; color: #fafafa; }
+
+  /* Buttons are pills, like the app. */
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(button, a):is(.bg-yellow-400, .bg-yellow-500),
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) button:is(.bg-zinc-800, .bg-zinc-700, .bg-zinc-900) { border-radius: 9999px; }
+
+  /* Hover and focus states, mapped the same way (later, so they still win). */
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:bg-zinc-900:hover { background-color: rgba(255, 255, 255, 0.075); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:bg-zinc-800:hover { background-color: rgba(255, 255, 255, 0.10); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:bg-zinc-800\/50:hover { background-color: rgba(255, 255, 255, 0.06); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:bg-zinc-700:hover { background-color: rgba(255, 255, 255, 0.14); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:bg-zinc-600:hover { background-color: rgba(255, 255, 255, 0.18); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:border-zinc-700:hover { border-color: rgba(255, 255, 255, 0.12); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) .hover\:border-zinc-600:hover { border-color: rgba(255, 255, 255, 0.16); }
+  :where(html:not(.light-mode):has(.portal-nav, .portal-page)) :is(input, select, textarea):focus { border-color: rgba(250, 204, 21, 0.55); }
+}

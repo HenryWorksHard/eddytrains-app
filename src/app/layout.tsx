@@ -39,15 +39,12 @@ export const viewport: Viewport = {
   viewportFit: "cover", // required for env(safe-area-inset-*) to return real values on iOS
 };
 
-// Blocking script to prevent theme flash
+// The portal's light mode was retired in Dec 2026: the web app, the trainer
+// portal and the iOS app all use the one dark Aurora look. This clears the
+// old setting so a trainer who had switched to light comes back to dark.
 const themeScript = `
   (function() {
-    try {
-      var theme = localStorage.getItem('admin-theme');
-      if (theme === 'light') {
-        document.documentElement.classList.add('light-mode');
-      }
-    } catch (e) {}
+    try { localStorage.removeItem('admin-theme'); } catch (e) {}
   })();
 `;
 

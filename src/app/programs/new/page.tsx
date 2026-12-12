@@ -119,7 +119,7 @@ function CreateProgramForm() {
   // Step 1: Category Selection
   if (!category) {
     return (
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div className="portal-page max-w-4xl mx-auto space-y-8 px-4 py-8 lg:py-12">
         {/* Header */}
         <div className="flex items-center gap-4">
           <Link
@@ -159,7 +159,7 @@ function CreateProgramForm() {
   const selectedCategory = categories.find(c => c.value === category)
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-8">
+    <form onSubmit={handleSubmit} className="portal-page max-w-5xl mx-auto space-y-8 px-4 py-8 lg:py-12">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">

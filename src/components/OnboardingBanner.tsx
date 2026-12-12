@@ -64,25 +64,25 @@ export default function OnboardingBanner({
   // Show completion state
   if (showComplete) {
     return (
-      <div className="bg-gradient-to-r from-green-500/20 to-emerald-600/10 border border-green-500/30 rounded-xl p-6 animate-in fade-in duration-500">
+      <div className="bg-yellow-400/10 rounded-3xl p-6 animate-in fade-in duration-500">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-green-500 rounded-xl flex items-center justify-center">
-              <CheckCircle className="w-6 h-6 text-white" />
+            <div className="w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center">
+              <CheckCircle className="w-6 h-6 text-black" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-white">
                 Onboarding Complete
               </h2>
               <p className="text-zinc-300">
-                You&apos;re all set. <span className="text-blue-400 font-medium">{trialDaysRemaining} days</span> left in your trial.
+                You&apos;re all set. <span className="text-yellow-400 font-medium">{trialDaysRemaining} days</span> left in your trial.
               </p>
             </div>
           </div>
           {!isNativeApp && (
             <Link
               href="/billing"
-              className="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-green-500/20"
+              className="px-6 py-3 bg-yellow-400 hover:bg-yellow-300 text-black font-semibold rounded-full transition-colors"
             >
               Upgrade Now
             </Link>
@@ -157,7 +157,7 @@ export default function OnboardingBanner({
               </Link>
             )}
             {!isNativeApp && (
-              <Link href="/billing" className="px-4 py-2 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-white font-medium rounded-lg transition-all shadow-lg shadow-blue-500/20">
+              <Link href="/billing" className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white font-medium rounded-full transition-colors">
                 Upgrade Now
               </Link>
             )}
