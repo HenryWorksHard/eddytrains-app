@@ -1,0 +1,477 @@
+# CMPD Fitness 1.1: update pack
+
+Everything for the update that follows the 1.0 approval: what ships, the
+order to do it in, and every piece of App Store text and imagery, ready to
+paste and upload.
+
+The update has two halves:
+
+- **The web update (no Apple review).** The iPhone app loads the live site,
+  so merging [PR #69](https://github.com/HenryWorksHard/eddytrains-app/pull/69)
+  puts the redesign and the meal feature on every phone and in the browser
+  within a couple of minutes.
+- **The 1.1 build (Apple review).** A new native build carries what only
+  changes with a build: the camera and photo-library wording that mentions
+  meal photos. It goes in with the new screenshots and listing text, straight
+  after the web update, so the store matches the app.
+
+---
+
+## Ready now
+
+| Item | State |
+|---|---|
+| Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
+| Database migration for meals | Applied in production, 10 Dec |
+| `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
+| Version 1.1, build 10 (the release) | Uploaded 11 Dec. Build 4 plus the new launch (letters from the tap, the yellow line drawing while the app loads) and no white screen on return (black web view; logo while the page reloads if iOS killed it). Attach this one |
+| Builds 4, 6 and 8 | Superseded by build 10. Never attached; leave them unused |
+| Camera and photo-library wording | Updated in `Info.plist` |
+| Privacy policy (meal photos, Anthropic) | Updated, ships with the merge |
+| 6 new App Store screenshots, 1320 x 2868 | Done: `marketing/appstore/out/slide-1.png` to `slide-6.png` |
+| Subtitle, promo text, keywords, description, What's New, review note | Below, ready to paste |
+| Production build | Passes locally (92 of 92 pages) and on Vercel |
+| Account deletion fix | [PR #70](https://github.com/HenryWorksHard/eddytrains-app/pull/70), merged and live 10 Dec |
+
+## Left to do
+
+**Now, recommended, both independent of Apple:**
+
+- ~~Apply the profiles lockdown.~~ **Done 10 Dec**, on Louis's go. Details in
+  "Security" below.
+- ~~Merge PR #70.~~ **Done 10 Dec**: merged as 791c2bc, live on
+  app.cmpdcollective.com (production deployment confirmed). Delete my
+  account works for clients.
+
+**After 1.0 is approved:**
+
+1. Merge PR #69 and confirm the production deploy (Claude, on your go).
+2. Give the review account nutrition access (Claude, on your go).
+3. ~~Archive and upload the 1.1 build.~~ Build 10 uploaded 11 Dec (replaces builds 4, 6 and 8). Just attach build 10 to version 1.1.
+4. App Privacy answers (App Store Connect, by hand).
+5. Create version 1.1 in App Store Connect, paste, upload, submit.
+6. Ship the new landing page (cmpdcollective.com) once PR #69 is live. See
+   "Landing page restyle" below.
+
+**TestFlight previews (builds 5, 7, 9 and 11, for Louis only).** All are
+the app pointed at the update's preview site, so Louis can use the new design
+in the real app before the merge. Build 11 (11 Dec) is build 10 with that
+preview setting, so it has the current native code; 5, 7 and 9 are older. All are internal only (Louis is the only tester; no Apple review) and
+labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
+Vercel protection-bypass secret (Vercel > project > Settings > Deployment
+Protection > Protection Bypass for Automation; the local copy is
+`~/.cmpd-preview-bypass`). They use the real database.
+- **Never attach build 5, 7, 9 or 11 to version 1.1.** The release is build 10.
+- Preview builds are archived with a build-number override, so the project
+  file says 10. Any later upload must be **12 or higher**.
+- **After PR #69 is merged:** expire builds 5, 7, 9 and 11 in TestFlight, delete
+  the secret in Vercel, and delete `~/.cmpd-preview-bypass`.
+
+Apple only allows one version in flight, so version 1.1 can't be created in
+App Store Connect while 1.0 is waiting for review. Everything else is ready.
+
+---
+
+## What's in it
+
+**New design**
+- Aurora look: black with soft yellow and orange light, see-through cards,
+  one accent colour (yellow) for everything you tap or have finished.
+- Home leads with today's session as a yellow card with one Start button,
+  then the week, calories left, a goal, tomorrow and the month. The calories
+  ring has a knife-and-fork icon and the goal ring a target, so each reads at
+  a glance.
+- Floating glass tab bar (Home, Workout, Nutrition), and a tile sheet for
+  the menu.
+- One navigation rule: tab bar on every screen; the menu button on the main
+  sections; a back button only on screens opened from inside another one.
+- Sign in, reset password, set password, accept invite and access paused
+  all in the new look. (The reset screen also lost an emoji.)
+
+**Speed and feel** (speed pass, 11 Dec; times measured on a production
+build in the simulator, before and after)
+- Tabs open instantly: Home, Workout and Nutrition are loaded ahead, so a
+  tap swaps the screen in the same frame (Nutrition was 0.73 s, Workout
+  0.45 s, Home 0.13 s). Finishing a workout and saving a plan refresh them.
+- The CMPD loader only shows when a load passes 0.6 s, and stays at least
+  0.3 s once up so it never blinks. Anything quicker just appears, with the
+  content fading in and the tab bar (and title) staying put.
+- Cold start: the splash's full logo hands straight over to the loader's,
+  with no line restarting from zero and no letters missing, then fades into
+  Home. Home draws from a copy of today kept on the phone (per user, cleared
+  on sign-out) while fresh data loads, and all its tiles arrive together
+  instead of popping in and swapping.
+- Workout screen: the session restore is one call instead of four in a row,
+  and the list arrives with the current exercise already open, about 0.27 s
+  after the tap (was 0.45 s to the screen, then a jump at about 1 s).
+- Menu: opening it loads its screens and their data, and the tapped tile
+  lights. The Workout log's first open went from over 1 s to under 0.2 s.
+- Progress chart: no false "No volume logged" flash, the space is held so
+  nothing below moves, and it loads with the page.
+- Every button, link and card dips and springs back when pressed, even on a
+  quick tap. Light haptic on the tab bar and the yellow main buttons.
+
+**Workouts**
+- Opens on your current exercise. Finished exercises fold away.
+- Weight and reps are typed straight in, prefilled from your last set (shown
+  dimmed until you change them), so repeating a set is one tap.
+- A "Next: exercise" button after your last set, and the progress bar at
+  the top jumps to any exercise.
+- Typed sets you haven't logged are kept, and Complete asks before finishing
+  without them.
+- Workout log shows sessions the same way, with tap-to-edit sets.
+
+**Nutrition: AI meal estimates**
+- Photograph a meal (up to 4 photos) and add a note, or skip the photo and
+  just describe what you ate (11 Dec, Louis's ask), and Claude (Anthropic)
+  estimates calories, protein, carbs and fat. Edit anything, log it, and the
+  ring shows what's left of your plan. Save meals to log again with one tap.
+- Asks permission before the first estimate (Guideline 5.1.2(i)). CMPD keeps
+  only the meal name and numbers, never the photos or what was typed.
+  Limited to 25 estimates a day per client.
+
+**Fixes**
+- Delete my account works (also in PR #70, see below).
+- Workout log keeps typed sets: they save when you leave the set by any
+  route except Cancel (another set, collapsing, Complete, changing the date,
+  leaving the page). Before, only Save set wrote them, so Complete could
+  finish a workout without them. Save with nothing typed no longer writes an
+  empty set.
+- The Next button no longer points at an EMOM finisher it can't open.
+- The Workout tab's lookup page falls back to Home if it can't load.
+- The menu closes after Contact support or Instagram.
+- "This week" can't read more sessions than scheduled (it said "4 of 3").
+- Coaches see client profile photos again (private bucket, now signed).
+- Photo links re-sign before they expire on a page left open.
+- Profile: the Theme switch is gone. It was wired to a theme system that is
+  never loaded, so it did nothing, and the new design is dark only.
+- Profile shows the version as 1.1.
+- Profile and progress photos load again. Both storage buckets are private,
+  but the app had been rendering public links, so every photo was broken.
+  They now load through short-lived signed links.
+- Undoing a set skip, or a cardio "Mark complete", now saves.
+- A set logged while a resumed session was still loading is no longer lost.
+- A render loop on the workout log is gone.
+- Calories read "cal" everywhere (meal rows said "kcal").
+
+**Known, not in this update**
+- Client profile photos on the coach screens (`users/[id]`) still use public
+  links. Coaches see a placeholder.
+- Going Back out of a workout with a typed-but-unlogged set drops it without
+  asking. It shows dimmed, so it's visibly not saved.
+
+---
+
+## Order of operations, once 1.0 is approved
+
+### Part 1: the web update
+
+1. **Merge PR #69**, then confirm the production deploy is live on
+   `app.cmpdcollective.com`.
+2. **Smoke test on production**, signed in as Louis: home, start a workout
+   and log a set, Workout log, Nutrition, one meal estimate (Louis already
+   ran real estimates on TestFlight build 9 on 11 Dec, so this is a quick
+   repeat on production), Profile photo, sign out and back in.
+3. **Give the review account nutrition.** `appreview@cmpdcollective.com`
+   has `can_access_nutrition = false` and no plan (checked 11 Dec), so the
+   reviewer would hit "Nutrition isn't on yet". Not before the merge: 1.0 is
+   being reviewed on that account. Either Claude does it (needs the Supabase
+   connector on the CMPD project), or paste this into the Supabase SQL
+   editor for the CMPD project (it is safe to run twice):
+
+   ```sql
+   -- 1.1 review account: nutrition on, a coach plan, one saved meal.
+   begin;
+   update public.profiles set can_access_nutrition = true
+   where id = (select id from auth.users where email = 'appreview@cmpdcollective.com');
+
+   insert into public.client_nutrition
+     (client_id, custom_calories, custom_protein, custom_carbs, custom_fats, notes, is_active, created_by_type)
+   select u.id, 2400, 170, 260, 70, 'Demo plan for App Review.', true, 'trainer'
+   from auth.users u
+   where u.email = 'appreview@cmpdcollective.com'
+     and not exists (select 1 from public.client_nutrition c where c.client_id = u.id and c.is_active);
+
+   insert into public.saved_meals (client_id, name, calories, protein, carbs, fats, items, times_logged)
+   select u.id, 'Chicken, rice and broccoli', 566, 54, 60, 11,
+     '[{"name":"Chicken breast","portion":"palm-sized (about 150 g)","calories":248,"protein":46,"carbs":0,"fats":5},
+       {"name":"White rice, cooked","portion":"1 cup (about 190 g)","calories":247,"protein":5,"carbs":54,"fats":1},
+       {"name":"Broccoli","portion":"1 cup (about 90 g)","calories":31,"protein":3,"carbs":6,"fats":0},
+       {"name":"Olive oil","portion":"1 tsp (about 5 g)","calories":40,"protein":0,"carbs":0,"fats":5}]'::jsonb, 1
+   from auth.users u
+   where u.email = 'appreview@cmpdcollective.com'
+     and not exists (select 1 from public.saved_meals m where m.client_id = u.id and m.name = 'Chicken, rice and broccoli');
+   commit;
+   ```
+
+   The saved meal shows under My meals, one tap to log it, so the screen
+   isn't empty on whatever day the reviewer opens it. The SQL editor runs as
+   the database owner, so the profiles lockdown trigger lets the access
+   change through (it only restricts signed-in app users).
+
+### Part 2: the 1.1 build
+
+4. ~~Point the native config back at production.~~ Done 10 Dec.
+5. ~~Archive and upload build 4.~~ Done 10 Dec: archived (version 1.1,
+   build 4, `server.url` https://app.cmpdcollective.com, meal-photo camera
+   wording), exported with Apple Distribution, uploaded, processed VALID.
+   Export compliance is answered in Info.plist, so it won't wait on that.
+   (If the simulator is ever rebuilt for local testing, point
+   `ios/App/App/capacitor.config.json` back at `http://localhost:3000`
+   first, and run `npx cap copy ios` again before the next real build.)
+   **Build 6, 11 Dec:** the same, plus the launch screen. iOS would not draw
+   the old launch screen (a 2732px splash square), so a cold start was about
+   two seconds of black before the logo. It is now the logo alone, cropped
+   from the same splash at the same size and spot, and the app's first frame
+   carries it too (`MainViewController` in `SceneDelegate.swift`), so the
+   logo is on screen from the tap and never moves or blinks through the
+   launch screen, the splash and the web loader. Checked on the simulator
+   frame by frame: logo position identical from 1.95 s to Home.
+   **Build 8, 11 Dec:** the launch screen shows the CMPD letters with no
+   line, and from the app's first frame the native splash draws the yellow
+   line on the web loader's curve (`MainViewController` and `LaunchLine` in
+   `SceneDelegate.swift`). It tells the page when the app opened
+   (`window.__cmpdLaunchAt`), so the web loader carries the line on from the
+   same point; measured on the simulator, same position and thickness from
+   native to web, no step. Build 6's still logo had looked static.
+   **Build 10, 11 Dec:** no white screen when coming back to the app.
+   iOS often kills the web view's process in the background, and Capacitor
+   reloads the page; its web view is opaque after the first load, so the
+   reload showed white for a few seconds (Louis hit it after 21 minutes
+   away; Vercel logs: document request at 10:54:00, data at 10:54:04). The
+   web view is now see-through over black for good, and a killed web view
+   brings up the logo with its line building until the page is back
+   (`WebViewTerminationProxy` and `webViewWasKilled` in
+   `SceneDelegate.swift`; the page reports in with `window.__cmpdMounted`).
+   Tested by killing the simulator's WebContent process: logo, then Home,
+   no white. The web side no longer reloads the page after 30 minutes away
+   either; it refreshes data in place.
+6. **App Privacy** (App Store Connect, by hand). See below.
+7. **Create version 1.1** in App Store Connect:
+   - paste the text below;
+   - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
+     `slide-1.png` to `slide-6.png` in order;
+   - attach **build 10** (not 4, 6 or 8, which it replaces, and not 5, 7, 9
+     or 11, the previews);
+   - paste the review note;
+   - submit.
+
+---
+
+## Landing page restyle (ships with 1.1)
+
+Chosen by Louis on 12 Dec 2026: cmpdcollective.com moves to the app's Aurora
+look, version "3B, centre stage". It shows the 1.1 screens, so it goes live
+after PR #69 is merged and live, never before. Lives in the separate
+`cmpd-landing` repo; the mockup is `mockups/app-style/o3b.html` there (local
+only, kept out of git), with the motion videos in `mockups/app-style/out/`.
+
+- **Look:** black with the yellow and orange glow, see-through cards, pill
+  buttons, Sora headings, the yellow Today card. Same words and the same six
+  programs as the current page.
+- **Hero:** centred headline, the two buttons (Find your program, Injured? Get
+  a custom program), then three real app screens fanned out: logging a set,
+  Today in the middle, progress.
+- **Scroll:** the page never stops. As the phones move up the screen the two
+  side phones slide in behind the middle one, so only the Today phone is left
+  by the time it nears the top. Scrolling back up fans them out again.
+- **Hover (desktop only):** the phone under the mouse lifts and comes to the
+  front, and the other two dim. Phones get the scroll only.
+- **Below:** three cards cut from the real screens (before the gym, in the
+  gym, over the weeks), how it works, the six programs, and a two-card ending:
+  "Want an area strong?" or "Carrying an injury?".
+- **Before it ships:** build it on a `cmpd-landing` branch, Louis reviews the
+  preview, deploy only on his go. Reduced motion turns the animation off.
+
+## App Privacy changes
+
+1.0 already declares Email, Name, Photos, Health, Fitness and User ID
+(Health covers the medical history fields on Profile). Meal logs fall under
+Health and meal photos under Photos, both already there. The one addition:
+
+| Data type | Why | Action |
+|---|---|---|
+| Other User Content | The note or description typed for a meal estimate, sent to Anthropic | **Add**: App Functionality, linked to the user, not used for tracking |
+
+Anthropic processes meal photos and notes under its API terms, which let it
+keep inputs for a limited time, which is why the note counts as collected.
+
+**Then press Publish** at the top of the App Privacy page. Saving the card
+alone does nothing; 1.0's submission was blocked until it was published.
+
+---
+
+## Listing text for 1.1
+
+**Subtitle** (30 max, this is 28). Replaces "Coach-Led Gym & Workout Log"
+so the subtitle covers meals too.
+
+```
+Coach-Led Workout & Meal Log
+```
+
+**Promotional text** (170 max, this is 138). Can be changed any time
+without a build.
+
+```
+New: snap a photo of your meal and get the calories and macros, then log it against your plan. Plus a fresh new look across the whole app.
+```
+
+**Keywords** (100 max, this is 99). Single words, so Apple can combine them
+("calorie" + "counter", "food" + "tracker", "workout" + "tracker"), and none
+repeat a word already in the name or subtitle (those are indexed anyway).
+
+```
+gym,training,personal,trainer,strength,lifting,program,calorie,counter,tracker,macros,food,1rm,diet
+```
+
+**Description** (replaces the whole 1.0 text). One line per paragraph: the
+1.0 text had hard line breaks every 76 characters, which show as ragged
+breaks on a phone. Two 1.0 claims are gone because the app doesn't do them:
+a marked previous best with an alert when you beat it, and side-by-side
+photos.
+
+```
+CMPD Fitness is where your training actually gets done.
+
+Your coach builds your program. You open the app at the gym, log every set against it, and you both see exactly what is happening week to week. No spreadsheets, no screenshots of notes, no guessing what you lifted last time.
+
+WHAT YOU GET
+
+Today's session, front and centre
+Open the app and today's workout is right there with one Start button, along with your week, what's left to eat and your next goal.
+
+Logging that keeps up with you
+Type your weight and reps between sets. Each set starts with the numbers from your last one, so repeating it is one tap, and last week's numbers sit right there so you always know what you are chasing. A Next button takes you straight to your next exercise.
+
+Snap your meals
+Take a photo of a meal or just describe what you ate, and get an estimate of the calories, protein, carbs and fat. Check it, change anything, and log it against your daily plan to see what's left. Meals you eat often are saved for one tap next time. Estimates are a guide, not a measurement.
+
+Progress you can actually see
+Charts for every lift you train. Estimated one-rep maxes that update as you get stronger. A full history for any exercise, going back as far as you have been training.
+
+Progress photos
+Take them in the app and keep them in one place, so months of work are easy to see.
+
+Goals that stay in front of you
+Set what you are working toward, whether that's a lift, a number of sessions or a body weight, and track how close you are.
+
+Reminders that fit your week
+Pick the days and the time you train, and your phone will nudge you. Set on the device, so they work whether or not you have signal.
+
+BUILT FOR THE GYM FLOOR
+
+Big targets you can hit with chalky hands. A tap in your hand when a set is logged, so you know it landed without staring at the screen. And if the gym wifi drops out, the app tells you straight away rather than quietly losing your work.
+
+FOR CLIENTS OF A CMPD COACH
+
+If you train with a coach on CMPD, your account is set up for you and your invite arrives by email. Your training data is visible to your coach and to nobody else.
+
+Questions: contact@cmpdcollective.com
+```
+
+**What's New** (4000 max)
+
+```
+A fresh look and meal photos.
+
+New design: a cleaner app with today's session front and centre, a floating tab bar and a simpler menu.
+
+Snap your meals: take a photo of what you're eating or just describe it, and get an estimate of the calories, protein, carbs and fat. Check it, log it, and see what's left for the day. Meals you eat often are saved, so next time it's one tap.
+
+Faster logging: type your weight and reps straight in. Each set starts with the numbers from your last one, and a Next button takes you to your next exercise.
+
+Plus quicker page switching, a new loading screen, and progress photos that load properly again.
+```
+
+**Review notes** (App Review Information, Notes). Replace the whole 1.0
+text: its first paragraph is about the build 3 crash fix. The demo login
+under Sign-In Information carries over unchanged.
+
+```
+New in 1.1: a redesigned client app, and meal photo estimates. On the Nutrition tab, Add a meal lets a client photograph a meal, or describe it in words, to estimate its calories and macros. Before anything is sent, the app shows an in-app permission screen explaining that the photo and anything typed are sent to Anthropic (the maker of Claude) to make the estimate, and that CMPD does not keep them (Guideline 5.1.2(i)). The client can turn this off at any time on the Nutrition screen. The demo account has nutrition access and a plan, so the feature is reachable from the Nutrition tab.
+
+CMPD Fitness is the iPhone client for a personal-training platform. Clients log every set of their program at the gym, and their trainer sees the results.
+
+The app uses the following device capabilities that are not available to a website:
+
+- Camera and photo library, via the native capture sheet, for progress photos and meal photos
+- Scheduled local notifications for workout reminders, configured per weekday and time in Profile > Workout reminders
+- Haptic feedback when a set is logged, with a distinct pattern for a session best
+- Native network state detection, which warns the user that sets will not record when the gym wifi has no route to the internet
+- Native share sheet for sharing a progress photo
+- App lifecycle handling, which refreshes stale data on resume but never during an in-progress workout
+
+Accounts are created by a trainer inviting a client, so a demo account is provided below. It has an assigned program and logged history so the full flow is reviewable.
+
+Clients do not make purchases in the app. Trainers subscribe to the platform on the web, and all billing and upgrade UI is hidden in the iOS build.
+
+Account deletion is available in-app under Profile > Danger zone > Delete my account.
+```
+
+---
+
+## Security: profiles lockdown (APPLIED 10 Dec 2026)
+
+Found by the independent review in this audit, confirmed against the live
+database. It predates 1.1 and is live now.
+
+- Any signed-in user can update their own profile row with no limits, and
+  that includes `role`. One line from a browser console
+  (`update({ role: 'super_admin' })`) makes a client a super admin, which
+  opens every organisation's clients, photos and logs. The same goes for
+  `can_access_*`, `access_paused`, `organization_id` and `trainer_id`.
+- Any member of an organisation can update or delete any profile in it
+  (a client could delete their trainer's profile), or insert one.
+
+The fix (`supabase/migrations/20261210_lock_down_profiles.sql`, applied to
+production 10 Dec; verified: rules and trigger live, a real client save of
+My info still works, no rejected writes in the logs; only one super admin
+exists, unchanged since February, so nothing suggests it was used):
+a user's own session may only change the fields the app actually edits from
+the browser (photo, goals, condition notes, password-changed flag,
+timezone); only trainer-side staff can edit other profiles in their org;
+inserts and deletes are super admin only. Every other profile change in the
+app already goes through the server with the service key, which the rule
+lets through, so nothing the app does is blocked. Rollback is at the bottom
+of the file.
+
+---
+
+## Account deletion (PR #70)
+
+Found in this audit. `profiles.id` references `auth.users` with no cascade,
+and the delete route removed the login first, so the database refused and
+every client got "Failed to delete account". Apple requires working in-app
+deletion (5.1.1(v)) and the 1.0 notes point the reviewer at it. It also
+would have left a deleted client's workout history and programs behind,
+because those two tables have no link to the profile.
+
+The fix uses the same order as the trainer-side "delete client", which
+works: history and programs, then the profile (which cascades to everything
+else, meals included), then the login. It deletes client accounts only:
+coach and admin accounts are referenced from too many places to remove
+safely here, so they get a message to email support instead. It's in PR #70
+(server-only, can ship now) and in PR #69.
+
+---
+
+## Screenshots
+
+Done. Six slides at **1320 x 2868** (the 6.9 inch size, which covers every
+iPhone), in `marketing/appstore/out/`. Rebuild any time with
+`node marketing/appstore/build-slides.mjs`.
+
+| # | Headline | Screen |
+|---|---|---|
+| 1 | Today's session, ready to go | Home |
+| 2 | Beat last week's numbers | Workout, mid-session |
+| 3 | Snap your meal, get the macros | Add a meal, the estimate to check |
+| 4 | Know what's left to eat | Nutrition |
+| 5 | Watch your numbers climb | Progress |
+| 6 | Set a target, close the gap | Goals |
+
+They are real captures of the real app on the iPhone 17 Pro Max simulator,
+filled with demo data (a demo client, Alex), so no real client's numbers are
+on the listing. How they're made, and how to redo them, is in
+`marketing/appstore/README.md`.

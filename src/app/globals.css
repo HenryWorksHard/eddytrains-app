@@ -229,6 +229,36 @@ html, body {
   overflow-x: hidden;
 }
 
+/* Aurora backdrop (Dec 2026 redesign). Pages are transparent; the look is a
+   fixed layer behind everything: black, with soft blurred patches of CMPD
+   yellow (top left, bottom left) and warm orange (right). It sits on a fixed
+   html::before rather than on html's own background because in the iOS app
+   the html box stops short of the bottom of the screen (the web view's content
+   inset), which left a hard-edged black band behind the tab bar. A fixed layer
+   covers the whole screen and stays put while content scrolls over it. It
+   must hang off html, not body: body is the scroll container, and WebKit drew
+   a fixed body::before over the page content. Light mode (admin only) keeps its own flat background. */
+html:not(.light-mode) {
+  background-color: #000 !important;
+}
+
+html:not(.light-mode)::before {
+  content: '';
+  position: fixed;
+  inset: -8vh 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(95% 44% at 0% 8%, rgba(250, 204, 21, 0.34), rgba(250, 204, 21, 0.14) 40%, rgba(250, 204, 21, 0.04) 65%, transparent 85%),
+    radial-gradient(80% 38% at 108% 52%, rgba(255, 112, 40, 0.28), rgba(255, 112, 40, 0.10) 45%, transparent 80%),
+    radial-gradient(90% 30% at 0% 96%, rgba(250, 204, 21, 0.18), rgba(250, 204, 21, 0.05) 50%, transparent 80%);
+  background-repeat: no-repeat;
+}
+
+html:not(.light-mode) body {
+  background: transparent !important;
+}
+
 /* Ensure fixed elements stay fixed during overscroll */
 html {
   height: 100%;
@@ -304,6 +334,100 @@ body {
 @supports (-webkit-touch-callout: none) {
   body {
     padding-top: max(env(safe-area-inset-top, 0px), 2.75rem);
+  }
+}
+
+/* Content that arrives after a loading state fades in instead of popping.
+   backwards, not both: once it has played it leaves no stacking context. */
+@keyframes screen-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.screen-in {
+  animation: screen-in 220ms cubic-bezier(0.2, 0, 0.2, 1) backwards;
+}
+/* A small in-place spinner that only appears if the wait passes 0.4s, the
+   same rule as the CMPD loader: quick loads show nothing. */
+.delayed-in {
+  animation: screen-in 200ms ease-out 400ms backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen-in { animation: none; }
+}
+
+/* Sign-in screens are plain black, no aurora: on a phone the strip behind
+   the status bar is black, and these screens look cleanest as one black
+   field with the logo, like the splash and the loader. Any page with a
+   .plain-black element turns the aurora off. */
+html:has(.plain-black)::before {
+  display: none;
+}
+
+/* The CMPD loader (src/components/loaderOverlay.ts). One element for the
+   whole app. Solid black like the native splash, so a cold start hands over
+   from the splash without the logo moving. Only the yellow line shows, no
+   track behind it, so it reads as the logo being drawn. */
+.cmpd-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}
+.cmpd-loader.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cmpd-loader.is-instant {
+  transition: none;
+}
+.cmpd-loader-logo {
+  position: relative;
+  width: min(44vw, 220px);
+  aspect-ratio: 640 / 197;
+}
+.cmpd-loader-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.cmpd-loader-line {
+  position: absolute;
+  left: 0.81%;
+  top: 89.35%;
+  width: 48.79%;
+  height: 9.91%;
+  overflow: hidden;
+}
+.cmpd-loader-fill {
+  width: 100%;
+  height: 100%;
+  background: #facc15;
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmpd-loader { transition: none; }
+}
+
+/* Something that floats at the top of the screen, level with the first line
+   of page content. Matches the body's iOS safe-area padding above. */
+.float-top {
+  top: 0.5rem;
+}
+@supports (-webkit-touch-callout: none) {
+  .float-top {
+    top: calc(max(env(safe-area-inset-top, 0px), 2.75rem) + 0.5rem);
   }
 }
 
@@ -495,22 +619,11 @@ tr:hover td {
    MOBILE UTILITIES & TOUCH FEEDBACK
    ==================================== */
 
-/* Touch feedback - active states for tap */
+/* Press feedback (the dip and spring back on every button, link and card)
+   is done in one place, src/components/PressFeedback.tsx, not here: a CSS
+   :active snap was invisible on a normal quick tap. */
 .touch-feedback {
-  transition: transform 0.1s ease, opacity 0.1s ease;
   -webkit-tap-highlight-color: transparent;
-}
-
-.touch-feedback:active {
-  transform: scale(0.97);
-  opacity: 0.9;
-}
-
-/* Smaller scale for buttons */
-button:active,
-a[role="button"]:active,
-.btn-active:active {
-  transform: scale(0.97);
 }
 
 /* Minimum tap target - 44px */
@@ -774,4 +887,5 @@ a[role="button"]:active,
   background: linear-gradient(90deg, #e4e4e7 0%, #d4d4d8 50%, #e4e4e7 100%);
   background-size: 200% 100%;
 }
+
 

@@ -178,11 +178,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Get existing streak record to check longest_streak
-    const { data: existingStreak } = await supabase
+    // maybeSingle: no row yet is normal for a first workout. A real read error
+    // must not be mistaken for "no row", or the upsert below replaces the
+    // client's longest streak with today's number.
+    const { data: existingStreak, error: streakReadError } = await supabase
       .from('client_streaks')
       .select('longest_streak')
       .eq('client_id', user.id)
-      .single()
+      .maybeSingle()
+    if (streakReadError) throw streakReadError
 
     const longestStreak = Math.max(streak, existingStreak?.longest_streak || 0)
 

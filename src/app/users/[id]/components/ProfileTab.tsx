@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/app/lib/supabase/client'
 import { User, Loader2 } from 'lucide-react'
+import { useSignedUrls } from '@/app/lib/useSignedUrls'
+import SignedPhoto from '@/app/components/SignedPhoto'
 
 interface ProfileTabProps {
   clientId: string
@@ -19,6 +21,7 @@ export default function ProfileTab({ clientId }: ProfileTabProps) {
   const supabase = createClient()
   const [loading, setLoading] = useState(true)
   const [profile, setProfile] = useState<ClientProfile | null>(null)
+  const signAvatar = useSignedUrls('profile-pictures', [profile?.profile_picture_url])
 
   useEffect(() => {
     fetchData()
@@ -56,11 +59,9 @@ export default function ProfileTab({ clientId }: ProfileTabProps) {
         
         <div className="flex items-center gap-6">
           {profile?.profile_picture_url ? (
-            <img
-              src={profile.profile_picture_url}
-              alt={profile.full_name || 'Client'}
-              className="w-32 h-32 rounded-2xl object-cover"
-            />
+            <div className="relative w-32 h-32 rounded-2xl overflow-hidden bg-zinc-800">
+              <SignedPhoto src={signAvatar(profile.profile_picture_url)} alt={profile.full_name || 'Client'} eager />
+            </div>
           ) : (
             <div className="w-32 h-32 rounded-2xl bg-zinc-800 flex items-center justify-center">
               <User className="w-12 h-12 text-zinc-600" />

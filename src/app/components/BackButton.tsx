@@ -1,19 +1,20 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { ChevronLeft } from 'lucide-react'
 
+// Round back button, the same as the workout screen's.
 export default function BackButton({ className = '' }: { className?: string }) {
   const router = useRouter()
 
   return (
     <button
+      type="button"
       onClick={() => router.back()}
-      className={`text-yellow-400 text-sm font-medium inline-flex items-center gap-1 ${className}`}
+      aria-label="Back"
+      className={`w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-400 flex items-center justify-center shrink-0 active:scale-95 transition-transform ${className}`}
     >
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-      </svg>
-      Back
+      <ChevronLeft className="w-5 h-5" />
     </button>
   )
 }

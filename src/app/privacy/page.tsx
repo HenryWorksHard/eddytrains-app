@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-black text-zinc-100">
+    <div className="min-h-screen text-zinc-100">
       <div className="max-w-2xl mx-auto px-6 py-12">
         <div className="mb-10">
           <Link href="/login" className="text-sm text-yellow-400 hover:text-yellow-300">
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         </div>
 
         <h1 className="text-3xl font-bold text-white mb-2">Privacy Policy</h1>
-        <p className="text-sm text-zinc-400 mb-10">Last updated: 22 April 2026</p>
+        <p className="text-sm text-zinc-400 mb-10">Last updated: 11 December 2026</p>
 
         <div className="space-y-8 leading-relaxed text-zinc-300">
           <section>
@@ -49,6 +49,11 @@ export default function PrivacyPage() {
                 and you can clear them at any time.
               </li>
               <li>Progress photos you upload</li>
+              <li>
+                Meals you log: the meal name and its calories, protein, carbs and fat. If you use
+                meal estimates, the meal photo and anything you type about the meal are used once to
+                make the estimate, and we don&apos;t keep them.
+              </li>
               <li>Goal data and training schedule</li>
               <li>Your timezone, used to render your schedule correctly</li>
               <li>Profile picture if you choose to upload one</li>
@@ -79,6 +84,14 @@ export default function PrivacyPage() {
               your profile, is visible only to your trainer, not to other clients. We use Stripe to bill trainers for their subscription to the platform.
               Clients do not transact through us.
             </p>
+            <p>
+              Meal estimates are optional. If you turn them on, each meal photo and anything you type
+              about the meal (a note or a description, if you skip the photo) is sent to Anthropic,
+              the company behind the Claude AI model, to estimate that meal&apos;s calories and macros.
+              We don&apos;t keep the photo or the text, and Anthropic handles them under its
+              commercial terms for API customers. We ask for your permission in the app before the
+              first estimate, and you can turn it off at any time on the Nutrition screen.
+            </p>
           </section>
 
           <section>
@@ -86,7 +99,7 @@ export default function PrivacyPage() {
             <p>
               We keep your data while your account is active. You can delete your account yourself
               at any time from the Profile screen, under Delete account. That removes your account,
-              workout history, goals and photos immediately, and it cannot be undone. You can also
+              workout history, meal log, goals and photos immediately, and it cannot be undone. You can also
               email{' '}
               <a href="mailto:contact@cmpdcollective.com" className="text-yellow-400 hover:text-yellow-300">
                 contact@cmpdcollective.com

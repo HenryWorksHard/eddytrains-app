@@ -96,7 +96,10 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
     
     // Calculate days since program start
     const diffTime = dateStart.getTime() - programStart.getTime()
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+    // Round, not floor: across a daylight-saving change the gap between two
+    // local midnights is an hour short, which put a program's start weekday
+    // in the previous week.
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24))
     
     const weekNum = Math.floor(diffDays / 7) + 1
 
@@ -267,12 +270,14 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'completed': return 'bg-green-500/20 border-green-500/50 text-green-400'
-      case 'partial': return 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400'
-      case 'skipped': return 'bg-red-500/20 border-red-500/50 text-red-400'
-      case 'upcoming': return 'bg-white/10 border-white/30 text-white'
-      case 'rest': return 'bg-zinc-800/30 border-zinc-700/50 text-zinc-500'
-      default: return 'bg-zinc-800/50 border-zinc-700 text-zinc-500'
+      // One accent (Dec 2026 redesign): done is solid yellow, missed is
+      // outlined and dim, upcoming is a plain filled day.
+      case 'completed': return 'bg-yellow-400 border-yellow-400 text-black font-semibold'
+      case 'partial': return 'bg-yellow-400/15 border-yellow-400/40 text-yellow-400'
+      case 'skipped': return 'bg-transparent border-white/15 text-zinc-500'
+      case 'upcoming': return 'bg-white/10 border-transparent text-white'
+      case 'rest': return 'bg-transparent border-transparent text-zinc-600'
+      default: return 'bg-white/[0.06] border-transparent text-zinc-500'
     }
   }
 
@@ -501,7 +506,7 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
   return (
     <>
       {/* Calendar Card */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-3">
+      <div className="bg-white/[0.075] rounded-3xl p-4">
         {/* Month Header */}
         <div className="flex items-center justify-between mb-3">
           <h2 className={`font-semibold text-white ${compact ? 'text-sm' : 'text-base'}`}>
@@ -510,7 +515,7 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
           <div className="flex gap-1">
             <button
               onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}
-              className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
+              className="p-1.5 bg-white/10 hover:bg-white/15 rounded-full transition-colors"
             >
               <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -518,7 +523,7 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
             </button>
             <button
               onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}
-              className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
+              className="p-1.5 bg-white/10 hover:bg-white/15 rounded-full transition-colors"
             >
               <svg className="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -557,17 +562,17 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
                 className={`aspect-square rounded-lg flex flex-col items-center justify-center transition-all ${
                   hasWorkouts
                     ? `${getStatusColor(status)} border cursor-pointer hover:scale-105 active:scale-95`
-                    : 'bg-zinc-800/30 text-zinc-600 border border-zinc-800/50'
+                    : 'text-zinc-600 border border-transparent'
                 } ${isToday ? 'ring-2 ring-yellow-400' : ''}`}
               >
-                <span className={`${compact ? 'text-xs' : 'text-sm'} ${isToday ? 'text-yellow-400 font-bold' : ''}`}>
+                <span className={`${compact ? 'text-xs' : 'text-sm'} ${isToday ? (status === 'completed' ? 'font-bold' : 'text-yellow-400 font-bold') : ''}`}>
                   {date.getDate()}
                 </span>
                 {/* Workout indicator dot */}
                 {hasWorkouts && (
                   <div className="flex gap-0.5 mt-0.5">
                     {workouts.slice(0, 3).map((w, i) => (
-                      <div key={i} className={`${compact ? 'w-1 h-1' : 'w-1.5 h-1.5'} rounded-full ${getCategoryColor(w.programCategory)}`} />
+                      <div key={i} className={`${compact ? 'w-1 h-1' : 'w-1.5 h-1.5'} rounded-full bg-current opacity-50`} />
                     ))}
                   </div>
                 )}
@@ -592,22 +597,18 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
         </div>
         
         {/* Legend */}
-        <div className={`flex flex-wrap items-center justify-center gap-2 mt-3 pt-3 border-t border-zinc-800 ${compact ? 'text-[10px]' : 'text-xs'}`}>
-          <div className="flex items-center gap-1">
-            <div className={`${compact ? 'w-2 h-2' : 'w-2.5 h-2.5'} rounded-full bg-green-500`} />
-            <span className="text-zinc-400">Complete</span>
+        <div className="flex flex-wrap items-center justify-center gap-4 mt-4 pt-3 border-t border-white/10 text-xs">
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full bg-yellow-400" />
+            <span className="text-zinc-400">Done</span>
           </div>
-          <div className="flex items-center gap-1">
-            <div className={`${compact ? 'w-2 h-2' : 'w-2.5 h-2.5'} rounded-full bg-red-500`} />
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full border border-white/25" />
             <span className="text-zinc-400">Missed</span>
           </div>
-          <div className="flex items-center gap-1">
-            <div className={`${compact ? 'w-2 h-2' : 'w-2.5 h-2.5'} rounded bg-zinc-700`} />
-            <span className="text-zinc-400">Rest</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <div className={`${compact ? 'w-2 h-2' : 'w-2.5 h-2.5'} rounded-full ring-1 ring-yellow-400 bg-yellow-400`} />
-            <span className="text-zinc-400">Today</span>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2.5 h-2.5 rounded-full bg-white/15" />
+            <span className="text-zinc-400">Coming up</span>
           </div>
         </div>
       </div>

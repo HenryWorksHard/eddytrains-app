@@ -371,7 +371,12 @@ export async function GET(request: NextRequest) {
   // alive until the write lands without holding up the response — a bare
   // un-awaited promise can be frozen mid-flight once a serverless response
   // has been sent.
-  if (streakIsAuthoritative) {
+  // Never write from a partial read. A failed streak, program or completions
+  // query reads as "no row" / "nothing done", and writing then replaced a
+  // real longest_streak (say 40) with today's number for good.
+  const readsOk =
+    !streakRowResult.error && !userProgramsResult.error && !monthCompletionsResult.error && !todayCompletionsResult.error
+  if (streakIsAuthoritative && readsOk) {
     const priorLongest = streakRow?.longest_streak || 0
     const nextLongest = Math.max(priorLongest, currentStreak)
     const changed =

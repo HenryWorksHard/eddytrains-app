@@ -2,9 +2,10 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '../../lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import BottomNav from '../../components/BottomNav'
-import BackButton from '../../components/BackButton'
 import CompleteWorkoutButton from './CompleteWorkoutButton'
 import WorkoutClient from './WorkoutClient'
+import WorkoutHeader from './WorkoutHeader'
+import { SessionReveal, WorkoutProgressProvider } from './WorkoutProgress'
 import { estimateOneRm } from '../../lib/tonnage'
 import { todayInTz } from '@/app/lib/dateUtils'
 
@@ -369,89 +370,81 @@ export default async function WorkoutDetailPage({
   const programData = workout.programs as { id: string; name: string; emoji?: string }[] | { id: string; name: string; emoji?: string } | null
   const program = Array.isArray(programData) ? programData[0] : programData
 
+  const dayName = workout.day_of_week !== null && workout.day_of_week !== undefined
+    ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][workout.day_of_week]
+    : null
+  const isRestDay = exercises.length === 0 && !!workout.notes
+  const headerSubtitle = [dayName, program?.name, isRestDay ? 'Rest day' : null].filter(Boolean).join(', ')
+  const emomLabel = workout.is_emom
+    ? `EMOM${workout.emom_interval ? ` ${workout.emom_interval >= 60 ? `${workout.emom_interval / 60} min` : `${workout.emom_interval}s`}` : ''}`
+    : null
+
   return (
-    <div className="min-h-screen bg-black pb-nav">
-      {/* Header */}
-      <header className="bg-black border-b border-zinc-800">
-        <div className="px-6 py-4">
-          <BackButton className="mb-2" />
-        </div>
-        <div className="px-6 pb-6">
-          <div className="flex items-start gap-4">
-            <div className="w-16 h-16 bg-yellow-400/20 rounded-2xl flex items-center justify-center">
-              <span className="text-yellow-400 font-bold text-xl">
-                {workout.day_of_week !== null 
-                  ? ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][workout.day_of_week]
-                  : '—'}
-              </span>
-            </div>
-            <div className="flex-1">
-              <h1 className="text-2xl font-bold text-white">{workout.name}</h1>
-              <p className="text-zinc-400 text-sm mt-1">{program?.name}</p>
-              <div className="flex items-center gap-3 mt-2">
-                <p className="text-zinc-500 text-sm">
-                  {exercises.length > 0 
-                    ? `${exercises.length} exercise${exercises.length !== 1 ? 's' : ''}`
-                    : workout.notes 
-                      ? 'Rest Day' 
-                      : '0 exercises'}
-                </p>
-                {workout.is_emom && (
-                  <span className="px-2 py-0.5 bg-yellow-400/20 text-yellow-400 text-xs font-semibold rounded-full">
-                    EMOM {workout.emom_interval ? `${workout.emom_interval >= 60 ? `${workout.emom_interval / 60}min` : `${workout.emom_interval}s`}` : ''}
-                  </span>
-                )}
+    <div className="min-h-screen pb-nav">
+      <WorkoutProgressProvider>
+        <WorkoutHeader
+          totalExercises={exercises.length}
+          title={workout.name}
+          subtitle={headerSubtitle || null}
+          emomLabel={emomLabel}
+        />
+
+        <main className="px-4 pt-5 pb-6">
+          {/* Always show workout notes/instructions if they exist */}
+          {workout.notes && (
+            <div className="bg-white/[0.075] rounded-3xl p-5 mb-5">
+              <h2 className="text-[17px] font-semibold text-white">Instructions</h2>
+              <div className="text-zinc-300 text-[15px] whitespace-pre-wrap leading-relaxed mt-2">
+                {workout.notes}
               </div>
             </div>
-          </div>
-        </div>
-      </header>
+          )}
 
-      <main className="px-6 py-6">
-        {/* Always show workout notes/instructions if they exist */}
-        {workout.notes && (
-          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 mb-6">
-            <p className="text-zinc-500 text-xs font-medium uppercase tracking-wide mb-2">Instructions</p>
-            <div className="text-zinc-300 text-sm whitespace-pre-wrap leading-relaxed">
-              {workout.notes}
+          {exercises.length > 0 ? (
+            <SessionReveal>
+              <WorkoutClient
+                workoutId={workoutId}
+                exercises={exercises}
+                oneRMs={oneRMs}
+                personalBests={personalBests}
+                clientProgramId={clientProgramId}
+                scheduledDate={effectiveDate}
+                finishers={finishers}
+              />
+            </SessionReveal>
+          ) : !workout.notes ? (
+            /* Only show "No exercises yet" if there are also no notes */
+            <div className="bg-white/[0.075] rounded-3xl p-8 text-center">
+              <h3 className="text-[17px] font-semibold text-white mb-1.5">No exercises yet</h3>
+              <p className="text-zinc-400 text-[15px]">
+                Your coach will add exercises to this workout soon.
+              </p>
             </div>
-          </div>
-        )}
-        
+          ) : null}
+
+          {exercises.length > 0 && <div id="workout-end-sentinel" className="h-1" />}
+        </main>
+
         {exercises.length > 0 ? (
-          <WorkoutClient
+          // Waits with the list, so it doesn't sit under closed cards and
+          // then get pushed down when the current one opens.
+          <SessionReveal>
+            <CompleteWorkoutButton
+              workoutId={workoutId}
+              clientProgramId={clientProgramId}
+              scheduledDate={effectiveDate}
+              isCompleted={isCompleted}
+            />
+          </SessionReveal>
+        ) : workout.notes ? (
+          <CompleteWorkoutButton
             workoutId={workoutId}
-            exercises={exercises}
-            oneRMs={oneRMs}
-            personalBests={personalBests}
             clientProgramId={clientProgramId}
             scheduledDate={effectiveDate}
-            finishers={finishers}
+            isCompleted={isCompleted}
           />
-        ) : !workout.notes ? (
-          /* Only show "No Exercises Yet" if there are also no notes */
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8 text-center">
-            <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-2xl font-bold text-zinc-600">?</span>
-            </div>
-            <h3 className="text-white font-semibold mb-2">No Exercises Yet</h3>
-            <p className="text-zinc-400 text-sm">
-              Your coach will add exercises to this workout soon.
-            </p>
-          </div>
         ) : null}
-        
-        {exercises.length > 0 && <div id="workout-end-sentinel" className="h-1" />}
-      </main>
-
-      {(exercises.length > 0 || workout.notes) && (
-        <CompleteWorkoutButton 
-          workoutId={workoutId}
-          clientProgramId={clientProgramId}
-          scheduledDate={effectiveDate}
-          isCompleted={isCompleted}
-        />
-      )}
+      </WorkoutProgressProvider>
 
       <BottomNav />
     </div>

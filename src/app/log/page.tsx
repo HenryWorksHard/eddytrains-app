@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import LogClient from './LogClient'
 import LogSkeleton from '@/components/skeletons/LogSkeleton'
 import { formatDateToString } from '../lib/dateUtils'
+import { useFadeInOnLoad } from '../lib/useFadeInOnLoad'
 
 const fetcher = (url: string) => fetch(url).then(res => {
   if (!res.ok) throw new Error('Failed to fetch')
@@ -27,6 +28,7 @@ export default function LogPage() {
     revalidateOnReconnect: false,
     dedupingInterval: 300000,
   })
+  const fadeIn = useFadeInOnLoad(!!data)
 
   useEffect(() => {
     if (error) {
@@ -40,5 +42,10 @@ export default function LogPage() {
     return <LogSkeleton />
   }
 
-  return <LogClient scheduleByDay={data.scheduleByDay} />
+  // LogClient reads useSearchParams, which needs a Suspense boundary.
+  return (
+    <Suspense fallback={null}>
+      <LogClient scheduleByDay={data.scheduleByDay} fadeIn={fadeIn} />
+    </Suspense>
+  )
 }

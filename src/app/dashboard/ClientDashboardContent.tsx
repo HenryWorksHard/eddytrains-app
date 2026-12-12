@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import Link from 'next/link'
-import useSWR from 'swr'
-import { adherenceLabel, type Adherence } from '@/app/lib/adherence'
+import { Camera, Check, ChevronRight, CircleCheck, Flame, Moon, Play, Target, Utensils } from 'lucide-react'
+import type { GoalSummary, MealDay } from './homeData'
+import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
 import WorkoutCalendar from '../components/WorkoutCalendar'
 
@@ -40,416 +41,391 @@ interface DashboardClientProps {
   streak?: number
   longestStreak?: number
   lastProgressPhotoDate?: string | null
+  // Fetched by ClientDashboard alongside the dashboard, so Home draws once.
+  goalsData?: { goals: GoalSummary[] }
+  mealDay?: MealDay | null
 }
 
-const adherenceFetcher = (url: string): Promise<{ adherence: Adherence | null }> =>
-  fetch(url).then((r) => {
-    if (!r.ok) throw new Error('adherence fetch failed')
-    return r.json()
-  })
+/** YYYY-MM-DD in the device's own timezone. */
+const noopSubscribe = () => () => {}
 
-type GoalSummary = {
-  id: string
-  title: string
-  kind: 'lift' | 'workouts' | 'body_weight' | 'custom'
-  target_value: number | null
-  current_value: number
-  achieved: boolean
+function greetingFor(hour: number): string {
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  if (hour >= 17 && hour < 21) return 'Good evening'
+  return 'Good night'
 }
-const goalsFetcher = (url: string): Promise<{ goals: GoalSummary[] }> =>
-  fetch(url).then((r) => r.json())
 
-// Small square-ish tile shared by the dashboard compact row.
-function TileShell({
+function dayKey(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+// Small tile on the home screen. One look for every tile: a dark card, no
+// border, with an icon or ring on the left.
+function Tile({
   href,
   title,
   subtitle,
-  accent,
-  children,
+  leading,
   ariaLabel,
 }: {
   href: string
   title: string
   subtitle: string
-  accent: 'yellow' | 'zinc'
-  children?: React.ReactNode
+  leading: React.ReactNode
   ariaLabel?: string
 }) {
-  const borderCls = accent === 'yellow' ? 'border-yellow-400/30 hover:border-yellow-400/50' : 'border-zinc-800 hover:border-yellow-400/40'
-  const bgCls = accent === 'yellow' ? 'bg-gradient-to-br from-yellow-400/10 to-yellow-500/5' : 'bg-zinc-900'
   return (
     <Link
       href={href}
       aria-label={ariaLabel || title}
-      className={`flex flex-col justify-between p-3 rounded-xl border ${borderCls} ${bgCls} transition-colors min-h-[86px]`}
+      className="flex items-center gap-3 p-4 rounded-3xl bg-white/[0.075] active:scale-[0.98] transition-transform min-w-0"
     >
-      <div>
-        <p className="text-sm font-semibold text-white leading-tight">{title}</p>
-        <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug">{subtitle}</p>
+      {leading}
+      <div className="min-w-0">
+        <p className={`text-white leading-tight line-clamp-2 break-words ${/^[\d,]/.test(title) ? 'text-[17px] font-bold tabular-nums' : 'text-[15px] font-semibold'}`}>{title}</p>
+        <p className="text-[13px] text-zinc-400 mt-0.5 leading-snug">{subtitle}</p>
       </div>
-      {children}
     </Link>
   )
 }
 
-function CompactTilesRow({
-  topGoal,
-  goalsLoaded,
-  lastProgressPhotoDate,
-  todayHasWorkouts,
-}: {
-  topGoal: GoalSummary | null
-  goalsLoaded: boolean
-  lastProgressPhotoDate: string | null
-  todayHasWorkouts: boolean
-}) {
-  // Photo tile logic (same rules as before)
-  const daysSincePhoto = lastProgressPhotoDate
-    ? Math.floor((Date.now() - new Date(lastProgressPhotoDate).getTime()) / (1000 * 60 * 60 * 24))
-    : null
-  const photoOverdue = daysSincePhoto !== null && daysSincePhoto >= 28
-  const photoFirstTime = lastProgressPhotoDate === null
-  const photoRestDayNudge = !todayHasWorkouts && daysSincePhoto !== null && daysSincePhoto >= 7
-  const showPhoto = photoOverdue || photoFirstTime || photoRestDayNudge
-
-  // Goal tile logic
-  const showGoalTile = goalsLoaded
-  const goalHasTarget = topGoal?.target_value != null && topGoal.target_value > 0
-  const goalPct = goalHasTarget
-    ? Math.min(100, Math.round((topGoal!.current_value / topGoal!.target_value!) * 100))
-    : null
-
-  if (!showGoalTile && !showPhoto) return null
-
-  const photoCopy = photoFirstTime
-    ? { title: 'First progress photo', subtitle: 'Set your baseline' }
-    : photoOverdue
-    ? { title: 'Progress photo time', subtitle: `${daysSincePhoto} days since last` }
-    : { title: 'Snap a progress photo', subtitle: 'Rest day, perfect moment' }
-
+function IconBubble({ children }: { children: React.ReactNode }) {
   return (
-    <section className="mt-4 grid grid-cols-2 gap-2">
-      {showGoalTile && (
-        topGoal ? (
-          <TileShell
-            href="/goals"
-            title={topGoal.title}
-            subtitle={
-              goalHasTarget
-                ? `${topGoal.current_value} / ${topGoal.target_value}`
-                : 'Goal'
-            }
-            accent="zinc"
-          >
-            {goalHasTarget && (
-              <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-2">
-                <div
-                  className="h-full bg-yellow-400 rounded-full transition-all"
-                  style={{ width: `${goalPct ?? 0}%` }}
-                />
-              </div>
-            )}
-          </TileShell>
-        ) : (
-          <TileShell
-            href="/goals"
-            title="Set a goal"
-            subtitle="Give sessions a target"
-            accent="zinc"
-          />
-        )
-      )}
-
-      {showPhoto && (
-        <TileShell
-          href="/progress-pictures"
-          title={photoCopy.title}
-          subtitle={photoCopy.subtitle}
-          accent="yellow"
-        />
-      )}
-
-      {/* If only one tile applies, make it span both columns */}
-      {showGoalTile !== showPhoto && <span className="hidden" />}
-      <style jsx>{`
-        section {
-          grid-template-columns: ${showGoalTile && showPhoto ? '1fr 1fr' : '1fr'};
-        }
-      `}</style>
-    </section>
+    <span className="w-12 h-12 shrink-0 rounded-full bg-white/10 flex items-center justify-center text-yellow-400">
+      {children}
+    </span>
   )
 }
 
+// A progress ring with an icon in the middle, so it's clear at a glance what
+// the ring is counting (food on the calories tile, the goal on the goal tile).
+function Ring({ percent, size = 48, stroke = 5, icon }: { percent: number; size?: number; stroke?: number; icon?: ReactNode }) {
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const p = Math.max(0, Math.min(100, percent))
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
+        {p > 0 && <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="#facc15"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${(c * p) / 100} ${c}`}
+        />}
+      </svg>
+      {icon && <span className="absolute inset-0 flex items-center justify-center text-yellow-400" aria-hidden>{icon}</span>}
+    </div>
+  )
+}
 
-export default function DashboardClient({ firstName, workoutsByDay, programCount, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null }: DashboardClientProps) {
+export default function DashboardClient({ firstName, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null, goalsData, mealDay }: DashboardClientProps) {
   const completedSet = new Set(completedWorkouts)
-  const [mounted, setMounted] = useState(false)
-  const [greeting, setGreeting] = useState('Hello')
-  const [todayDayOfWeek, setTodayDayOfWeek] = useState(new Date().getDay())
-  const [todayDateStr, setTodayDateStr] = useState('')
+  // False for the server render and the hydration pass (dates and the
+  // greeting depend on the phone's clock), true on every client render after
+  // that, including arriving here by tapping Home, so in-app navigation draws
+  // the content on the first frame instead of flashing a placeholder.
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false)
+  const [now] = useState(() => new Date())
+  const greeting = greetingFor(now.getHours())
   const [menuOpen, setMenuOpen] = useState(false)
 
-  // Weekly adherence — cached for 5 minutes alongside the other client-side
-  // SWR calls. Computed fresh server-side on every request, so there is no
-  // watermark to pass and nothing to keep in step.
-  const { data: adherenceData } = useSWR(`/api/adherence`, adherenceFetcher, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    dedupingInterval: 300000,
-    shouldRetryOnError: false,
-  })
-
-  const { data: goalsData } = useSWR('/api/goals', goalsFetcher, {
-    revalidateOnFocus: false,
-    dedupingInterval: 300000,
-    shouldRetryOnError: false,
-  })
   const topGoal = (goalsData?.goals || []).find((g) => !g.achieved) || null
 
-  const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  const dayAbbrev = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+  const todayKey = dayKey(now)
 
-  useEffect(() => {
-    setMounted(true)
-    
-    // Get user's local time
-    const now = new Date()
-    const hour = now.getHours()
-    const dayOfWeek = now.getDay()
-    
-    // Set greeting based on local time
-    if (hour >= 5 && hour < 12) {
-      setGreeting('Good morning')
-    } else if (hour >= 12 && hour < 17) {
-      setGreeting('Good afternoon')
-    } else if (hour >= 17 && hour < 21) {
-      setGreeting('Good evening')
-    } else {
-      setGreeting('Good night')
-    }
-    
-    // Set local day of week
-    setTodayDayOfWeek(dayOfWeek)
-    
-    // Format date in user's locale
-    setTodayDateStr(now.toLocaleDateString(undefined, { day: 'numeric', month: 'long' }))
-  }, [])
-
-  // Typewriter reveal: one char every ~35ms until the full line is shown.
-  // Then auto-dismiss a few seconds after the last character.
-
+  const todayDayOfWeek = now.getDay()
   const todayWorkouts = workoutsByDay[todayDayOfWeek] || []
-  const tomorrowDayOfWeek = (todayDayOfWeek + 1) % 7
-  const tomorrowWorkouts = workoutsByDay[tomorrowDayOfWeek] || []
-  
-  // Check if a workout is completed
-  const isWorkoutCompleted = (workout: Workout) => {
-    return completedSet.has(`${workout.workoutId}:${workout.clientProgramId}`)
-  }
-  
-  // Get category color
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'strength': return 'bg-blue-500/20 text-blue-400 border-blue-500/30'
-      case 'cardio': return 'bg-green-500/20 text-green-400 border-green-500/30'
-      case 'hyrox': return 'bg-orange-500/20 text-orange-400 border-orange-500/30'
-      case 'hybrid': return 'bg-purple-500/20 text-purple-400 border-purple-500/30'
-      default: return 'bg-yellow-400/20 text-yellow-400 border-yellow-400/30'
+  const tomorrowWorkouts = workoutsByDay[(todayDayOfWeek + 1) % 7] || []
+
+  const isWorkoutCompleted = (workout: Workout) =>
+    completedSet.has(`${workout.workoutId}:${workout.clientProgramId}`)
+  const hrefFor = (workout: Workout) => `/workout/${workout.workoutId}?clientProgramId=${workout.clientProgramId}`
+
+  const nextWorkout = todayWorkouts.find((w) => !isWorkoutCompleted(w)) || null
+  // Everything today except the one the hero card shows (the next one to do,
+  // or the first one when they're all done).
+  const heroWorkout = nextWorkout ?? todayWorkouts[0] ?? null
+  const otherToday = todayWorkouts.filter((w) => w !== heroWorkout)
+
+  // This week, Monday to Sunday, from the same completions the calendar uses.
+  const doneDates = new Set(
+    Object.keys(calendarCompletions || {})
+      .filter((k) => calendarCompletions[k])
+      .map((k) => k.split(':')[0]),
+  )
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((todayDayOfWeek + 6) % 7))
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)
+    const key = dayKey(date)
+    return {
+      key,
+      letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'][date.getDay()],
+      date: date.getDate(),
+      scheduled: (scheduleByDay[date.getDay()]?.length ?? 0) > 0,
+      done: doneDates.has(key),
+      today: key === todayKey,
+      past: key < todayKey,
     }
-  }
-  
+  })
+  const weekTarget = week.filter((d) => d.scheduled).length
+  // Any day trained counts toward the week (a session moved to a rest day
+  // still counts), capped so an extra session can't read "4 of 3".
+  const weekDone = Math.min(week.filter((d) => d.done).length, weekTarget || Infinity)
+
+  // Calories tile
+  const calTarget = mealDay?.target?.calories ?? null
+  const calEaten = (mealDay?.logs || []).reduce((n, l) => n + (Number(l.calories) || 0), 0)
+  const calLeft = calTarget !== null ? calTarget - calEaten : null
+
+  // Photo tile: same rules as before
+  const daysSincePhoto = lastProgressPhotoDate
+    ? Math.floor((now.getTime() - new Date(lastProgressPhotoDate).getTime()) / (1000 * 60 * 60 * 24))
+    : null
+  const photoFirstTime = lastProgressPhotoDate === null
+  const photoOverdue = daysSincePhoto !== null && daysSincePhoto >= 28
+  const photoRestDayNudge = todayWorkouts.length === 0 && daysSincePhoto !== null && daysSincePhoto >= 7
+  const showPhoto = photoOverdue || photoFirstTime || photoRestDayNudge
+  const photoCopy = photoFirstTime
+    ? { title: 'First photo', subtitle: 'Set your baseline' }
+    : photoOverdue
+    ? { title: 'Progress photo', subtitle: `${daysSincePhoto} days since the last` }
+    : { title: 'Progress photo', subtitle: 'Rest day, good time for one' }
+
+  const goalHasTarget = topGoal?.target_value != null && topGoal.target_value > 0
+
   if (!mounted) {
-    return <div className="px-6 py-6"><div className="h-32 bg-zinc-800 rounded-2xl animate-pulse" /></div>
+    return <div className="px-4 pt-16"><div className="h-56 bg-white/[0.075] rounded-[28px] animate-pulse" /></div>
   }
+
+  const dateLine = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
     <>
-      {/* Slide Out Menu */}
       <SlideOutMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
 
-      {/* Sticky top bar — hamburger + streak always visible even when scrolled.
-          Fixed position so body content scrolls under it. Own safe-area-inset-top
-          padding so it sits below the iOS status bar / Dynamic Island. z-30 keeps
-          it above page content but below the slide-out drawer (z-50). */}
-      <div className="fixed top-0 left-0 right-0 z-30 bg-black flex items-center justify-between px-4 py-2" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.5rem)' }}>
+      {/* The menu button floats over the page with no bar behind it. The
+          streak sits at the top of the page and scrolls away with it. */}
+      <div className="fixed left-4 z-30 float-top">
         <HamburgerButton onClick={() => setMenuOpen(true)} />
-        {streak > 0 && (
-          <div className="flex items-center gap-1 px-2 py-1 bg-orange-500/10 border border-orange-500/20 rounded-full">
-            <svg className="w-3.5 h-3.5 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clipRule="evenodd" />
-            </svg>
-            <span className="text-orange-400 font-semibold text-xs">{streak}</span>
-          </div>
-        )}
       </div>
 
-      {/* Header - pure black to seamlessly meet the iOS status bar safe-area strip (body bg = #000). */}
-      <header className="relative bg-black border-b border-zinc-800">
-        <div className="px-4 pt-14 pb-4">
-          {/* Greeting - Top. */}
-          <div className="text-center mb-2">
-            <p className="text-zinc-500 text-xs">{greeting},</p>
-            <h1 className="text-xl font-bold text-white leading-tight">{firstName}</h1>
-          </div>
+      <main className="px-4 pt-2 pb-4">
+        <div className="h-10 flex items-center justify-end pr-1">
+          {streak > 0 && (
+            <span className="flex items-center gap-1 text-yellow-400 font-semibold text-sm">
+              <Flame className="w-4 h-4" />
+              {streak} {streak === 1 ? 'day' : 'days'}
+            </span>
+          )}
+        </div>
 
-          {/* Weekly adherence. Sessions done in the last seven days against
-             what the active program asks for. Renders nothing at all when
-             there is no program to measure against, rather than a zero. */}
-          {adherenceData?.adherence && (
-            <div className="mb-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
-              <div className="flex items-baseline justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                  This week
-                </span>
-                <span className="text-[11px] font-medium text-zinc-400">
-                  {adherenceLabel(adherenceData.adherence)}
-                </span>
+        <header className="px-1 pt-2">
+          <p className="text-[15px] text-zinc-400">{dateLine}</p>
+          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight mt-0.5">
+            {greeting}, {firstName}
+          </h1>
+        </header>
+
+        {/* Today's session leads the screen */}
+        <section className="mt-5">
+          {nextWorkout ? (
+            <div className="rounded-[28px] bg-yellow-400 text-black px-[22px] pt-6 pb-[22px]">
+              <p className="text-sm font-semibold opacity-70">Today</p>
+              <h2 className="text-[27px] font-extrabold tracking-tight leading-[1.15] mt-2 break-words">
+                {nextWorkout.workoutName}
+              </h2>
+              <p className="text-[15px] opacity-75 mt-2.5">
+                {nextWorkout.exerciseCount} {nextWorkout.exerciseCount === 1 ? 'exercise' : 'exercises'}, {nextWorkout.programName}
+              </p>
+              <Link
+                href={hrefFor(nextWorkout)}
+                className="mt-[22px] h-14 rounded-full bg-black text-yellow-400 flex items-center justify-center gap-2.5 font-semibold text-[17px] active:scale-[0.98] transition-transform"
+              >
+                <Play className="w-[18px] h-[18px]" strokeWidth={2.4} />
+                Start workout
+                <LinkPendingLoader />
+              </Link>
+            </div>
+          ) : todayWorkouts.length > 0 ? (
+            <Link
+              href={hrefFor(todayWorkouts[0])}
+              className="flex items-center gap-4 rounded-[28px] bg-white/[0.075] p-5 active:scale-[0.99] transition-transform"
+            >
+              <span className="w-12 h-12 shrink-0 rounded-full bg-yellow-400 text-black flex items-center justify-center">
+                <Check className="w-6 h-6" strokeWidth={2.6} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[17px] font-semibold text-white">Today&apos;s session is done</p>
+                <p className="text-sm text-zinc-400 truncate">{todayWorkouts[0].workoutName}</p>
               </div>
-              <div className="mt-1.5 flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold tabular-nums text-white">
-                  {adherenceData.adherence.completed}
-                </span>
-                <span className="text-xs text-zinc-500">
-                  of {adherenceData.adherence.target} sessions
-                </span>
-              </div>
-              {/* Capped at 100 so the bar stays readable; past that the label
-                 beside the heading already says they are ahead. */}
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-yellow-400 transition-[width] duration-500"
-                  style={{ width: `${Math.min(100, Math.max(0, adherenceData.adherence.percent))}%` }}
-                />
+              <span className="text-sm text-zinc-400 flex items-center gap-0.5 shrink-0">
+                Review <ChevronRight className="w-4 h-4" />
+              </span>
+              <LinkPendingLoader />
+            </Link>
+          ) : (
+            <div className="flex items-center gap-4 rounded-[28px] bg-white/[0.075] p-5">
+              <span className="w-12 h-12 shrink-0 rounded-full bg-white/10 text-zinc-400 flex items-center justify-center">
+                <Moon className="w-6 h-6" />
+              </span>
+              <div>
+                <p className="text-[17px] font-semibold text-white">Rest day</p>
+                <p className="text-sm text-zinc-400">Nothing scheduled today. Recover well.</p>
               </div>
             </div>
           )}
-          {/* Today Banner - compact */}
-          <div className="bg-zinc-800/50 rounded-lg px-3 py-2 flex items-center gap-2">
-            <div className="w-8 h-8 bg-yellow-400/20 rounded-lg flex items-center justify-center">
-              <svg className="w-4 h-4 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-white font-medium text-sm">{daysOfWeek[todayDayOfWeek]}</p>
-              <p className="text-zinc-400 text-xs">{todayDateStr}</p>
-            </div>
-          </div>
-        </div>
-      </header>
 
-      <main className="px-4 py-4 space-y-4">
-        {/* Today's Workouts - Main Focus */}
-        <section>
-          <h2 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">
-            Today&apos;s Workout{todayWorkouts.length > 1 ? 's' : ''}
-          </h2>
-          
-          {todayWorkouts.length > 0 ? (
-            <div className="space-y-2">
-              {todayWorkouts.map((workout) => {
-                const completed = isWorkoutCompleted(workout)
-                const workoutHref = `/workout/${workout.workoutId}?clientProgramId=${workout.clientProgramId}`
-                const CardContent = (
-                  <>
-                    <div className="p-3">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                          completed ? 'bg-green-500/20' : 'bg-yellow-400/20'
-                        }`}>
-                          {completed ? (
-                            <svg className="w-5 h-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                            </svg>
-                          ) : (
-                            <span className="text-xs font-bold text-yellow-400">
-                              {dayAbbrev[todayDayOfWeek]}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h3 className={`font-semibold text-sm ${completed ? 'text-green-400' : 'text-white'}`}>{workout.workoutName}</h3>
-                          <p className="text-zinc-500 text-xs">{workout.programName}</p>
-                        </div>
-                        {completed ? (
-                          <span className="text-green-400 text-xs font-medium flex items-center gap-1">
-                            Done
-                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                            </svg>
-                          </span>
-                        ) : (
-                          <span className="text-zinc-500 text-xs">{workout.exerciseCount} exercises</span>
-                        )}
-                      </div>
-                    </div>
-                    {!completed && (
-                      <div className="block w-full bg-yellow-400 text-black font-semibold py-2.5 text-sm text-center transition-all">
-                        Start Workout →
-                      </div>
-                    )}
-                  </>
-                )
-                // Completed cards link to the workout so clients can review
-                // (same destination as tapping a green day in the calendar).
+          {/* A second session today, if the program has one */}
+          {otherToday.length > 0 && (
+            <div className="mt-2 space-y-2">
+              {otherToday.map((w) => {
+                const done = isWorkoutCompleted(w)
                 return (
                   <Link
-                    href={workoutHref}
-                    key={`${workout.workoutId}-${workout.clientProgramId}`}
-                    className={`block rounded-xl overflow-hidden transition-all active:scale-[0.99] ${
-                      completed
-                        ? 'bg-green-500/10 border border-green-500/30 hover:border-green-500/50'
-                        : 'bg-zinc-900 border border-zinc-800 hover:bg-yellow-500'
-                    }`}
+                    key={`${w.workoutId}-${w.clientProgramId}`}
+                    href={hrefFor(w)}
+                    className="flex items-center gap-3 rounded-2xl bg-white/[0.075] px-4 py-3"
                   >
-                    {CardContent}
+                    {done ? (
+                      <CircleCheck className="w-5 h-5 text-yellow-400 shrink-0" />
+                    ) : (
+                      <Play className="w-5 h-5 text-yellow-400 shrink-0" />
+                    )}
+                    <span className={`flex-1 min-w-0 truncate text-[15px] ${done ? 'text-zinc-400' : 'text-white'}`}>
+                      {w.workoutName}
+                    </span>
+                    <span className="text-sm text-zinc-500 shrink-0">{done ? 'Done' : 'Start'}</span>
                   </Link>
                 )
               })}
-
-              {/* Tomorrow preview as a single-line footer under today's list */}
-              {tomorrowWorkouts.length > 0 && (
-                <Link
-                  href={`/workout/${tomorrowWorkouts[0].workoutId}?clientProgramId=${tomorrowWorkouts[0].clientProgramId}&preview=true`}
-                  className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-zinc-900/50 border border-zinc-800/50 text-xs hover:border-zinc-700 transition-colors"
-                >
-                  <span className="text-zinc-500">Tomorrow</span>
-                  <span className="text-zinc-300 truncate">
-                    {tomorrowWorkouts[0].workoutName}
-                    {tomorrowWorkouts.length > 1 && ` +${tomorrowWorkouts.length - 1}`}
-                  </span>
-                  <svg className="w-3 h-3 text-zinc-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-center">
-              <div className="w-12 h-12 bg-zinc-800 rounded-xl flex items-center justify-center mx-auto mb-3">
-                <svg className="w-6 h-6 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                </svg>
-              </div>
-              <h3 className="text-white font-semibold text-sm mb-1">Rest Day</h3>
-              <p className="text-zinc-500 text-xs">No workout scheduled for today. Recover well!</p>
             </div>
           )}
         </section>
 
-        {/* Compact tiles row — Goal + Photo prompt side by side to
-           reduce vertical clutter. Each collapses to full width if the
-           other doesn't apply. */}
-        <CompactTilesRow
-          topGoal={topGoal}
-          goalsLoaded={!!goalsData}
-          lastProgressPhotoDate={lastProgressPhotoDate}
-          todayHasWorkouts={todayWorkouts.length > 0}
-        />
+        {/* This week, Monday to Sunday */}
+        {weekTarget > 0 && (
+          <section className="mt-7">
+            <div className="flex items-baseline justify-between px-1 mb-3">
+              <h2 className="text-[17px] font-semibold text-white">This week</h2>
+              <span className="text-sm text-zinc-400 tabular-nums">
+                {weekDone} of {weekTarget}
+              </span>
+            </div>
+            <div className="grid grid-cols-7 text-center">
+              {week.map((d) => (
+                <div key={d.key} className="flex flex-col items-center gap-2">
+                  <span className={`text-xs ${d.today ? 'text-white font-semibold' : 'text-zinc-500 font-medium'}`}>
+                    {d.letter}
+                  </span>
+                  {d.done ? (
+                    <span className="w-[34px] h-[34px] rounded-full bg-yellow-400 text-black flex items-center justify-center">
+                      <Check className="w-4 h-4" strokeWidth={2.8} />
+                    </span>
+                  ) : d.today ? (
+                    <span className="w-[34px] h-[34px] rounded-full ring-2 ring-inset ring-yellow-400 text-yellow-400 flex items-center justify-center text-[13px] font-bold tabular-nums">
+                      {d.date}
+                    </span>
+                  ) : !d.scheduled ? (
+                    <span className="w-[34px] h-[34px] flex items-center justify-center text-[13px] text-zinc-500">Rest</span>
+                  ) : d.past ? (
+                    <span className="w-[34px] h-[34px] rounded-full bg-white/[0.06] flex items-center justify-center text-[13px] text-zinc-600 tabular-nums">
+                      {d.date}
+                    </span>
+                  ) : (
+                    <span className="w-[34px] h-[34px] rounded-full bg-white/10" />
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
-        {/* Monthly Calendar */}
-        <section className="mt-4">
-          <h2 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">This Month</h2>
+        {/* Tiles: calories left, then a goal or a photo nudge */}
+        {(() => {
+          const tiles: React.ReactNode[] = []
+          if (calLeft !== null && calTarget) {
+            tiles.push(
+              <Tile
+                key="cal"
+                href="/nutrition"
+                title={calLeft >= 0 ? calLeft.toLocaleString() : `${Math.abs(calLeft).toLocaleString()} over`}
+                subtitle={calLeft >= 0 ? 'cal left' : 'calories today'}
+                leading={<Ring percent={(calEaten / calTarget) * 100} icon={<Utensils className="w-[18px] h-[18px]" />} />}
+              />,
+            )
+          }
+          if (showPhoto) {
+            tiles.push(
+              <Tile
+                key="photo"
+                href="/progress-pictures"
+                title={photoCopy.title}
+                subtitle={photoCopy.subtitle}
+                leading={<IconBubble><Camera className="w-[22px] h-[22px]" /></IconBubble>}
+              />,
+            )
+          }
+          if (goalsData && tiles.length < 2) {
+            tiles.push(
+              topGoal ? (
+                <Tile
+                  key="goal"
+                  href="/goals"
+                  title={topGoal.title}
+                  subtitle={goalHasTarget ? `${topGoal.current_value} of ${topGoal.target_value}` : 'Your goal'}
+                  leading={
+                    goalHasTarget ? (
+                      <Ring percent={(topGoal.current_value / (topGoal.target_value as number)) * 100} icon={<Target className="w-[18px] h-[18px]" />} />
+                    ) : (
+                      <IconBubble><Target className="w-[22px] h-[22px]" /></IconBubble>
+                    )
+                  }
+                />
+              ) : (
+                <Tile
+                  key="goal"
+                  href="/goals"
+                  title="Set a goal"
+                  subtitle="Give sessions a target"
+                  leading={<IconBubble><Target className="w-[22px] h-[22px]" /></IconBubble>}
+                />
+              ),
+            )
+          }
+          if (tiles.length === 0) return null
+          return (
+            <section className={`mt-7 grid gap-3 ${tiles.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {tiles}
+            </section>
+          )
+        })()}
+
+        {/* Tomorrow */}
+        {tomorrowWorkouts.length > 0 && (
+          <Link
+            href={`/workout/${tomorrowWorkouts[0].workoutId}?clientProgramId=${tomorrowWorkouts[0].clientProgramId}&preview=true`}
+            className="flex items-center justify-between gap-3 px-2 pt-5 text-sm"
+          >
+            <span className="text-zinc-400 min-w-0 truncate">
+              Tomorrow: <span className="text-white">{tomorrowWorkouts[0].workoutName}</span>
+              {tomorrowWorkouts.length > 1 && <span className="text-zinc-500"> +{tomorrowWorkouts.length - 1}</span>}
+            </span>
+            <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
+          </Link>
+        )}
+
+        {/* The month, further down, for looking back and ahead */}
+        <section className="mt-9">
+          <h2 className="text-[17px] font-semibold text-white px-1 mb-3">This month</h2>
           <WorkoutCalendar
             scheduleByDay={scheduleByDay}
             scheduleByWeekAndDay={scheduleByWeekAndDay}

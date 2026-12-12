@@ -235,6 +235,55 @@ export async function shareLink(opts: {
   }
 }
 
+export type ShareImageResult = 'shared' | 'cancelled' | 'saved' | 'failed' | 'unsupported';
+
+/**
+ * Shares an image as a file, never as a link to it. Private photos (the
+ * progress-images bucket) have no public link, and a signed one would keep
+ * working for anyone it got forwarded to. Uses the Web Share API with files
+ * where the platform has it (iOS Safari, Android Chrome, recent iOS web
+ * views). A desktop browser without it saves the file instead, so it can be
+ * shared by hand.
+ *
+ * Call it straight from the tap with the image already in hand: Safari
+ * refuses to share if a slow download sits between the tap and the share.
+ */
+export async function shareImage(opts: {
+  blob: Blob;
+  fileName: string;
+  title: string;
+}): Promise<ShareImageResult> {
+  if (typeof window === 'undefined') return 'unsupported';
+  const file = new File([opts.blob], opts.fileName, {
+    type: opts.blob.type || 'image/jpeg',
+  });
+
+  if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: opts.title });
+      return 'shared';
+    } catch (e) {
+      return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed';
+    }
+  }
+
+  // The native share plugin only takes files saved on the device, which
+  // needs a filesystem plugin this app doesn't ship. Say so rather than
+  // falling back to sharing a link.
+  if (isNative()) return 'unsupported';
+
+  const href = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = opts.fileName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+  return 'saved';
+}
+
 // ---------------------------------------------------------------------------
 // Status bar and splash
 // ---------------------------------------------------------------------------

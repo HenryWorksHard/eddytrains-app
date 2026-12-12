@@ -27,7 +27,7 @@ export default function ProgressChart({ data, label, color = '#facc15', unit = '
 
   if (data.length === 0) {
     return (
-      <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-4 text-center">
+      <div className="rounded-3xl bg-white/[0.075] p-5 text-center">
         <p className="text-zinc-500 text-sm">No data yet for {label}</p>
       </div>
     )
@@ -36,10 +36,11 @@ export default function ProgressChart({ data, label, color = '#facc15', unit = '
   const { points, min, max } = chartData
   const range = max - min || 1
   
-  // Calculate chart dimensions
-  const width = 100 // percentage
-  const height = 80 // px
-  const padding = { top: 10, right: 10, bottom: 25, left: 35 }
+  // Chart dimensions. The SVG only draws the line and area; the labels and
+  // dots are HTML on top, so text stays a readable size and dots stay round
+  // however wide the card is.
+  const height = 96 // px
+  const padding = { top: 8, right: 3, bottom: 8, left: 3 }
   
   // Create SVG path
   const getY = (value: number) => {
@@ -73,15 +74,19 @@ export default function ProgressChart({ data, label, color = '#facc15', unit = '
   const change = latestValue - previousValue
   const changePercent = previousValue > 0 ? ((change / previousValue) * 100).toFixed(1) : '0'
 
+  const mid = (min + max) / 2
+  const yLabels = [max, Math.round(mid), min]
+  const topPct = (value: number) => `${(getY(value) / height) * 100}%`
+
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
+    <div className="rounded-3xl bg-white/[0.075] overflow-hidden">
       {/* Header */}
-      <div className="px-3 py-2 border-b border-zinc-800 flex items-center justify-between">
-        <span className="text-white font-medium text-sm">{label}</span>
-        <div className="flex items-center gap-2">
-          <span className="text-white font-bold text-sm">{latestValue}{unit}</span>
+      <div className="px-5 pt-4 flex items-baseline justify-between gap-3">
+        <span className="text-white font-semibold text-[15px] truncate">{label}</span>
+        <div className="flex items-baseline gap-2 shrink-0">
+          <span className="text-white font-bold text-[15px] tabular-nums">{latestValue}{unit}</span>
           {change !== 0 && (
-            <span className={`text-xs font-medium ${change > 0 ? 'text-green-400' : 'text-red-400'}`}>
+            <span className={`text-[13px] font-medium tabular-nums ${change > 0 ? 'text-yellow-400' : 'text-zinc-400'}`}>
               {change > 0 ? '+' : ''}{changePercent}%
             </span>
           )}
@@ -89,101 +94,77 @@ export default function ProgressChart({ data, label, color = '#facc15', unit = '
       </div>
       
       {/* Chart */}
-      <div className="px-2 py-3">
-        <svg 
-          viewBox={`0 0 100 ${height}`} 
-          className="w-full"
-          preserveAspectRatio="none"
-          style={{ height: `${height}px` }}
-        >
-          {/* Grid lines */}
-          <line 
-            x1={padding.left} 
-            y1={getY(min)} 
-            x2={100 - padding.right} 
-            y2={getY(min)} 
-            stroke="#27272a" 
-            strokeWidth="0.5" 
-          />
-          <line 
-            x1={padding.left} 
-            y1={getY((min + max) / 2)} 
-            x2={100 - padding.right} 
-            y2={getY((min + max) / 2)} 
-            stroke="#27272a" 
-            strokeWidth="0.5" 
-          />
-          <line 
-            x1={padding.left} 
-            y1={getY(max)} 
-            x2={100 - padding.right} 
-            y2={getY(max)} 
-            stroke="#27272a" 
-            strokeWidth="0.5" 
-          />
-          
+      <div className="px-4 pt-3 pb-4">
+        <div className="flex gap-2">
           {/* Y-axis labels */}
-          <text x={padding.left - 2} y={getY(max) + 1} fill="#71717a" fontSize="6" textAnchor="end">
-            {max}
-          </text>
-          <text x={padding.left - 2} y={getY((min + max) / 2) + 1} fill="#71717a" fontSize="6" textAnchor="end">
-            {Math.round((min + max) / 2)}
-          </text>
-          <text x={padding.left - 2} y={getY(min) + 1} fill="#71717a" fontSize="6" textAnchor="end">
-            {min}
-          </text>
-          
-          {/* Area fill */}
-          <path
-            d={`${pathD} L ${getX(points.length - 1)} ${height - padding.bottom} L ${getX(0)} ${height - padding.bottom} Z`}
-            fill={color}
-            fillOpacity="0.1"
-          />
-          
-          {/* Line */}
-          <path
-            d={pathD}
-            fill="none"
-            stroke={color}
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          
-          {/* Points */}
-          {points.map((point, i) => (
-            <circle
-              key={i}
-              cx={getX(i)}
-              cy={getY(point.value)}
-              r="2"
-              fill={color}
-            />
-          ))}
-          
-          {/* X-axis labels */}
-          {points.length <= 7 ? points.map((point, i) => (
-            <text 
-              key={i}
-              x={getX(i)} 
-              y={height - 5} 
-              fill="#71717a" 
-              fontSize="5" 
-              textAnchor="middle"
+          <div className="relative w-9 shrink-0" style={{ height: `${height}px` }}>
+            {yLabels.map((value, i) => (
+              <span
+                key={i}
+                className="absolute right-0 -translate-y-1/2 text-[12.5px] leading-none text-zinc-500 tabular-nums"
+                style={{ top: topPct(i === 1 ? mid : value) }}
+              >
+                {value}
+              </span>
+            ))}
+          </div>
+
+          <div className="relative flex-1 min-w-0" style={{ height: `${height}px` }}>
+            <svg 
+              viewBox={`0 0 100 ${height}`} 
+              className="absolute inset-0 w-full h-full"
+              preserveAspectRatio="none"
             >
-              {formatDate(point.date)}
-            </text>
-          )) : (
-            <>
-              <text x={getX(0)} y={height - 5} fill="#71717a" fontSize="5" textAnchor="middle">
-                {formatDate(points[0].date)}
-              </text>
-              <text x={getX(points.length - 1)} y={height - 5} fill="#71717a" fontSize="5" textAnchor="middle">
-                {formatDate(points[points.length - 1].date)}
-              </text>
-            </>
-          )}
-        </svg>
+              {/* Grid lines */}
+              {[max, mid, min].map((value, i) => (
+                <line
+                  key={i}
+                  x1={0}
+                  y1={getY(value)}
+                  x2={100}
+                  y2={getY(value)}
+                  stroke="rgba(255,255,255,0.1)"
+                  strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              
+              {/* Area fill */}
+              <path
+                d={`${pathD} L ${getX(points.length - 1)} ${height - padding.bottom} L ${getX(0)} ${height - padding.bottom} Z`}
+                fill={color}
+                fillOpacity="0.12"
+              />
+              
+              {/* Line */}
+              <path
+                d={pathD}
+                fill="none"
+                stroke={color}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+
+            {/* Points */}
+            {points.map((point, i) => (
+              <span
+                key={i}
+                className="absolute w-2 h-2 rounded-full -translate-x-1/2 -translate-y-1/2"
+                style={{ left: `${getX(i)}%`, top: topPct(point.value), backgroundColor: color }}
+                title={`${point.value}${unit}, ${formatDate(point.date)}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* X-axis labels: first and last date */}
+        <div className="flex items-center justify-between ml-11 mt-2 text-[12.5px] text-zinc-500">
+          <span>{formatDate(points[0].date)}</span>
+          {points.length > 1 && <span>{formatDate(points[points.length - 1].date)}</span>}
+        </div>
       </div>
     </div>
   )
