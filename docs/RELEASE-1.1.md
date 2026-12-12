@@ -50,6 +50,8 @@ The update has two halves:
 3. ~~Archive and upload the 1.1 build.~~ Build 10 uploaded 11 Dec (replaces builds 4, 6 and 8). Just attach build 10 to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
+6. Ship the new landing page (cmpdcollective.com) once PR #69 is live. See
+   "Landing page restyle" below.
 
 **TestFlight previews (builds 5, 7, 9 and 11, for Louis only).** All are
 the app pointed at the update's preview site, so Louis can use the new design
@@ -255,6 +257,31 @@ build in the simulator, before and after)
    - submit.
 
 ---
+
+## Landing page restyle (ships with 1.1)
+
+Chosen by Louis on 12 Dec 2026: cmpdcollective.com moves to the app's Aurora
+look, version "3B, centre stage". It shows the 1.1 screens, so it goes live
+after PR #69 is merged and live, never before. Lives in the separate
+`cmpd-landing` repo; the mockup is `mockups/app-style/o3b.html` there (local
+only, kept out of git), with the motion videos in `mockups/app-style/out/`.
+
+- **Look:** black with the yellow and orange glow, see-through cards, pill
+  buttons, Sora headings, the yellow Today card. Same words and the same six
+  programs as the current page.
+- **Hero:** centred headline, the two buttons (Find your program, Injured? Get
+  a custom program), then three real app screens fanned out: logging a set,
+  Today in the middle, progress.
+- **Scroll:** the page never stops. As the phones move up the screen the two
+  side phones slide in behind the middle one, so only the Today phone is left
+  by the time it nears the top. Scrolling back up fans them out again.
+- **Hover (desktop only):** the phone under the mouse lifts and comes to the
+  front, and the other two dim. Phones get the scroll only.
+- **Below:** three cards cut from the real screens (before the gym, in the
+  gym, over the weeks), how it works, the six programs, and a two-card ending:
+  "Want an area strong?" or "Carrying an injury?".
+- **Before it ships:** build it on a `cmpd-landing` branch, Louis reviews the
+  preview, deploy only on his go. Reduced motion turns the animation off.
 
 ## App Privacy changes
 
