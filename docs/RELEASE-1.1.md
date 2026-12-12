@@ -45,13 +45,16 @@ The update has two halves:
 
 **After 1.0 is approved:**
 
-1. Merge PR #69 and confirm the production deploy (Claude, on your go).
+1. Merge the web restyle (branch `feat/web-aurora`, stacked on PR #69) into
+   PR #69, then merge PR #69 and confirm the production deploy (Claude, on
+   your go). See "Web app restyle" below.
 2. Give the review account nutrition access (Claude, on your go).
 3. ~~Archive and upload the 1.1 build.~~ Build 10 uploaded 11 Dec (replaces builds 4, 6 and 8). Just attach build 10 to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
 5. Create version 1.1 in App Store Connect, paste, upload, submit.
-6. Ship the new landing page (cmpdcollective.com) once PR #69 is live. See
-   "Landing page restyle" below.
+6. Ship the new landing page (cmpdcollective.com) once PR #69 is live: push
+   `feat/aurora-restyle` in the `cmpd-landing` repo, check its preview, merge.
+   See "Landing page restyle" below.
 
 **TestFlight previews (builds 5, 7, 9 and 11, for Louis only).** All are
 the app pointed at the update's preview site, so Louis can use the new design
@@ -258,6 +261,22 @@ build in the simulator, before and after)
 
 ---
 
+## Web app restyle (ships with 1.1)
+
+Louis, 12 Dec 2026: the web version (trainer, company and platform pages)
+follows the same design as the 1.1 app. Branch `feat/web-aurora`, one commit
+on top of PR #69, built and checked page by page against a local mock
+backend; kept local until launch.
+
+- Aurora light behind every portal page, sized for laptop and wide screens.
+- Cards see-through with the app's corners, raised glass controls and fields,
+  the app's sheet for menus and modals, pill buttons. One class mapping in
+  `globals.css` scoped to pages with the portal sidebar (or `.portal-page`).
+- Glass sidebar with pill nav items and the app's yellow active state.
+- One accent: yellow icons on glass circles, no per-category colours, no blue
+  or green primary buttons. Table labels in sentence case.
+- Light mode retired (it was already half broken, and the app is dark only).
+
 ## Landing page restyle (ships with 1.1)
 
 Chosen by Louis on 12 Dec 2026: cmpdcollective.com moves to the app's Aurora
@@ -280,8 +299,11 @@ only, kept out of git), with the motion videos in `mockups/app-style/out/`.
 - **Below:** three cards cut from the real screens (before the gym, in the
   gym, over the weeks), how it works, the six programs, and a two-card ending:
   "Want an area strong?" or "Carrying an injury?".
-- **Before it ships:** build it on a `cmpd-landing` branch, Louis reviews the
-  preview, deploy only on his go. Reduced motion turns the animation off.
+- **Built** on branch `feat/aurora-restyle` in `cmpd-landing` (worktree
+  `cmpd-landing/.claude/worktrees/aurora`), one local commit, not pushed. The
+  quiz, custom, program, welcome and privacy pages share the same look.
+- **To ship:** push the branch, check the Vercel preview, Louis gives the go,
+  merge. Reduced motion keeps the phones still.
 
 ## App Privacy changes
 
