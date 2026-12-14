@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Camera, Check, History, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { Camera, Check, ChevronDown, History, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { useSWRConfig } from 'swr'
 import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
 import { compressImage } from '@/app/lib/imageUtils'
@@ -17,7 +17,8 @@ import { hapticNotify, pickImage } from '@/lib/native'
  * client corrects anything that looks off and logs it.
  * Logged meals are subtracted from the plan to show what's left for the day,
  * and each one can be saved to "My meals" so next time it's a single tap
- * with no photo and no AI call.
+ * with no photo and no AI call. Tapping a meal in either list opens what's in
+ * it: the totals spelled out, then each food with its portion and numbers.
  *
  * Only names and numbers are kept. The photos and the note or description go
  * to the analyze route for that one request and are dropped.
@@ -146,6 +147,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   const inFlight = useRef(new Set<string>())
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const [justLogged, setJustLogged] = useState<string | null>(null)
+  // The one meal opened to show what's in it, as "log:<id>" or "saved:<id>".
+  const [openMeal, setOpenMeal] = useState<string | null>(null)
+  const toggleMeal = (key: string) => setOpenMeal((k) => (k === key ? null : key))
 
   const load = useCallback(async (forDay: string) => {
     try {
@@ -480,21 +484,24 @@ export default function MealTracker({ target }: { target: Macros | null }) {
             <span className="text-sm text-zinc-400 tabular-nums">{r(eaten.calories).toLocaleString()} cal</span>
           </div>
           <ul className="space-y-2">
-            {logs.map((log) => (
-              <li key={log.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.075] pl-4 pr-2 py-3.5">
-                <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-medium text-white truncate">{log.name}</p>
-                  <p className="text-zinc-500 text-[13px] tabular-nums mt-0.5">{macroLine(log)}</p>
-                </div>
-                <button
-                  onClick={() => removeLog(log)}
-                  aria-label={`Remove ${log.name}`}
-                  className="p-2.5 text-zinc-600 hover:text-red-400"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
+            {logs.map((log) => {
+              const key = `log:${log.id}`
+              return (
+                <li key={log.id} className="rounded-2xl bg-white/[0.075] pl-4 pr-2">
+                  <div className="flex items-center gap-3">
+                    <MealToggle meal={log} panelId={key} open={openMeal === key} onToggle={() => toggleMeal(key)} className="py-3.5" />
+                    <button
+                      onClick={() => removeLog(log)}
+                      aria-label={`Remove ${log.name}`}
+                      className="p-2.5 text-zinc-600 hover:text-red-400"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <MealDetails meal={log} panelId={key} open={openMeal === key} footnote={loggedAt(log.created_at)} className="pr-2" />
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}
@@ -511,35 +518,38 @@ export default function MealTracker({ target }: { target: Macros | null }) {
             </div>
           ) : (
             <ul className="rounded-3xl bg-white/[0.075] divide-y divide-white/10">
-              {saved.map((meal) => (
-                <li key={meal.id} className="flex items-center gap-2 pl-4 pr-3 py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[15px] font-medium text-white truncate">{meal.name}</p>
-                    <p className="text-zinc-500 text-[13px] tabular-nums mt-0.5">{macroLine(meal)}</p>
-                  </div>
-                  <button
-                    onClick={() => removeSaved(meal)}
-                    aria-label={`Remove ${meal.name} from My meals`}
-                    className="p-2 text-zinc-600 hover:text-red-400"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => tick(meal)}
-                    disabled={busyIds.has(meal.id)}
-                    aria-label={`Log ${meal.name} today`}
-                    className="w-10 h-10 rounded-full bg-yellow-400 text-black flex items-center justify-center active:scale-95 transition-transform disabled:opacity-60"
-                  >
-                    {busyIds.has(meal.id) ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : justLogged === meal.id ? (
-                      <Check className="w-5 h-5" strokeWidth={2.6} />
-                    ) : (
-                      <Plus className="w-5 h-5" strokeWidth={2.4} />
-                    )}
-                  </button>
-                </li>
-              ))}
+              {saved.map((meal) => {
+                const key = `saved:${meal.id}`
+                return (
+                  <li key={meal.id} className="pl-4 pr-3">
+                    <div className="flex items-center gap-2">
+                      <MealToggle meal={meal} panelId={key} open={openMeal === key} onToggle={() => toggleMeal(key)} className="py-3" />
+                      <button
+                        onClick={() => removeSaved(meal)}
+                        aria-label={`Remove ${meal.name} from My meals`}
+                        className="p-2 text-zinc-600 hover:text-red-400"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => tick(meal)}
+                        disabled={busyIds.has(meal.id)}
+                        aria-label={`Log ${meal.name} today`}
+                        className="w-10 h-10 rounded-full bg-yellow-400 text-black flex items-center justify-center active:scale-95 transition-transform disabled:opacity-60"
+                      >
+                        {busyIds.has(meal.id) ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : justLogged === meal.id ? (
+                          <Check className="w-5 h-5" strokeWidth={2.6} />
+                        ) : (
+                          <Plus className="w-5 h-5" strokeWidth={2.4} />
+                        )}
+                      </button>
+                    </div>
+                    <MealDetails meal={meal} panelId={key} open={openMeal === key} footnote={timesLogged(meal.times_logged)} className="pr-1" />
+                  </li>
+                )
+              })}
             </ul>
           )}
 
@@ -802,6 +812,125 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         </div>
       )}
     </>
+  )
+}
+
+function loggedAt(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : `Logged at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+}
+
+function timesLogged(n: number): string {
+  return n > 1 ? `Logged ${n} times` : n === 1 ? 'Logged once' : ''
+}
+
+const itemsOf = (meal: { items?: Item[] | null }): Item[] => (Array.isArray(meal.items) ? meal.items : [])
+
+/**
+ * The tappable part of a meal row. Closed, it shows the totals in one line;
+ * open, those are spelled out underneath, so it says how many foods are in
+ * the meal instead.
+ */
+function MealToggle({
+  meal,
+  panelId,
+  open,
+  onToggle,
+  className = '',
+}: {
+  meal: Macros & { name: string; items?: Item[] | null }
+  panelId: string
+  open: boolean
+  onToggle: () => void
+  className?: string
+}) {
+  const count = itemsOf(meal).length
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={panelId}
+      className={`flex-1 min-w-0 flex items-center gap-2 text-left ${className}`}
+    >
+      <span className="flex-1 min-w-0">
+        <span className={`block text-[15px] font-medium text-white ${open ? 'break-words' : 'truncate'}`}>{meal.name}</span>
+        <span className="block text-zinc-500 text-[13px] tabular-nums mt-0.5">
+          {open && count > 0 ? `${count} ${count === 1 ? 'item' : 'items'}` : macroLine(meal)}
+        </span>
+      </span>
+      <ChevronDown
+        aria-hidden
+        className={`w-4 h-4 shrink-0 text-zinc-500 transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+      />
+    </button>
+  )
+}
+
+/**
+ * What's in a meal: calories, protein, carbs and fat in full, then every food
+ * with its portion and its own numbers. Always rendered so it can slide open,
+ * and inert while closed so taps, focus and screen readers skip it.
+ */
+function MealDetails({
+  meal,
+  panelId,
+  open,
+  footnote,
+  className = '',
+}: {
+  meal: Macros & { items?: Item[] | null }
+  panelId: string
+  open: boolean
+  footnote?: string
+  className?: string
+}) {
+  const items = itemsOf(meal)
+  return (
+    <div
+      id={panelId}
+      inert={!open}
+      className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
+    >
+      <div className="overflow-hidden">
+        <div className={`pb-4 ${className}`}>
+          <div className="grid grid-cols-4 rounded-2xl bg-white/[0.06] py-3 text-center">
+            <MealStat value={r(meal.calories).toLocaleString()} label="calories" />
+            <MealStat value={`${r(meal.protein)} g`} label="protein" />
+            <MealStat value={`${r(meal.carbs)} g`} label="carbs" />
+            <MealStat value={`${r(meal.fats)} g`} label="fat" />
+          </div>
+          {items.length > 0 && (
+            <ul className="mt-1.5 divide-y divide-white/[0.07]">
+              {items.map((item, i) => (
+                <li key={i} className="flex items-start justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[14px] text-white break-words">{item.name}</p>
+                    {item.portion && <p className="text-[13px] text-zinc-500 break-words mt-0.5">{item.portion}</p>}
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="text-[14px] text-white">{r(item.calories).toLocaleString()} cal</p>
+                    <p className="text-[12.5px] text-zinc-500 mt-0.5">
+                      P {r(item.protein)}g · C {r(item.carbs)}g · F {r(item.fats)}g
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {footnote && <p className="text-zinc-500 text-[12.5px] mt-1.5">{footnote}</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function MealStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div>
+      <div className="text-[17px] font-bold text-white tabular-nums">{value}</div>
+      <div className="text-[12.5px] text-zinc-400 mt-0.5">{label}</div>
+    </div>
   )
 }
 

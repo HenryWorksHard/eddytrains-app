@@ -132,6 +132,10 @@ build in the simulator, before and after)
 - Asks permission before the first estimate (Guideline 5.1.2(i)). CMPD keeps
   only the meal name and numbers, never the photos or what was typed.
   Limited to 25 estimates a day per client.
+- Tap any meal, in Eaten today or My meals, to open it (15 Dec, Louis's
+  ask): calories, protein, carbs and fat spelled out, then every food with
+  its portion and its own numbers. One open at a time; tap again to close.
+  Web only (`MealTracker.tsx`), so it ships with the merge, no new build.
 
 **Fixes**
 - Delete my account works (also in PR #70, see below).
