@@ -259,6 +259,25 @@ build in the simulator, before and after)
    - paste the review note;
    - submit.
 
+### Part 3: launch day, once 1.1 is approved and live
+
+8. **Landing page live.** Push `feat/aurora-restyle`, check the Vercel
+   preview, merge on Louis's go (see "Landing page restyle" below).
+9. **Launch email to every client.** "The new CMPD is here": the Aurora
+   look, the three app screens, how to get the app (download, sign in with
+   the same email and password, start today's session), what's new, and the
+   web link for Android and computers. The meal photo card only goes to
+   clients with nutrition on. Approved as a preview by Louis, 14 Dec 2026.
+   The kit lives outside this repo because it reads the client list (CMPD
+   hub, `tools/client-email`, README there):
+   - open `https://apps.apple.com/app/id6839503828` on a phone and check it
+     lands on the CMPD Fitness listing showing 1.1;
+   - `node send.mjs launch --test <Louis's email>` and Louis checks it in his
+     inbox;
+   - on Louis's go, `node send.mjs launch --send` (one copy each, the Apple
+     review account is always left out). Unsubscribe replies land in the
+     support inbox and must be honoured.
+
 ---
 
 ## Web app restyle (ships with 1.1)
