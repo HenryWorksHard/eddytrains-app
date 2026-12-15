@@ -28,6 +28,10 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "CMPD",
   },
+  // Safari's App Store banner on iPhone: someone using the site in Safari
+  // gets a one-tap Get (or Open, if installed) for the iOS app. Safari only;
+  // it never shows inside the app itself or in a saved home screen web app.
+  itunes: { appId: "6839503828" },
 };
 
 export const viewport: Viewport = {
