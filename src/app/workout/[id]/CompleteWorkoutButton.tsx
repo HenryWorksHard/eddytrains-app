@@ -25,16 +25,25 @@ interface WorkoutRating {
   notes: string
 }
 
+// Where the finish is up to, once Done or Skip is tapped: saving, then a
+// short "Workout saved" before going home.
+type SavePhase = 'idle' | 'saving' | 'saved'
+// The saving state shows for at least this long, then "Workout saved" holds
+// for SAVED_HOLD_MS before going home: long enough to read, short enough not
+// to feel slow.
+const SAVING_MIN_MS = 700
+const SAVED_HOLD_MS = 700
+
 // Workout Rating Modal - Compact design
 function WorkoutRatingModal({
   onSubmit,
   onSkip,
-  isSubmitting,
+  phase,
   isFirstRating,
 }: {
   onSubmit: (rating: WorkoutRating) => void
   onSkip: () => void
-  isSubmitting: boolean
+  phase: SavePhase
   isFirstRating: boolean
 }) {
   const [rating, setRating] = useState(0)
@@ -72,8 +81,8 @@ function WorkoutRatingModal({
           )}
         </div>
         
-        {/* Content - Compact */}
-        <div className="px-5 pb-2 space-y-4">
+        {/* Content - Compact. Locked while it saves. */}
+        <div className={`px-5 pb-2 space-y-4 ${phase !== 'idle' ? 'pointer-events-none opacity-60 transition-opacity' : ''}`}>
           {/* Star Rating - Smaller */}
           <div className="flex justify-center gap-1">
             {[1, 2, 3, 4, 5].map((star) => (
@@ -132,26 +141,46 @@ function WorkoutRatingModal({
           )}
         </div>
         
-        {/* Actions - Compact */}
-        <div className="p-5 pt-3 flex gap-2.5">
-          <button
-            onClick={onSkip}
-            disabled={isSubmitting}
-            className="flex-1 h-14 bg-white/10 hover:bg-white/15 text-zinc-300 font-semibold text-[17px] rounded-full transition-colors"
-          >
-            Skip
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="flex-1 h-14 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-black font-semibold text-[17px] rounded-full transition-colors flex items-center justify-center gap-2"
-          >
-            {isSubmitting ? (
-              <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-            ) : (
-              'Done'
-            )}
-          </button>
+        {/* Actions - Compact. Once tapped, the buttons give way to a small
+            saving state, then "Workout saved", in the same 56 px row. */}
+        <div className="p-5 pt-3">
+          {phase === 'idle' ? (
+            <div className="flex gap-2.5">
+              <button
+                onClick={onSkip}
+                className="flex-1 h-14 bg-white/10 hover:bg-white/15 text-zinc-300 font-semibold text-[17px] rounded-full transition-colors"
+              >
+                Skip
+              </button>
+              <button
+                onClick={handleSubmit}
+                className="flex-1 h-14 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold text-[17px] rounded-full transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          ) : (
+            <div className="h-14 flex items-center justify-center gap-2.5" role="status" aria-live="polite">
+              {phase === 'saving' ? (
+                <>
+                  <span className="relative w-5 h-5" aria-hidden="true">
+                    <span className="absolute inset-0 rounded-full border-2 border-white/15" />
+                    <span className="absolute inset-0 rounded-full border-2 border-yellow-400 border-t-transparent animate-spin" />
+                  </span>
+                  <span className="text-zinc-300 text-[15px] font-medium">Saving your workout</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-6 h-6 rounded-full bg-yellow-400 flex items-center justify-center animate-pop-in" aria-hidden="true">
+                    <svg className="w-3.5 h-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </span>
+                  <span className="text-white text-[15px] font-semibold">Workout saved</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -249,36 +278,6 @@ function UnloggedSetsSheet({
   )
 }
 
-// Full-screen blocking overlay shown while /api/workouts/complete is in
-// flight. Prevents users from exiting the app mid-save (the top failure
-// mode observed in diagnostic data: users tapped Complete then swiped out
-// before the ~1-3s async chain finished, leaving the completion record
-// unwritten). No close button — the modal is intentionally undismissable
-// until the save completes or errors out.
-function SavingWorkoutOverlay({ label }: { label: string }) {
-  return (
-    <div
-      className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center px-6"
-      role="dialog"
-      aria-modal="true"
-      aria-live="polite"
-      // Block scroll + touch — belt-and-braces on top of the backdrop.
-      style={{ touchAction: 'none' }}
-    >
-      <div className="bg-white/[0.075] backdrop-blur-xl rounded-3xl p-8 max-w-xs w-full text-center">
-        <div className="w-14 h-14 mx-auto mb-4 relative">
-          <div className="absolute inset-0 rounded-full border-4 border-white/10" />
-          <div className="absolute inset-0 rounded-full border-4 border-yellow-400 border-t-transparent animate-spin" />
-        </div>
-        <h2 className="text-white text-[17px] font-semibold mb-1">Saving your workout</h2>
-        <p className="text-zinc-400 text-[14px] leading-relaxed">
-          {label}
-        </p>
-      </div>
-    </div>
-  )
-}
-
 export default function CompleteWorkoutButton({
   workoutId,
   clientProgramId,
@@ -292,15 +291,12 @@ export default function CompleteWorkoutButton({
   const [isLoading, setIsLoading] = useState(false)
   const [isVisible, setIsVisible] = useState(false)
   const [showRatingModal, setShowRatingModal] = useState(false)
-  const [isSubmittingRating, setIsSubmittingRating] = useState(false)
-  // Full-screen "Saving your workout" overlay. Shown from the moment the
-  // user taps Done on the rating modal until the completion POST resolves.
-  // Blocks accidental exit-mid-save — the top failure mode confirmed by
-  // diagnostic events (bd2c6c6d had 21 pending rows when tapping Complete,
-  // sets landed but is_completed sometimes stayed false because the user
-  // exited before the /api/workouts/complete POST returned).
-  const [showSavingOverlay, setShowSavingOverlay] = useState(false)
-  const [savingLabel, setSavingLabel] = useState('Just a moment...')
+  // After Done or Skip on the rating card: a small "Saving your workout"
+  // state, then "Workout saved", then home. The card stays up (and locked)
+  // the whole time, so nobody leaves thinking it didn't save. The completion
+  // itself is already in flight from the Complete tap (see startCompletion),
+  // with a beacon if the app is closed, so this is feedback, not the guard.
+  const [savePhase, setSavePhase] = useState<SavePhase>('idle')
   // True between the moment a fresh completion lands and the dashboard
   // navigation firing. Keeps the yellow "Completed" pill visible across
   // that window so the UI doesn't flash through the gray "Update Workout"
@@ -402,9 +398,6 @@ export default function CompleteWorkoutButton({
           body: completionPayload,
         })
         if (!response.ok) throw new Error('Failed to complete workout')
-
-        // Finishing the session is the one moment worth a real buzz.
-        hapticNotify('success')
 
         // Drop the dashboard and the adherence figure so today's completion
         // shows the moment they land there. Both are recomputed on request,
@@ -510,9 +503,9 @@ export default function CompleteWorkoutButton({
   }
 
   const submitWorkoutCompletion = async (rating?: WorkoutRating) => {
-    setIsSubmittingRating(true)
-    setSavingLabel('Saving your workout...')
-    setShowSavingOverlay(true)
+    if (savePhase !== 'idle') return
+    const startedAt = Date.now()
+    setSavePhase('saving')
     // Flip to the yellow "Completed" pill straight away; reverted below if
     // the completion turns out to have failed.
     setOptimisticComplete(true)
@@ -527,8 +520,7 @@ export default function CompleteWorkoutButton({
       setOptimisticComplete(false)
       setOptimisticError("Couldn't save. Tap to retry.")
       setShowRatingModal(false)
-      setShowSavingOverlay(false)
-      setIsSubmittingRating(false)
+      setSavePhase('idle')
       setIsLoading(false)
       return
     }
@@ -573,11 +565,15 @@ export default function CompleteWorkoutButton({
       }
     }
 
+    // The save is usually done before Done is tapped, so hold the saving
+    // state long enough to read, then confirm it.
+    const left = SAVING_MIN_MS - (Date.now() - startedAt)
+    if (left > 0) await new Promise((r) => setTimeout(r, left))
+    setSavePhase('saved')
+    // Finishing the session is the one moment worth a real buzz.
+    hapticNotify('success')
     setIsCompleted(true)
-    setShowRatingModal(false)
     setNavigatingHome(true)
-    setShowSavingOverlay(false)
-    setIsSubmittingRating(false)
     setIsLoading(false)
 
     setTimeout(() => {
@@ -585,7 +581,7 @@ export default function CompleteWorkoutButton({
       // The tabs are loaded ahead (BottomNav), and this workout's screen in
       // memory still says it isn't done: drop them so they reload.
       router.refresh()
-    }, 600)
+    }, SAVED_HOLD_MS)
   }
 
   const handleRatingSubmit = (rating: WorkoutRating) => {
@@ -652,10 +648,24 @@ export default function CompleteWorkoutButton({
           </button>
         </div>
         {unloggedSheet}
-        {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
       </>
     )
   }
+
+  // The rating card. It stays up through "Saving your workout" and
+  // "Workout saved" until the app goes home, so it's rendered in the
+  // Completed branch below as well as the normal one. The key keeps it the
+  // same card across that switch: without it, it remounts mid-save, replays
+  // its slide-up and clears the stars just picked.
+  const ratingModal = showRatingModal && (
+    <WorkoutRatingModal
+      key="rating-card"
+      onSubmit={handleRatingSubmit}
+      onSkip={handleSkipRating}
+      phase={savePhase}
+      isFirstRating={isFirstRating}
+    />
+  )
 
   // Green "Completed" pill. Shown both during the optimistic window
   // (after tapping Done, before the network resolves) AND during the brief
@@ -675,7 +685,7 @@ export default function CompleteWorkoutButton({
             Completed
           </button>
         </div>
-        {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
+        {ratingModal}
       </>
     )
   }
@@ -721,21 +731,7 @@ export default function CompleteWorkoutButton({
       {/* Typed sets that were never logged: asked about before finishing */}
       {unloggedSheet}
 
-      {/* Rating Modal */}
-      {showRatingModal && (
-        <WorkoutRatingModal
-          onSubmit={handleRatingSubmit}
-          onSkip={handleSkipRating}
-          isSubmitting={isSubmittingRating}
-          isFirstRating={isFirstRating}
-        />
-      )}
-
-      {/* Full-screen "Saving your workout" overlay. Rendered at the top
-          level (z-[60]) so it sits above the rating modal and any other
-          in-flight UI. Undismissable — the user cannot exit until the
-          save completes or errors out. */}
-      {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
+      {ratingModal}
     </>
   )
 }

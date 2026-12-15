@@ -131,6 +131,15 @@ build in the simulator, before and after)
   the top jumps to any exercise.
 - Typed sets you haven't logged are kept, and Complete asks before finishing
   without them.
+- Finishing shows that it saved (15 Dec, Louis's ask): after Done or Skip on
+  "How was it?", the card shows a small "Saving your workout" spinner (at
+  least 0.7 s, longer if the save is still going), then a yellow check with
+  "Workout saved" and the success buzz, then goes home about 1.4 s after
+  the tap. Before, the save had usually finished during the rating, so the
+  full-screen saving overlay flashed for a split second and the app jumped
+  home. A failed save still closes the card and shows "Couldn't save. Tap to
+  retry." Web only (`CompleteWorkoutButton.tsx`), so it ships with the
+  merge, no new build.
 - Workout log shows sessions the same way, with tap-to-edit sets.
 
 **Nutrition: AI meal estimates**
