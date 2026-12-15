@@ -182,8 +182,30 @@ build in the simulator, before and after)
 
 ### Part 1: the web update
 
-1. **Merge PR #69**, then confirm the production deploy is live on
-   `app.cmpdcollective.com`.
+Before step 1 (added 15 Dec, Louis's launch package):
+
+- **A. Rollback point.** Before any merge, note the live deploy:
+  `vercel inspect app.cmpdcollective.com`. On 15 Dec it was
+  `eddytrains-ljlknzt00-henrys-projects-15d20546.vercel.app` (from 10 Dec);
+  check again on the day in case it moved. If the update breaks something,
+  `vercel rollback <that url>` puts the old site back in about a minute, and
+  the iOS app follows because it loads the live site. After a rollback Vercel
+  stops promoting new production deploys until `vercel promote`. The 1.1
+  migrations are already applied and only add things, so rolling the code
+  back is safe.
+- **B. Merge PR #71 (security fixes) first.** Server only, green, and checked
+  15 Dec: it merges cleanly into #69 plus the restyle, and the combined code
+  typechecks. It fixes Stripe events never reaching the app, clients being
+  able to cancel the business subscription, trainers taking over the owner
+  account, and enquiries visible across trainers. Then Louis checks Stripe:
+  is the webhook endpoint still enabled, did anyone pay for a program and get
+  nothing (fulfil by hand), and subscribe the endpoint to
+  `checkout.session.async_payment_succeeded`.
+
+1. **Merge PR #69** (with `feat/web-aurora` folded in: push it, merge it into
+   #69's branch), then confirm the production deploy is live on
+   `app.cmpdcollective.com`. On an iPhone, open the site in Safari and check
+   the CMPD Fitness App Store banner shows at the top.
 2. **Smoke test on production**, signed in as Louis: home, start a workout
    and log a set, Workout log, Nutrition, one meal estimate (Louis already
    ran real estimates on TestFlight build 9 on 11 Dec, so this is a quick
@@ -275,7 +297,16 @@ build in the simulator, before and after)
 ### Part 3: launch day, once 1.1 is approved and live
 
 8. **Landing page live.** Push `feat/aurora-restyle`, check the Vercel
-   preview, merge on Louis's go (see "Landing page restyle" below).
+   preview, merge on Louis's go (see "Landing page restyle" below). It now
+   links to the App Store (`APP_STORE_URL` in `app/site.ts`): Get the iPhone
+   app on the after-purchase welcome page and in the phone menu, iPhone app
+   in the footer. Tap one on a phone and check it opens the live listing.
+   - **Launch reel (Instagram, 9:16).** In `promo/launch-1-1/` in the
+     mystifying-wu worktree (not in git). Louis's song goes in before the
+     final render; Louis posts it himself once 1.1 is live.
+   - **Tell Eddy (Louis).** The launch day, that the email is signed by him
+     and replies land in the support inbox, and a look at the new trainer
+     portal before clients ask him about it.
 9. **Launch email to every client, last of all.** "The new CMPD is here":
    the Aurora look, the three app screens, how to get the app (download, sign
    in with the same email and password, start today's session), and what's
@@ -288,10 +319,18 @@ build in the simulator, before and after)
    - put the real App Store link in `APP_STORE_URL` in `launch.mjs` (copy it
      from the live listing; it is used by the banner and the Download button)
      and check it opens CMPD Fitness 1.1 on a phone;
-   - Louis downloads 1.1 from the App Store and tests it;
+   - Louis downloads 1.1 from the App Store and tests it, including
+     **Forgot password**: sign out, tap Forgot password, check the email
+     arrives (and isn't in spam), the link opens, a new password saves, then
+     sign in back in the app. 10 of the 16 clients hadn't signed in for 90+
+     days (checked 15 Dec), so most will need this on day one. If the email
+     doesn't arrive, hold the launch email until it's fixed;
+   - **unsubscribes:** check cmpdcollective@gmail.com for "unsubscribe"
+     replies (the teaser went out 14 Dec), add each address to
+     `unsubscribed.txt` in the kit, and set its `# checked:` line to that
+     day. `send.mjs --send` refuses to run unless it says today;
    - on his go, `node send.mjs launch --send` (one copy each, the Apple
-     review account is always left out). Unsubscribe replies land in the
-     support inbox and must be honoured.
+     review account and everyone on `unsubscribed.txt` are always left out).
 
 ---
 
