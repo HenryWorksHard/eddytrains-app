@@ -56,18 +56,27 @@ The update has two halves:
    `feat/aurora-restyle` in the `cmpd-landing` repo, check its preview, merge.
    See "Landing page restyle" below.
 
-**TestFlight previews (builds 5, 7, 9 and 11, for Louis only).** All are
+**TestFlight previews (builds 5, 7, 9, 11 and 12, testers only).** All are
 the app pointed at the update's preview site, so Louis can use the new design
 in the real app before the merge. Build 11 (11 Dec) is build 10 with that
-preview setting, so it has the current native code; 5, 7 and 9 are older. All are internal only (Louis is the only tester; no Apple review) and
+preview setting, so it has the current native code; 5, 7 and 9 are older.
+Build 12 (15 Dec) is the same native app pointed at
+`cmpd-app-testflight.vercel.app`, a protected Vercel preview of
+`feat/web-aurora` (everything in 1.1 plus the web restyle and tap-a-meal),
+deployed from the CLI so the branch stays off GitHub. To update what build 12
+shows without a new build: `git archive` the branch into a clean folder, copy
+`.vercel/project.json` in, `vercel deploy` (never `--prod`), then
+`vercel alias set <new deployment> cmpd-app-testflight.vercel.app`. All are
+internal only (the TestFlight "Team" group: Louis and Annika; no Apple review) and
 labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
 `~/.cmpd-preview-bypass`). They use the real database.
-- **Never attach build 5, 7, 9 or 11 to version 1.1.** The release is build 10.
+- **Never attach build 5, 7, 9, 11 or 12 to version 1.1.** The release is build 10.
 - Preview builds are archived with a build-number override, so the project
-  file says 10. Any later upload must be **12 or higher**.
-- **After PR #69 is merged:** expire builds 5, 7, 9 and 11 in TestFlight, delete
+  file says 10. Any later upload must be **13 or higher**.
+- **After PR #69 is merged:** expire builds 5, 7, 9, 11 and 12 in TestFlight,
+  remove the `cmpd-app-testflight.vercel.app` alias (`vercel alias rm`), delete
   the secret in Vercel, and delete `~/.cmpd-preview-bypass`.
 
 Apple only allows one version in flight, so version 1.1 can't be created in
@@ -258,8 +267,8 @@ build in the simulator, before and after)
    - paste the text below;
    - in the 6.9 inch screenshot slot, delete the six 1.0 images and upload
      `slide-1.png` to `slide-6.png` in order;
-   - attach **build 10** (not 4, 6 or 8, which it replaces, and not 5, 7, 9
-     or 11, the previews);
+   - attach **build 10** (not 4, 6 or 8, which it replaces, and not 5, 7, 9,
+     11 or 12, the previews);
    - paste the review note;
    - submit.
 
