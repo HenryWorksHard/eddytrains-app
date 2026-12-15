@@ -301,9 +301,10 @@ Before step 1 (added 15 Dec, Louis's launch package):
    links to the App Store (`APP_STORE_URL` in `app/site.ts`): Get the iPhone
    app on the after-purchase welcome page and in the phone menu, iPhone app
    in the footer. Tap one on a phone and check it opens the live listing.
-   - **Launch reel (Instagram, 9:16).** In `promo/launch-1-1/` in the
-     mystifying-wu worktree (not in git). Louis's song goes in before the
-     final render; Louis posts it himself once 1.1 is live.
+   - **Launch reel (Instagram, 9:16).** In the CMPD hub,
+     `media/launch-1-1-reel/` (README there). Built on a stand-in beat; Louis's
+     song goes in before the final render. Louis posts it himself once 1.1 is
+     live.
    - **Tell Eddy (Louis).** The launch day, that the email is signed by him
      and replies land in the support inbox, and a look at the new trainer
      portal before clients ask him about it.
