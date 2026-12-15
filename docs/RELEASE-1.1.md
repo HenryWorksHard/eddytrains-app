@@ -424,7 +424,7 @@ A fresh look and meal photos.
 
 New design: a cleaner app with today's session front and centre, a floating tab bar and a simpler menu.
 
-Snap your meals: take a photo of what you're eating or just describe it, and get an estimate of the calories, protein, carbs and fat. Check it, log it, and see what's left for the day. Meals you eat often are saved, so next time it's one tap.
+Snap your meals: take a photo of what you're eating or just describe it, and get an estimate of the calories, protein, carbs and fat. Check it, log it, and see what's left for the day. Meals you eat often are saved, so next time it's one tap. Tap any meal to see everything in it: the calories, protein, carbs and fat for each food.
 
 Faster logging: type your weight and reps straight in. Each set starts with the numbers from your last one, and a Next button takes you to your next exercise.
 
