@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation'
 import BottomNav from '../components/BottomNav'
 import PageHeader from '../components/PageHeader'
 import Link from 'next/link'
-import { Calculator, Users, Utensils } from 'lucide-react'
+import { Calculator, CalendarDays, Users, Utensils } from 'lucide-react'
 import Sidebar from '@/components/Sidebar'
 import TrainerNutritionView from './TrainerNutritionView'
 import MealTracker from './MealTracker'
@@ -213,13 +213,22 @@ export default async function NutritionPage() {
     <div className="min-h-screen pb-nav">
       <header className="px-5 pt-4 flex items-center justify-between">
         <h1 className="text-[26px] font-bold tracking-tight text-white">Nutrition</h1>
-        <Link
-          href="/nutrition/calculator"
-          aria-label="Macro calculator"
-          className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 active:scale-95 transition-transform"
-        >
-          <Calculator className="w-[18px] h-[18px]" />
-        </Link>
+        <div className="flex gap-2">
+          <a
+            href="#past-days"
+            aria-label="Past days"
+            className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 active:scale-95 transition-transform"
+          >
+            <CalendarDays className="w-[18px] h-[18px]" />
+          </a>
+          <Link
+            href="/nutrition/calculator"
+            aria-label="Macro calculator"
+            className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-zinc-300 active:scale-95 transition-transform"
+          >
+            <Calculator className="w-[18px] h-[18px]" />
+          </Link>
+        </div>
       </header>
 
       <main className="px-4 pt-5 pb-4 space-y-8">

@@ -17,6 +17,9 @@ export { cleanItems, cleanMealName, sumItems, type MacroTotals, type MealItem } 
 /** Photos sent to the model per client per rolling 24 hours. */
 export const DAILY_PHOTO_LIMIT = 25
 
+/** The meal_logs columns the app reads, for the day view and the history. */
+export const MEAL_LOG_COLUMNS = 'id, logged_on, name, calories, protein, carbs, fats, items, source, saved_meal_id, created_at'
+
 function adminClient(): SupabaseClient {
   return createSupabaseClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   DAILY_PHOTO_LIMIT,
+  MEAL_LOG_COLUMNS as LOG_COLUMNS,
   cleanItems,
   cleanMealName,
   parseDay,
@@ -10,7 +11,6 @@ import {
   toMealRow,
 } from '@/app/lib/meal-log'
 
-const LOG_COLUMNS = 'id, logged_on, name, calories, protein, carbs, fats, items, source, saved_meal_id, created_at'
 const SAVED_COLUMNS = 'id, name, calories, protein, carbs, fats, items, times_logged, last_logged_at'
 
 /**
