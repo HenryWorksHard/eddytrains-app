@@ -19,6 +19,9 @@ export const DAILY_PHOTO_LIMIT = 25
 
 /** The meal_logs columns the app reads, for the day view and the history. */
 export const MEAL_LOG_COLUMNS = 'id, logged_on, name, calories, protein, carbs, fats, items, source, saved_meal_id, created_at'
+// The daily target each meal was logged against, for the calendar. Needs
+// migration 20261217_meal_log_targets.sql.
+export const HISTORY_LOG_COLUMNS = `${MEAL_LOG_COLUMNS}, target_calories, target_protein, target_carbs, target_fats`
 // category needs migration 20261217_saved_meal_categories.sql.
 export const SAVED_MEAL_COLUMNS = 'id, name, category, calories, protein, carbs, fats, items, times_logged, last_logged_at'
 
@@ -96,5 +99,76 @@ export function toMealRow<T extends Record<string, unknown>>(row: T) {
     protein: Number(row.protein ?? 0),
     carbs: Number(row.carbs ?? 0),
     fats: Number(row.fats ?? 0),
+  }
+}
+
+export type DailyTarget = { calories: number; protein: number; carbs: number; fats: number }
+
+type PlanRow = {
+  created_by_type: string | null
+  custom_calories: number | null
+  custom_protein: number | null
+  custom_carbs: number | null
+  custom_fats: number | null
+  nutrition_plans: { calories: number | null; protein: number | null; carbs: number | null; fats: number | null }
+    | { calories: number | null; protein: number | null; carbs: number | null; fats: number | null }[] | null
+}
+
+/** The active daily target, coach's plan first, or null when there isn't one. */
+function planTarget(rows: PlanRow[] | null): DailyTarget | null {
+  if (!rows?.length) return null
+  const row = rows.find((r) => r.created_by_type === 'trainer') ?? rows.find((r) => r.created_by_type === 'client')
+  if (!row) return null
+  const base = Array.isArray(row.nutrition_plans) ? row.nutrition_plans[0] : row.nutrition_plans
+  const calories = Number(row.custom_calories || base?.calories || 0)
+  if (!calories) return null
+  return {
+    calories,
+    protein: Number(row.custom_protein || base?.protein || 0),
+    carbs: Number(row.custom_carbs || base?.carbs || 0),
+    fats: Number(row.custom_fats || base?.fats || 0),
+  }
+}
+
+/**
+ * The caller's daily target right now. Same rule as the nutrition page: the
+ * coach's plan wins over the client's own. Null when there's no plan, or when
+ * the lookup fails (a meal still logs; it just carries no target).
+ */
+export async function loadTarget(admin: SupabaseClient, userId: string): Promise<DailyTarget | null> {
+  try {
+    const { data, error } = await admin.from('client_nutrition')
+      .select('created_by_type, custom_calories, custom_protein, custom_carbs, custom_fats, nutrition_plans (calories, protein, carbs, fats)')
+      .eq('client_id', userId).eq('is_active', true)
+    if (error) throw new Error(error.message)
+    return planTarget(data as PlanRow[] | null)
+  } catch (err) {
+    // Never rejects: the meal routes start this early and may not wait for it.
+    console.error('[meal-log] target lookup failed:', err instanceof Error ? err.message : err)
+    return null
+  }
+}
+
+/** The target columns for a new meal_logs row, so the calendar can judge the day against the plan it had. */
+export function targetColumns(target: DailyTarget | null) {
+  // Kept inside the columns' range, so an odd plan value can never stop a meal logging.
+  const grams = (n: number) => Math.min(99_999, Math.max(0, Math.round(n * 10) / 10))
+  return {
+    target_calories: target ? Math.min(1_000_000, Math.max(0, Math.round(target.calories))) : null,
+    target_protein: target ? grams(target.protein) : null,
+    target_carbs: target ? grams(target.carbs) : null,
+    target_fats: target ? grams(target.fats) : null,
+  }
+}
+
+/** A history row's stored target, or null for a meal logged before targets were kept (or with no plan). */
+export function storedTarget(row: Record<string, unknown>): DailyTarget | null {
+  const calories = Number(row.target_calories ?? 0)
+  if (!calories) return null
+  return {
+    calories,
+    protein: Number(row.target_protein ?? 0),
+    carbs: Number(row.target_carbs ?? 0),
+    fats: Number(row.target_fats ?? 0),
   }
 }

@@ -8,7 +8,16 @@ import { ChevronDown } from 'lucide-react'
 export type Macros = { calories: number; protein: number; carbs: number; fats: number }
 
 export type Item = Macros & { name: string; portion: string }
-export type MealLog = Macros & { id: string; name: string; items: Item[]; source: string; created_at: string; logged_on?: string }
+export type MealLog = Macros & {
+  id: string
+  name: string
+  items: Item[]
+  source: string
+  created_at: string
+  logged_on?: string
+  /** From the history only: the daily target the meal was logged against, null if none was kept. */
+  target?: Macros | null
+}
 
 export const r = (n: number) => Math.round(n)
 

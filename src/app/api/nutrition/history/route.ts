@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { MEAL_LOG_COLUMNS, parseDay, requireMealLogCaller, toMealRow } from '@/app/lib/meal-log'
+import { HISTORY_LOG_COLUMNS, parseDay, requireMealLogCaller, storedTarget, toMealRow } from '@/app/lib/meal-log'
 
 /** One calendar month as the calendar draws it is 31 days; a little slack. */
 const MAX_SPAN_DAYS = 42
@@ -10,6 +10,10 @@ const MAX_SPAN_DAYS = 42
  * Every meal the caller logged between two days (both included), for the
  * nutrition calendar, plus the first day they ever logged a meal so the
  * calendar knows how far back there is anything to show. Read only.
+ *
+ * Each meal carries `target`, the daily target it was logged against (null
+ * for meals logged before targets were kept, or with no plan at the time),
+ * so a past day is judged by the plan it had.
  */
 export async function GET(request: NextRequest) {
   const caller = await requireMealLogCaller()
@@ -23,7 +27,7 @@ export async function GET(request: NextRequest) {
   if (span > MAX_SPAN_DAYS) return NextResponse.json({ error: 'bad_day' }, { status: 400 })
 
   const [logs, first] = await Promise.all([
-    admin.from('meal_logs').select(MEAL_LOG_COLUMNS)
+    admin.from('meal_logs').select(HISTORY_LOG_COLUMNS)
       .eq('client_id', userId).gte('logged_on', from).lte('logged_on', to)
       .order('logged_on', { ascending: true })
       .order('created_at', { ascending: true })
@@ -43,6 +47,6 @@ export async function GET(request: NextRequest) {
     from,
     to,
     firstDay: (first.data?.[0]?.logged_on as string | undefined) ?? null,
-    logs: (logs.data ?? []).map(toMealRow),
+    logs: (logs.data ?? []).map((row) => ({ ...toMealRow(row), target: storedTarget(row) })),
   })
 }

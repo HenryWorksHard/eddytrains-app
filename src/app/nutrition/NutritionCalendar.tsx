@@ -18,8 +18,9 @@ import { MealDetails, MealToggle, loggedAt, r, total, type Macros, type MealLog 
  * every meal, and tapping a meal shows what was in it. Read only; today's
  * meals are added and removed in the list above.
  *
- * Past days are judged against the target as it is now: CMPD doesn't keep a
- * history of plan changes.
+ * Each meal keeps the target it was logged against, so a past day is judged
+ * by the plan it had, even if the plan has changed since. Today, and days
+ * logged before targets were kept, go by the current target.
  */
 
 type History = { from: string; to: string; firstDay: string | null; logs: MealLog[] }
@@ -73,6 +74,20 @@ async function historyFetcher(url: string): Promise<History> {
   const data = await res.json()
   if (!data || !Array.isArray(data.logs)) throw new Error('bad history')
   return data as History
+}
+
+/**
+ * The target a day is judged by: the one kept on its latest meal, else the
+ * current target. Today always uses the current one, as the ring above does.
+ */
+function targetOf(day: string, meals: MealLog[] | undefined, today: string, current: Macros | null): Macros | null {
+  if (day !== today && meals) {
+    for (let i = meals.length - 1; i >= 0; i--) {
+      const t = meals[i].target
+      if (t && t.calories > 0) return t
+    }
+  }
+  return current
 }
 
 function stateOf(meals: MealLog[] | undefined, target: Macros | null): DayState {
@@ -156,18 +171,23 @@ export default function NutritionCalendar({
     return out
   }, [month])
 
+  const current = target && target.calories > 0 ? target : null
   const summary = useMemo(() => {
     let logged = 0
     let hit = 0
+    let judged = 0
     for (const [day, meals] of byDay) {
       if (monthOf(day) !== month || !meals.length) continue
       logged++
-      if (stateOf(meals, target) === 'hit') hit++
+      const state = stateOf(meals, targetOf(day, meals, today, current))
+      if (state === 'hit') hit++
+      if (state !== 'logged') judged++
     }
-    return { logged, hit }
-  }, [byDay, month, target])
+    return { logged, hit, judged }
+  }, [byDay, month, today, current])
 
-  const hasTarget = !!target && target.calories > 0
+  // Within and over show when any day this month had a target to go by.
+  const hasTarget = !!current || summary.judged > 0
 
   const showDay = (day: string) => {
     setOpenMeal(null)
@@ -195,7 +215,7 @@ export default function NutritionCalendar({
   if (error) summaryText = "This month didn't load. Go to another month and back to try again."
   else if (!data) summaryText = ''
   else if (summary.logged === 0) summaryText = firstDay ? 'No meals logged this month.' : 'Log a meal and the day shows up here.'
-  else if (hasTarget) summaryText = `${summary.hit} of ${summary.logged} ${summary.logged === 1 ? 'day' : 'days'} within calories`
+  else if (summary.judged > 0) summaryText = `${summary.hit} of ${summary.judged} ${summary.judged === 1 ? 'day' : 'days'} within calories`
   else summaryText = `${summary.logged} ${summary.logged === 1 ? 'day' : 'days'} logged`
 
   return (
@@ -241,7 +261,7 @@ export default function NutritionCalendar({
           {cells.map((day, i) => {
             if (!day) return <div key={`lead-${i}`} className="aspect-square" />
             const meals = byDay.get(day)
-            const state: DayState = day > today ? 'future' : stateOf(meals, target)
+            const state: DayState = day > today ? 'future' : stateOf(meals, targetOf(day, meals, today, current))
             const isToday = day === today
             const tappable = state !== 'future' && state !== 'empty'
             const content = (
@@ -307,7 +327,7 @@ export default function NutritionCalendar({
           meals={byDay.get(openDay) ?? []}
           loading={monthOf(openDay) === month && !data && !error}
           failed={!!error}
-          target={hasTarget ? target : null}
+          target={targetOf(openDay, byDay.get(openDay), today, current)}
           canPrev={openDay > firstShown}
           canNext={openDay < today}
           onStep={(n) => showDay(addDays(openDay, n))}
