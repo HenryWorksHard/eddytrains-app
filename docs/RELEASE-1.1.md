@@ -22,6 +22,9 @@ The update has two halves:
 | Item | State |
 |---|---|
 | Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
+| Launch package on top of #69 (17 Dec) | Done, branch `feat/web-aurora`, local: web restyle, tap a meal, Safari App Store banner, workout saved feedback, Past days calendar, My meals categories, past days keep their own target |
+| Database changes for the package | Two files in `supabase/migrations/pending/`, both tested on a local database. Run in production before the merge (Part 1, C) |
+| Launch-day merge check (17 Dec) | PR #71 merged into the package with no conflicts; the result typechecks and the production build passes |
 | Database migration for meals | Applied in production, 10 Dec |
 | `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
 | Version 1.1, build 10 (the release) | Uploaded 11 Dec. Build 4 plus the new launch (letters from the tap, the yellow line drawing while the app loads) and no white screen on return (black web view; logo while the page reloads if iOS killed it). Attach this one |
@@ -45,14 +48,12 @@ The update has two halves:
 
 **After 1.0 is approved:**
 
-0. If My meals categories ship with the launch (branch `feat/meal-categories`,
-   stacked on `feat/nutrition-history`, see "My meals categories" below): run
-   `supabase/migrations/pending/20261217_saved_meal_categories.sql` in
-   production FIRST (Louis, or Claude on your go). The Nutrition screen reads
-   the new column and fails to load without it.
-1. Merge the web restyle (branch `feat/web-aurora`, stacked on PR #69) into
-   PR #69, then merge PR #69 and confirm the production deploy (Claude, on
-   your go). See "Web app restyle" below.
+0. Run the two database changes in production FIRST (Claude on your go, or
+   paste them into the Supabase SQL editor): see Part 1, C. The Nutrition
+   screen and meal logging use the new columns and fail without them.
+1. Push `feat/web-aurora` (the whole launch package, stacked on PR #69), merge
+   it into PR #69, then merge PR #69 and confirm the production deploy
+   (Claude, on your go). See "Web app restyle" below.
 2. Give the review account nutrition access (Claude, on your go).
 3. ~~Archive and upload the 1.1 build.~~ Build 10 uploaded 11 Dec (replaces builds 4, 6 and 8). Just attach build 10 to version 1.1.
 4. App Privacy answers (App Store Connect, by hand).
@@ -77,6 +78,10 @@ labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
 `~/.cmpd-preview-bypass`). They use the real database.
+- Build 12 shows the package up to the Past days calendar (deployed 16 Dec).
+  My meals categories and the stored targets can't go on the preview until
+  the two database changes are in production, because the preview uses the
+  real database and would fail without the new columns.
 - **Never attach build 5, 7, 9, 11 or 12 to version 1.1.** The release is build 10.
 - Preview builds are archived with a build-number override, so the project
   file says 10. Any later upload must be **13 or higher**.
@@ -159,6 +164,16 @@ build in the simulator, before and after)
   ask): calories, protein, carbs and fat spelled out, then every food with
   its portion and its own numbers. One open at a time; tap again to close.
   Web only (`MealTracker.tsx`), so it ships with the merge, no new build.
+- Past days (16 Dec, Louis's ask): a month calendar under My meals, and a
+  calendar button in the Nutrition header. A day is solid green when the
+  calories were at or under the target, outlined red when over. Tap a day for
+  its calories and macros against the target and every meal, tap a meal for
+  its foods, step to the day before or after. Each meal now keeps the target
+  it was logged against, so a past day is judged by the plan it had, even
+  after the coach changes it; days logged before this go by the current plan.
+- My meals categories (17 Dec, Louis's ask): tabs All, Breakfast, Lunch,
+  Dinner, Snacks, opening on the one for the time of day. See "My meals
+  categories" below.
 
 **Fixes**
 - Delete my account works (also in PR #70, see below).
@@ -215,6 +230,20 @@ Before step 1 (added 15 Dec, Louis's launch package):
   is the webhook endpoint still enabled, did anyone pay for a program and get
   nothing (fulfil by hand), and subscribe the endpoint to
   `checkout.session.async_payment_succeeded`.
+- **C. The two database changes, before the merge.** Both only add columns,
+  are safe to run twice, and the live code keeps working after them, so they
+  can go in any time before step 1 (even now, which would also let build 12
+  show the whole package). Claude runs them on Louis's go with the Supabase
+  connector on the CMPD project, or paste each file into the SQL editor:
+  1. `supabase/migrations/pending/20261217_saved_meal_categories.sql`: the
+     category column for My meals, and the one-off sort of meals already
+     saved (each goes under the meal time it's most often logged at).
+  2. `supabase/migrations/pending/20261217_meal_log_targets.sql`: the daily
+     target kept on each logged meal, for Past days.
+  Check: `select category, count(*) from public.saved_meals group by 1;`
+  shows no nulls. If they ran well before the launch, run the first file
+  again just before the merge: meals saved in between by the old app have no
+  category yet, and it sorts only those.
 
 1. **Merge PR #69** (with `feat/web-aurora` folded in: push it, merge it into
    #69's branch), then confirm the production deploy is live on
@@ -223,7 +252,10 @@ Before step 1 (added 15 Dec, Louis's launch package):
 2. **Smoke test on production**, signed in as Louis: home, start a workout
    and log a set, Workout log, Nutrition, one meal estimate (Louis already
    ran real estimates on TestFlight build 9 on 11 Dec, so this is a quick
-   repeat on production), Profile photo, sign out and back in.
+   repeat on production), Profile photo, sign out and back in. On Nutrition:
+   My meals tabs open on the time of day, move a meal to another tab, open
+   Past days and a day. After logging, the new meal row has its target:
+   `select name, target_calories from public.meal_logs order by created_at desc limit 1;`
 3. **Give the review account nutrition.** `appreview@cmpdcollective.com`
    has `can_access_nutrition = false` and no plan (checked 11 Dec), so the
    reviewer would hit "Nutrition isn't on yet". Not before the merge: 1.0 is
@@ -244,8 +276,8 @@ Before step 1 (added 15 Dec, Louis's launch package):
    where u.email = 'appreview@cmpdcollective.com'
      and not exists (select 1 from public.client_nutrition c where c.client_id = u.id and c.is_active);
 
-   insert into public.saved_meals (client_id, name, calories, protein, carbs, fats, items, times_logged)
-   select u.id, 'Chicken, rice and broccoli', 566, 54, 60, 11,
+   insert into public.saved_meals (client_id, name, category, calories, protein, carbs, fats, items, times_logged)
+   select u.id, 'Chicken, rice and broccoli', 'lunch', 566, 54, 60, 11,
      '[{"name":"Chicken breast","portion":"palm-sized (about 150 g)","calories":248,"protein":46,"carbs":0,"fats":5},
        {"name":"White rice, cooked","portion":"1 cup (about 190 g)","calories":247,"protein":5,"carbs":54,"fats":1},
        {"name":"Broccoli","portion":"1 cup (about 90 g)","calories":31,"protein":3,"carbs":6,"fats":0},
@@ -256,8 +288,9 @@ Before step 1 (added 15 Dec, Louis's launch package):
    commit;
    ```
 
-   The saved meal shows under My meals, one tap to log it, so the screen
-   isn't empty on whatever day the reviewer opens it. The SQL editor runs as
+   The saved meal shows under My meals (Lunch tab, and All), one tap to log
+   it, so the screen isn't empty on whatever day the reviewer opens it. It
+   names the category column, so it runs after step C. The SQL editor runs as
    the database owner, so the profiles lockdown trigger lets the access
    change through (it only restricts signed-in app users).
 
@@ -315,10 +348,14 @@ Before step 1 (added 15 Dec, Louis's launch package):
    links to the App Store (`APP_STORE_URL` in `app/site.ts`): Get the iPhone
    app on the after-purchase welcome page and in the phone menu, iPhone app
    in the footer. Tap one on a phone and check it opens the live listing.
-   - **Launch reel (Instagram, 9:16).** In the CMPD hub,
-     `media/launch-1-1-reel/` (README there). Built on a stand-in beat; Louis's
-     song goes in before the final render. Louis posts it himself once 1.1 is
-     live.
+   - **Launch reel (Instagram, 9:16).** Final cut is take 3, in the CMPD hub
+     at `media/launch-1-1-reel/remake/take3/` (README there): Eddy's footage,
+     the snapgram song, look G (Natural contrast). Post
+     `cmpd-launch-take3-4k.mp4` (2160 x 3840, 60 fps) or
+     `cmpd-launch-take3-1080p.mp4` if the upload is slow; the poster is
+     `cmpd-launch-take3-4k-poster.jpg`. It shows the 1.1 screens (Dumbbell
+     Row workout and progress, meal estimate, Home), so it goes up once 1.1
+     is live. Louis posts it himself.
    - **Tell Eddy (Louis).** The launch day, that the email is signed by him
      and replies land in the support inbox, and a look at the new trainer
      portal before clients ask him about it.
@@ -455,7 +492,7 @@ Logging that keeps up with you
 Type your weight and reps between sets. Each set starts with the numbers from your last one, so repeating it is one tap, and last week's numbers sit right there so you always know what you are chasing. A Next button takes you straight to your next exercise.
 
 Snap your meals
-Take a photo of a meal or just describe what you ate, and get an estimate of the calories, protein, carbs and fat. Check it, change anything, and log it against your daily plan to see what's left. Meals you eat often are saved for one tap next time. Estimates are a guide, not a measurement.
+Take a photo of a meal or just describe what you ate, and get an estimate of the calories, protein, carbs and fat. Check it, change anything, and log it against your daily plan to see what's left. Meals you eat often are saved for one tap next time, sorted into breakfast, lunch, dinner and snacks, and a calendar shows how every past day went against your plan. Estimates are a guide, not a measurement.
 
 Progress you can actually see
 Charts for every lift you train. Estimated one-rep maxes that update as you get stronger. A full history for any exercise, going back as far as you have been training.
@@ -488,6 +525,8 @@ A fresh look and meal photos.
 New design: a cleaner app with today's session front and centre, a floating tab bar and a simpler menu.
 
 Snap your meals: take a photo of what you're eating or just describe it, and get an estimate of the calories, protein, carbs and fat. Check it, log it, and see what's left for the day. Meals you eat often are saved, so next time it's one tap. Tap any meal to see everything in it: the calories, protein, carbs and fat for each food.
+
+Your meals, sorted: saved meals sit under Breakfast, Lunch, Dinner and Snacks, and open on the one for the time of day. A calendar of past days shows which days you stayed within your calories. Tap a day to see what you ate.
 
 Faster logging: type your weight and reps straight in. Each set starts with the numbers from your last one, and a Next button takes you to your next exercise.
 
@@ -591,8 +630,8 @@ on the listing. How they're made, and how to redo them, is in
 ## My meals categories
 
 Louis, 17 Dec 2026: saved meals had grown into one long list. My meals now has
-tabs: All, Breakfast, Lunch, Dinner, Snacks. Branch `feat/meal-categories`,
-stacked on `feat/nutrition-history`. Web only, no new build.
+tabs: All, Breakfast, Lunch, Dinner, Snacks. In the launch package
+(`feat/web-aurora`). Web only, no new build.
 
 - Opens on the tab for the time of day (breakfast 4:00 to 10:30, lunch to
   2:30 pm, a snack to 5 pm, dinner to 9 pm, snacks overnight). An empty one
@@ -606,7 +645,8 @@ stacked on `feat/nutrition-history`. Web only, no new build.
   Adelaide when unknown). Tested on a local database: right bands, Perth
   shifted correctly, ties go to the latest log, safe to run twice.
 - My meals now loads up to 500 saved meals (was 100), so the tabs hold every one.
-- Order to ship: migration first, then the merge. The column is nullable, so
-  the old code keeps working after the migration; a meal saved in that gap
-  shows under Snacks until moved.
+- Order to ship: migration first (Part 1, C), then the merge. The column is
+  nullable, so the old code keeps working after the migration; a meal saved
+  in that gap has no category until the file runs again (it only sorts
+  meals with none).
 
