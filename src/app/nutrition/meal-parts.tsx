@@ -86,12 +86,15 @@ export function MealDetails({
   panelId,
   open,
   footnote,
+  children,
   className = '',
 }: {
   meal: Macros & { items?: Item[] | null }
   panelId: string
   open: boolean
   footnote?: string
+  /** Shown under the foods, like the category picker on a saved meal. */
+  children?: React.ReactNode
   className?: string
 }) {
   const items = itemsOf(meal)
@@ -128,6 +131,7 @@ export function MealDetails({
             </ul>
           )}
           {footnote && <p className="text-zinc-500 text-[12.5px] mt-1.5">{footnote}</p>}
+          {children}
         </div>
       </div>
     </div>

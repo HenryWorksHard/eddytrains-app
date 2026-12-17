@@ -45,6 +45,11 @@ The update has two halves:
 
 **After 1.0 is approved:**
 
+0. If My meals categories ship with the launch (branch `feat/meal-categories`,
+   stacked on `feat/nutrition-history`, see "My meals categories" below): run
+   `supabase/migrations/pending/20261217_saved_meal_categories.sql` in
+   production FIRST (Louis, or Claude on your go). The Nutrition screen reads
+   the new column and fails to load without it.
 1. Merge the web restyle (branch `feat/web-aurora`, stacked on PR #69) into
    PR #69, then merge PR #69 and confirm the production deploy (Claude, on
    your go). See "Web app restyle" below.
@@ -580,3 +585,28 @@ They are real captures of the real app on the iPhone 17 Pro Max simulator,
 filled with demo data (a demo client, Alex), so no real client's numbers are
 on the listing. How they're made, and how to redo them, is in
 `marketing/appstore/README.md`.
+
+---
+
+## My meals categories
+
+Louis, 17 Dec 2026: saved meals had grown into one long list. My meals now has
+tabs: All, Breakfast, Lunch, Dinner, Snacks. Branch `feat/meal-categories`,
+stacked on `feat/nutrition-history`. Web only, no new build.
+
+- Opens on the tab for the time of day (breakfast 4:00 to 10:30, lunch to
+  2:30 pm, a snack to 5 pm, dinner to 9 pm, snacks overnight). An empty one
+  falls back to All until a tab is tapped.
+- A new meal's category comes with its estimate: the AI judges it from the food
+  and the phone's time, and it shows as "Save under" on the review step, where
+  it can be changed. Saving over a meal already in My meals keeps its tab.
+- Any saved meal can be moved: open it, then pick under Category.
+- The meals people already saved are sorted once by the migration, into the
+  band each is most often logged in on their own clock (profile timezone,
+  Adelaide when unknown). Tested on a local database: right bands, Perth
+  shifted correctly, ties go to the latest log, safe to run twice.
+- My meals now loads up to 500 saved meals (was 100), so the tabs hold every one.
+- Order to ship: migration first, then the merge. The column is nullable, so
+  the old code keeps working after the migration; a meal saved in that gap
+  shows under Snacks until moved.
+

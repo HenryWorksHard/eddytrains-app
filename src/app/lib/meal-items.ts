@@ -78,3 +78,54 @@ export function sumItems(items: MealItem[]): MacroTotals {
     fats: Math.min(Math.round(t.fats * 10) / 10, 2000),
   }
 }
+
+/**
+ * My meals categories (Louis, 17 Dec 2026): every saved meal sits under one
+ * of these, as tabs. "snack" shows as Snacks.
+ */
+export const MEAL_CATEGORIES = ['breakfast', 'lunch', 'dinner', 'snack'] as const
+export type MealCategory = (typeof MEAL_CATEGORIES)[number]
+export const CATEGORY_LABEL: Record<MealCategory, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snack: 'Snacks',
+}
+
+export function cleanCategory(value: unknown): MealCategory | null {
+  return MEAL_CATEGORIES.find((c) => c === value) ?? null
+}
+
+/**
+ * The meal for a time of day, in minutes after midnight: breakfast 4:00 to
+ * 10:30, lunch to 2:30 pm, a snack to 5 pm, dinner to 9 pm, then snacks
+ * overnight. The migration that sorted the meals saved before categories
+ * existed uses the same bands (20261217_saved_meal_categories.sql).
+ */
+export function categoryAt(minutes: number): MealCategory {
+  if (minutes >= 240 && minutes < 630) return 'breakfast'
+  if (minutes >= 630 && minutes < 870) return 'lunch'
+  if (minutes >= 1020 && minutes < 1260) return 'dinner'
+  return 'snack'
+}
+
+/**
+ * The meal for a moment: on the device's own clock, or in an IANA timezone
+ * when one is given (the server, from the profile). An unknown timezone
+ * falls back to Adelaide, the app's default.
+ */
+export function categoryFor(date: Date = new Date(), timeZone?: string | null): MealCategory {
+  if (!timeZone) return categoryAt(date.getHours() * 60 + date.getMinutes())
+  for (const zone of [timeZone, 'Australia/Adelaide']) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(date)
+      const hour = Number(parts.find((p) => p.type === 'hour')?.value)
+      const minute = Number(parts.find((p) => p.type === 'minute')?.value)
+      if (Number.isFinite(hour) && Number.isFinite(minute)) return categoryAt(hour * 60 + minute)
+    } catch {
+      // an invalid timezone name: try the default
+    }
+  }
+  return 'snack'
+}

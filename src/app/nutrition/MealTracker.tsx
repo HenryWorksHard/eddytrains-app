@@ -4,9 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Camera, Check, History, ImagePlus, Loader2, Plus, Trash2, X } from 'lucide-react'
 import { useSWRConfig } from 'swr'
-import { apiDelete, apiFetch, apiPost } from '@/app/lib/api'
+import { apiDelete, apiFetch, apiPatch, apiPost } from '@/app/lib/api'
 import { compressImage } from '@/app/lib/imageUtils'
-import { MAX_ITEMS, cleanItems, cleanMealName, clip, sumItems } from '@/app/lib/meal-items'
+import {
+  CATEGORY_LABEL,
+  MAX_ITEMS,
+  MEAL_CATEGORIES,
+  categoryFor,
+  cleanCategory,
+  cleanItems,
+  cleanMealName,
+  clip,
+  sumItems,
+  type MealCategory,
+} from '@/app/lib/meal-items'
 import { hapticNotify, pickImage } from '@/lib/native'
 import { MealDetails, MealToggle, loggedAt, macroLine, r, total, type Item, type Macros, type MealLog } from './meal-parts'
 import NutritionCalendar from './NutritionCalendar'
@@ -24,19 +35,34 @@ export type { Macros } from './meal-parts'
  * with no photo and no AI call. Tapping a meal in either list opens what's in
  * it: the totals spelled out, then each food with its portion and numbers.
  *
+ * My meals is sorted into Breakfast, Lunch, Dinner and Snacks, as tabs that
+ * open on the one for the time of day. A new meal's category comes from the
+ * estimate (the food and the time it's logged) and shows on the review step;
+ * any saved meal can be moved from its details.
+ *
  * Past days are in the calendar under My meals (NutritionCalendar).
  *
  * Only names and numbers are kept. The photos and the note or description go
  * to the analyze route for that one request and are dropped.
  */
 
-type SavedMeal = Macros & { id: string; name: string; items: Item[]; times_logged: number }
+type SavedMeal = Macros & { id: string; name: string; items: Item[]; times_logged: number; category?: string | null }
 type Draft = {
   name: string
   items: Item[]
   confidence: 'high' | 'medium' | 'low'
   assumptions: string
   save: boolean
+  category: MealCategory
+}
+type Tab = 'all' | MealCategory
+const TABS: Tab[] = ['all', ...MEAL_CATEGORIES]
+/** A meal saved before categories existed, or in the minutes before the migration ran, shows under Snacks. */
+const categoryOf = (meal: SavedMeal): MealCategory => cleanCategory(meal.category) ?? 'snack'
+
+/** The device's clock as HH:MM, for the estimate's category. */
+function clockTime(d = new Date()): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 type Step = 'closed' | 'consent' | 'photo' | 'analyzing' | 'review'
 
@@ -134,6 +160,23 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   // The one meal opened to show what's in it, as "log:<id>" or "saved:<id>".
   const [openMeal, setOpenMeal] = useState<string | null>(null)
   const toggleMeal = (key: string) => setOpenMeal((k) => (k === key ? null : key))
+  // My meals opens on the tab for the time of day, and follows the clock when
+  // the app comes back later, until a tab is picked by hand.
+  const [tab, setTab] = useState<Tab>(() => categoryFor())
+  const [tabPicked, setTabPicked] = useState(false)
+  useEffect(() => {
+    if (tabPicked) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setTab(categoryFor())
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [tabPicked])
+  const pickTab = (next: Tab) => {
+    setTabPicked(true)
+    setTab(next)
+    setOpenMeal(null)
+  }
 
   const load = useCallback(async (forDay: string) => {
     try {
@@ -279,7 +322,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         setStep('photo')
         return
       }
-      const res = await apiPost('/api/nutrition/meals/analyze', { images, note })
+      const res = await apiPost('/api/nutrition/meals/analyze', { images, note, time: clockTime() })
       const data: Record<string, unknown> = (await readJson(res)) ?? {}
       if (!res.ok || !Array.isArray(data.items)) {
         const error = typeof data.error === 'string' ? data.error : ''
@@ -294,12 +337,17 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         hapticNotify('error')
         return
       }
+      const name = typeof data.name === 'string' ? data.name : ''
+      // A meal already in My meals keeps the tab it's in; a new one takes the
+      // estimate's suggestion, or the time of day.
+      const match = saved.find((m) => m.name.toLowerCase() === cleanMealName(name).toLowerCase())
       setDraft({
-        name: typeof data.name === 'string' ? data.name : '',
+        name,
         items: data.items,
         confidence: data.confidence === 'high' || data.confidence === 'low' ? data.confidence : 'medium',
         assumptions: typeof data.assumptions === 'string' ? data.assumptions : '',
         save: true,
+        category: match ? categoryOf(match) : cleanCategory(data.category) ?? categoryFor(),
       })
       if (typeof data.photosLeft === 'number') setPhotosLeft(data.photosLeft)
       setStep('review')
@@ -343,6 +391,7 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         items,
         source: 'ai',
         save: draft.save,
+        ...(draft.save ? { category: draft.category } : {}),
       })
       const data = await readJson(res)
       const log = data?.log as MealLog | undefined
@@ -400,6 +449,22 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     if (!res?.ok || !(await readJson(res))) setSaved((list) => putBack(list, meal, index))
   }
 
+  // Moving a meal to another tab shows straight away; a failed save puts it back.
+  const moveSaved = async (meal: SavedMeal, category: MealCategory) => {
+    const before = meal.category ?? null
+    if (categoryOf(meal) === category) return
+    const setCategory = (value: string | null) =>
+      setSaved((list) => list.map((m) => (m.id === meal.id ? { ...m, category: value } : m)))
+    setCategory(category)
+    hapticNotify('success')
+    const res = await apiPatch(`/api/nutrition/saved-meals/${meal.id}`, { category }).catch(() => null)
+    if (!res?.ok || !(await readJson(res))) {
+      setCategory(before)
+      hapticNotify('error')
+      alert(ERRORS.save_failed)
+    }
+  }
+
   const updateItem = (index: number, patch: Partial<Item>) => {
     setDraft((d) => d && { ...d, items: d.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) })
   }
@@ -408,6 +473,16 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   // second one, matched the same way, so the review step says so first.
   const draftKey = draft ? cleanMealName(draft.name).toLowerCase() : ''
   const updatesSaved = draftKey !== '' && saved.some((m) => m.name.toLowerCase() === draftKey)
+
+  // My meals by tab. Until a tab is picked by hand, an empty time-of-day tab
+  // falls back to All, so the list never opens empty.
+  const counts = useMemo(() => {
+    const c: Record<Tab, number> = { all: saved.length, breakfast: 0, lunch: 0, dinner: 0, snack: 0 }
+    for (const m of saved) c[categoryOf(m)] += 1
+    return c
+  }, [saved])
+  const shownTab: Tab = !tabPicked && tab !== 'all' && counts[tab] === 0 ? 'all' : tab
+  const shownMeals = shownTab === 'all' ? saved : saved.filter((m) => categoryOf(m) === shownTab)
 
   if (status === 'error') {
     return (
@@ -496,13 +571,35 @@ export default function MealTracker({ target }: { target: Macros | null }) {
             <h3 className="text-[17px] font-semibold text-white">My meals</h3>
             {saved.length > 0 && <span className="text-zinc-500 text-[13px]">Tap + to log it again</span>}
           </div>
+          {saved.length > 0 && (
+            <div role="tablist" aria-label="My meals by meal" className="grid grid-cols-5 p-1 mb-3 bg-white/10 rounded-full">
+              {TABS.map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={shownTab === t}
+                  aria-label={`${t === 'all' ? 'All' : CATEGORY_LABEL[t]}, ${counts[t]} ${counts[t] === 1 ? 'meal' : 'meals'}`}
+                  onClick={() => pickTab(t)}
+                  className={`h-9 min-w-0 px-1 rounded-full text-[13px] font-semibold truncate transition-colors active:scale-95 ${
+                    shownTab === t ? 'bg-yellow-400 text-black' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {t === 'all' ? 'All' : CATEGORY_LABEL[t]}
+                </button>
+              ))}
+            </div>
+          )}
           {saved.length === 0 ? (
             <div className="rounded-2xl bg-white/[0.075] p-4 text-zinc-500 text-sm">
               Meals you log are saved here, so next time it&apos;s one tap.
             </div>
+          ) : shownMeals.length === 0 ? (
+            <div className="rounded-2xl bg-white/[0.075] p-4 text-zinc-500 text-sm">
+              Nothing under {shownTab === 'all' ? 'All' : CATEGORY_LABEL[shownTab]} yet. Open any meal to move it here.
+            </div>
           ) : (
             <ul className="rounded-3xl bg-white/[0.075] divide-y divide-white/10">
-              {saved.map((meal) => {
+              {shownMeals.map((meal) => {
                 const key = `saved:${meal.id}`
                 return (
                   <li key={meal.id} className="pl-4 pr-3">
@@ -530,7 +627,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                         )}
                       </button>
                     </div>
-                    <MealDetails meal={meal} panelId={key} open={openMeal === key} footnote={timesLogged(meal.times_logged)} className="pr-1" />
+                    <MealDetails meal={meal} panelId={key} open={openMeal === key} footnote={timesLogged(meal.times_logged)} className="pr-1">
+                      <CategoryPicker label="Category" value={categoryOf(meal)} onChange={(c) => moveSaved(meal, c)} />
+                    </MealDetails>
                   </li>
                 )
               })}
@@ -770,6 +869,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
                 {draft.save && updatesSaved && (
                   <p className="text-zinc-500 text-[13px] -mt-2 pl-8">Updates your saved meal with this name.</p>
                 )}
+                {draft.save && (
+                  <CategoryPicker label="Save under" value={draft.category} onChange={(category) => setDraft({ ...draft, category })} />
+                )}
 
                 {sheetError && <p className="text-red-400 text-sm">{sheetError}</p>}
 
@@ -798,6 +900,31 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         </div>
       )}
     </>
+  )
+}
+
+/** Breakfast, Lunch, Dinner, Snacks: where a meal sits in My meals. */
+function CategoryPicker({ label, value, onChange }: { label: string; value: MealCategory; onChange: (c: MealCategory) => void }) {
+  return (
+    <div className="mt-3">
+      <p className="text-zinc-400 text-[13px] mb-2">{label}</p>
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-4 gap-1.5">
+        {MEAL_CATEGORIES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={value === c}
+            onClick={() => onChange(c)}
+            className={`h-9 rounded-full text-[13px] font-semibold transition-colors active:scale-95 ${
+              value === c ? 'bg-yellow-400 text-black' : 'bg-white/10 text-zinc-300 hover:text-white'
+            }`}
+          >
+            {CATEGORY_LABEL[c]}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 

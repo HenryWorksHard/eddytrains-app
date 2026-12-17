@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { cleanItems, cleanMealName, type MealItem } from '@/app/lib/meal-log'
+import { cleanCategory, cleanItems, cleanMealName, type MealCategory, type MealItem } from '@/app/lib/meal-log'
 
 /**
  * Estimates a meal with Claude from one to four photos plus an optional note,
@@ -29,6 +29,7 @@ How to estimate:
 - Calories are whole numbers. Protein, carbs and fat are grams.
 - meal_name is a short, plain name for the whole meal, 2 to 5 words, like "Chicken rice bowl" or "Oats with banana". No brand names unless the note gives one.
 - confidence is "high" when the foods and portions are clear, "medium" when portions are a guess, "low" when you can't tell what some of it is.
+- category is the part of the day this meal belongs to, for sorting the person's saved meals: breakfast, lunch, dinner or snack. Judge it from the food and the local time it was logged, when that's given. A main meal around midday is lunch and one in the evening is dinner, even an hour or two either side; breakfast foods in the morning are breakfast; a bar, piece of fruit, shake, coffee or small bite between meals is a snack.
 - assumptions is one or two short sentences, written to the person, on the biggest guesses you made, for example "I assumed about a tablespoon of oil in the stir fry." Leave it empty if there were none worth mentioning.
 - Write plainly in the portion and assumptions text: no dashes of any kind between words or numbers. Write ranges with "to", like "50 to 100 calories".
 - If the photos don't show food or drink, set is_food to false, return no items, and use assumptions to say briefly what you see instead.
@@ -42,7 +43,7 @@ When there are no photos, the description is all you have:
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['is_food', 'meal_name', 'items', 'confidence', 'assumptions'],
+  required: ['is_food', 'meal_name', 'items', 'confidence', 'category', 'assumptions'],
   properties: {
     is_food: { type: 'boolean' },
     meal_name: { type: 'string' },
@@ -63,6 +64,7 @@ const SCHEMA = {
       },
     },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+    category: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
     assumptions: { type: 'string' },
   },
 } as const
@@ -74,6 +76,8 @@ export type MealEstimate = {
   mealName: string
   items: MealItem[]
   confidence: 'high' | 'medium' | 'low'
+  /** Where it goes in My meals if they save it; the app shows it so they can change it. */
+  category: MealCategory | null
   assumptions: string
 }
 
@@ -97,14 +101,16 @@ export const MAX_PHOTOS = 4
 export async function estimateMeal(
   images: { data: string; mediaType: ImageMediaType }[],
   note: string,
+  /** The person's local time as HH:MM (24 hour), for the category. */
+  localTime?: string | null,
 ): Promise<EstimateResult> {
   const photos = images.slice(0, MAX_PHOTOS)
   const prompt =
-    photos.length === 0
+    (photos.length === 0
       ? `No photo. The person described what they ate: ${note}`
       : `${photos.length === 1 ? 'one photo' : `${photos.length} photos`} of one meal. ${
           note ? `Note from the person who ate it: ${note}` : 'The person added no note.'
-        }`
+        }`) + (localTime ? ` Logged at ${localTime} their local time.` : '')
   const response = await getClient().beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
@@ -172,6 +178,7 @@ export async function estimateMeal(
       mealName: cleanMealName(raw.meal_name) || 'Meal',
       items,
       confidence,
+      category: cleanCategory(raw.category),
       assumptions: typeof raw.assumptions === 'string' ? raw.assumptions.trim().slice(0, 400) : '',
     },
   }

@@ -15,10 +15,12 @@ const MAX_TOTAL_BASE64 = 4_200_000
 
 /**
  * POST /api/nutrition/meals/analyze
- * Body: { images: [{ data: base64 (no data: prefix), mediaType }], note? }
+ * Body: { images: [{ data: base64 (no data: prefix), mediaType }], note?, time? }
  *   0 to 4 photos of the same meal. With no photo the note is required: it is
  *   the meal's description, and the estimate is made from the words alone.
- *   { image, mediaType } (one photo) also works.
+ *   { image, mediaType } (one photo) also works. time is the device's clock as
+ *   HH:MM, so the estimate can suggest the meal's category (breakfast, lunch,
+ *   dinner or snack) for My meals.
  *
  * Returns an estimate for the client to review. Nothing is logged here: the
  * client corrects the numbers and then POSTs to /api/nutrition/meals. The
@@ -57,6 +59,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'bad_image' }, { status: 400 })
   }
   const note = typeof body.note === 'string' ? clip(body.note.replace(/\s+/g, ' ').trim(), 500) : ''
+  const time = typeof body.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) ? body.time : null
   // A photo, a description, or both. A description on its own needs enough
   // to go on ("eggs" is a meal; "a" is not).
   if (images.length === 0 && note.length < 3) {
@@ -105,7 +108,7 @@ export async function POST(request: NextRequest) {
 
   const started = Date.now()
   try {
-    const result = await estimateMeal(images, note)
+    const result = await estimateMeal(images, note, time)
     console.log('[analyze]', result.kind, images.length ? `${images.length} photo(s)` : 'text only', `${Date.now() - started}ms`, result.usage)
 
     if (result.kind !== 'ok') {
@@ -124,6 +127,7 @@ export async function POST(request: NextRequest) {
       items: estimate.items,
       totals: sumItems(estimate.items),
       confidence: estimate.confidence,
+      category: estimate.category,
       assumptions: estimate.assumptions,
       photosLeft: Math.max(0, DAILY_PHOTO_LIMIT - count),
     })

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   DAILY_PHOTO_LIMIT,
   MEAL_LOG_COLUMNS as LOG_COLUMNS,
+  SAVED_MEAL_COLUMNS as SAVED_COLUMNS,
+  cleanCategory,
   cleanItems,
   cleanMealName,
   parseDay,
@@ -10,8 +12,7 @@ import {
   sumItems,
   toMealRow,
 } from '@/app/lib/meal-log'
-
-const SAVED_COLUMNS = 'id, name, calories, protein, carbs, fats, items, times_logged, last_logged_at'
+import { categoryFor } from '@/app/lib/meal-items'
 
 /**
  * GET /api/nutrition/meals?day=YYYY-MM-DD
@@ -62,7 +63,8 @@ export async function GET(request: NextRequest) {
       .eq('client_id', userId)
       .order('last_logged_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })
-      .limit(100),
+      // All of them, for the category tabs (was 100 before categories).
+      .limit(500),
     admin.from('meal_ai_requests').select('id', { count: 'exact', head: true })
       .eq('client_id', userId).gte('created_at', since),
     // The daily target, for screens other than /nutrition (the home tile).
@@ -92,7 +94,9 @@ export async function GET(request: NextRequest) {
  *
  * Two shapes:
  *   { day, savedMealId }                       tick off a saved meal
- *   { day, name, items, source?, save? }       log a new meal, optionally saving it
+ *   { day, name, items, source?, save?, category? }   log a new meal, optionally saving it
+ *     under category (breakfast, lunch, dinner or snack; the app always sends one,
+ *     and one left out is worked out from the time on the person's clock)
  *
  * Totals are always recomputed here from the items, never taken from the
  * client. Saving a meal whose name matches an existing saved meal updates
@@ -159,13 +163,15 @@ export async function POST(request: NextRequest) {
     const existing = (mine ?? []).find((m) => m.name.toLowerCase() === name.toLowerCase()) ?? null
 
     const values = { name, ...totals, items, last_logged_at: now }
+    // An update keeps the meal's category unless the app sent one.
+    const category = cleanCategory(body.category)
     const result = existing
       ? await admin.from('saved_meals')
-          .update({ ...values, times_logged: (existing.times_logged ?? 0) + 1 })
+          .update({ ...values, ...(category ? { category } : {}), times_logged: (existing.times_logged ?? 0) + 1 })
           .eq('id', existing.id).eq('client_id', userId)
           .select(SAVED_COLUMNS).single()
       : await admin.from('saved_meals')
-          .insert({ client_id: userId, ...values, times_logged: 1 })
+          .insert({ client_id: userId, ...values, category: category ?? categoryFor(new Date(), caller.timezone), times_logged: 1 })
           .select(SAVED_COLUMNS).single()
 
     if (result.error) {

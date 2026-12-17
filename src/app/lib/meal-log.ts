@@ -12,13 +12,15 @@ import { getAuthContext } from '@/app/lib/auth-guard'
 
 // The item helpers are pure and shared with the client, so they live in
 // meal-items; re-exported here so the routes keep one import.
-export { cleanItems, cleanMealName, sumItems, type MacroTotals, type MealItem } from '@/app/lib/meal-items'
+export { cleanCategory, cleanItems, cleanMealName, sumItems, type MacroTotals, type MealCategory, type MealItem } from '@/app/lib/meal-items'
 
 /** Photos sent to the model per client per rolling 24 hours. */
 export const DAILY_PHOTO_LIMIT = 25
 
 /** The meal_logs columns the app reads, for the day view and the history. */
 export const MEAL_LOG_COLUMNS = 'id, logged_on, name, calories, protein, carbs, fats, items, source, saved_meal_id, created_at'
+// category needs migration 20261217_saved_meal_categories.sql.
+export const SAVED_MEAL_COLUMNS = 'id, name, category, calories, protein, carbs, fats, items, times_logged, last_logged_at'
 
 function adminClient(): SupabaseClient {
   return createSupabaseClient(
@@ -32,6 +34,8 @@ export type MealLogCaller = {
   userId: string
   admin: SupabaseClient
   consentedAt: string | null
+  /** IANA timezone from the profile, or null; used to put a meal saved without a category under the right one. */
+  timezone: string | null
 }
 
 /**
@@ -45,7 +49,7 @@ export async function requireMealLogCaller(): Promise<MealLogCaller | NextRespon
   const admin = adminClient()
   const { data: profile, error } = await admin
     .from('profiles')
-    .select('can_access_nutrition, ai_meal_consent_at')
+    .select('can_access_nutrition, ai_meal_consent_at, timezone')
     .eq('id', ctx.userId)
     .single()
 
@@ -57,7 +61,7 @@ export async function requireMealLogCaller(): Promise<MealLogCaller | NextRespon
     return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
-  return { userId: ctx.userId, admin, consentedAt: profile.ai_meal_consent_at ?? null }
+  return { userId: ctx.userId, admin, consentedAt: profile.ai_meal_consent_at ?? null, timezone: profile.timezone ?? null }
 }
 
 /** YYYY-MM-DD from the device, sanity-checked so a bad clock can't write junk. */
