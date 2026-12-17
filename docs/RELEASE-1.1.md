@@ -389,9 +389,10 @@ Before step 1 (added 15 Dec, Louis's launch package):
 ## Web app restyle (ships with 1.1)
 
 Louis, 12 Dec 2026: the web version (trainer, company and platform pages)
-follows the same design as the 1.1 app. Branch `feat/web-aurora`, one commit
-on top of PR #69, built and checked page by page against a local mock
-backend; kept local until launch.
+follows the same design as the 1.1 app. Built and checked page by page
+against a local mock backend. It's the first commit of `feat/web-aurora`,
+the launch package on top of PR #69 (17 commits on 17 Dec), kept local until
+launch.
 
 - Aurora light behind every portal page, sized for laptop and wide screens.
 - Cards see-through with the app's corners, raised glass controls and fields,
