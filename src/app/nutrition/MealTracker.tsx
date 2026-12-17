@@ -673,9 +673,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
             {step === 'consent' && (
               <div className="space-y-4">
                 <p className="text-zinc-300 text-sm leading-relaxed">
-                  To estimate a meal, your photos and anything you type about it are sent to Anthropic, the
-                  company behind the Claude AI model, to work out that one meal. CMPD keeps only the meal
-                  name and the numbers, never the photos or what you typed.
+                  To estimate a meal, your photos, anything you type about it and the time you log it are
+                  sent to Anthropic, the company behind the Claude AI model, to work out that one meal. CMPD
+                  keeps only the meal name and the numbers, never the photos or what you typed.
                 </p>
                 <p className="text-zinc-400 text-sm leading-relaxed">
                   Estimates can be off, so check them before you log. You can turn this off any time.{' '}

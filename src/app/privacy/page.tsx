@@ -85,9 +85,10 @@ export default function PrivacyPage() {
               Clients do not transact through us.
             </p>
             <p>
-              Meal estimates are optional. If you turn them on, each meal photo and anything you type
-              about the meal (a note or a description, if you skip the photo) is sent to Anthropic,
-              the company behind the Claude AI model, to estimate that meal&apos;s calories and macros.
+              Meal estimates are optional. If you turn them on, each meal photo, anything you type
+              about the meal (a note or a description, if you skip the photo) and the time of day you
+              log it are sent to Anthropic, the company behind the Claude AI model, to estimate that
+              meal&apos;s calories and macros and which meal of the day it is.
               We don&apos;t keep the photo or the text, and Anthropic handles them under its
               commercial terms for API customers. We ask for your permission in the app before the
               first estimate, and you can turn it off at any time on the Nutrition screen.
