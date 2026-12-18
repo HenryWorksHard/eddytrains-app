@@ -3,6 +3,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { Check, Moon, Play, X } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 
 interface WorkoutSchedule {
@@ -217,17 +218,6 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
     if (completedCount > 0) return 'partial'
     if (dateStart < todayStart) return 'skipped'
     return 'upcoming'
-  }
-
-  // Get category color
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'strength': return 'bg-blue-500'
-      case 'cardio': return 'bg-green-500'
-      case 'hyrox': return 'bg-orange-500'
-      case 'hybrid': return 'bg-purple-500'
-      default: return 'bg-yellow-500'
-    }
   }
 
   // Build the calendar grid + per-day metadata ONCE per (month, schedule,
@@ -499,6 +489,25 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
     setWorkoutMeta(null)
   }
 
+  const closeDay = () => {
+    setSelectedDate(null)
+    closeDetails()
+  }
+
+  useEffect(() => {
+    if (!selectedDate) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedDate(null)
+        setShowingDetailsFor(null)
+        setWorkoutDetails(null)
+        setWorkoutMeta(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedDate])
+
   if (!mounted) {
     return <div className={`${compact ? 'h-48' : 'h-64'} bg-zinc-800 rounded-2xl animate-pulse`} />
   }
@@ -613,211 +622,182 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
         </div>
       </div>
 
-      {/* Day Detail Modal */}
-      {selectedDate && (
-        <div 
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-          onClick={() => setSelectedDate(null)}
-        >
-          <div 
-            className="bg-zinc-900 border border-zinc-700 rounded-2xl w-full max-w-xs overflow-hidden"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-semibold text-white">
-                  {fullDayNames[toMondayFirstIndex(selectedDate.getDay())]}
-                </h3>
-                <p className="text-zinc-400 text-xs">
-                  {selectedDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
-                </p>
-              </div>
-              <button 
-                onClick={() => setSelectedDate(null)}
-                className="p-1.5 text-zinc-400 hover:text-white transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
+      {/* Day sheet: the same glass sheet as Past days in Nutrition. */}
+      {selectedDate && (() => {
+        const workouts = getWorkoutsForDate(selectedDate)
+        const isDateToday = selectedDate.toDateString() === today.toDateString()
+        const yesterday = new Date(today)
+        yesterday.setDate(yesterday.getDate() - 1)
+        const isPast = selectedDate < today && !isDateToday
+        const title = isDateToday
+          ? 'Today'
+          : selectedDate.toDateString() === yesterday.toDateString()
+            ? 'Yesterday'
+            : fullDayNames[toMondayFirstIndex(selectedDate.getDay())]
+        const dateLine = selectedDate.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
-            {/* Modal Content */}
-            <div className="p-3 overflow-y-auto max-h-[50vh]">
-              {(() => {
-                const workouts = getWorkoutsForDate(selectedDate)
-                const isDateToday = selectedDate.toDateString() === today.toDateString()
-                const isPast = selectedDate < today && !isDateToday
-                
-                if (workouts.length === 0) {
-                  return (
-                    <div className="text-center py-4">
-                      <div className="w-10 h-10 bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-2">
-                        <svg className="w-5 h-5 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                        </svg>
-                      </div>
-                      <h4 className="text-white font-medium text-sm mb-0.5">Rest Day</h4>
-                      <p className="text-zinc-500 text-xs">No workout scheduled</p>
-                    </div>
-                  )
-                }
-                
-                return (
-                  <div className="space-y-2">
-                    {workouts.map((workout) => {
-                      const workoutCompleted = isWorkoutCompleted(selectedDate, workout)
-                      const isShowingDetails = showingDetailsFor === workout.workoutId
-                      
-                      return (
-                        <div
-                          key={workout.workoutId}
-                          className={`p-3 rounded-xl border transition-all ${
-                            workoutCompleted 
-                              ? 'bg-green-500/10 border-green-500/30' 
-                              : isPast 
-                                ? 'bg-red-500/5 border-red-500/20'
-                                : 'bg-zinc-800/50 border-zinc-700'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 mb-1">
-                            <div className={`w-2 h-2 rounded-full ${getCategoryColor(workout.programCategory)}`} />
-                            <h4 className={`font-medium text-sm flex-1 ${
-                              workoutCompleted ? 'text-green-400' : 
-                              isPast ? 'text-red-400' : 'text-white'
-                            }`}>
-                              {workout.workoutName}
-                            </h4>
-                            {workoutCompleted && (
-                              <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </div>
-                          <p className="text-zinc-400 text-xs">{workout.programName}</p>
-                          
+        return (
+          <div
+            className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center"
+            onClick={closeDay}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${title}, ${dateLine}`}
+              className="w-full sm:max-w-lg max-h-[88svh] overflow-y-auto bg-[rgba(24,24,24,0.85)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-[34px] sm:rounded-[34px] p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2 mb-5">
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-[19px] font-semibold text-white">{title}</h2>
+                  <p className="text-[13px] text-zinc-400 mt-0.5">{dateLine}</p>
+                </div>
+                <button type="button" onClick={closeDay} aria-label="Close" className="p-2 -mr-2 text-zinc-500 hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {workouts.length === 0 ? (
+                <div className="rounded-3xl bg-white/[0.075] p-5 flex items-center gap-4">
+                  <span className="w-11 h-11 shrink-0 rounded-full bg-white/10 text-zinc-400 flex items-center justify-center">
+                    <Moon className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <p className="text-[17px] font-semibold text-white">Rest day</p>
+                    <p className="text-sm text-zinc-400">No workout on this day.</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {workouts.map((workout) => {
+                    const workoutCompleted = isWorkoutCompleted(selectedDate, workout)
+                    const isShowingDetails = showingDetailsFor === workout.workoutId
+                    const dateStr = formatDateLocal(selectedDate)
+                    // Completed days open the ACTUAL logged workout_id from
+                    // workout_completions (not the week-computed one) so the
+                    // user sees their real saved weights. Prefer the
+                    // workout-specific completion so a multi-workout day
+                    // resolves each card to its own log (audit fix 2026-08-26).
+                    const actualCompletion =
+                      completionsByDate?.[`${dateStr}:${workout.workoutId}`] ||
+                      completionsByDate?.[dateStr]
+                    const targetWorkoutId = workoutCompleted && actualCompletion?.workout_id
+                      ? actualCompletion.workout_id
+                      : workout.workoutId
+                    const targetProgramId = workoutCompleted && actualCompletion?.client_program_id
+                      ? actualCompletion.client_program_id
+                      : workout.clientProgramId
+                    const href = `/workout/${targetWorkoutId}?clientProgramId=${targetProgramId}&scheduledDate=${dateStr}`
+
+                    return (
+                      <div key={workout.workoutId} className="rounded-3xl bg-white/[0.075] p-5">
+                        {workoutCompleted ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-yellow-400 text-black text-xs font-semibold px-2.5 py-1">
+                            <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                            Done
+                          </span>
+                        ) : isPast ? (
+                          <span className="inline-flex rounded-full ring-1 ring-inset ring-white/15 text-zinc-400 text-xs font-semibold px-2.5 py-1">
+                            Missed
+                          </span>
+                        ) : isDateToday ? (
+                          <span className="inline-flex rounded-full bg-yellow-400/15 text-yellow-400 text-xs font-semibold px-2.5 py-1">
+                            Today
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full bg-white/10 text-zinc-300 text-xs font-semibold px-2.5 py-1">
+                            Coming up
+                          </span>
+                        )}
+
+                        <h3 className="text-[20px] font-bold tracking-tight text-white leading-snug mt-3 break-words">
+                          {workout.workoutName}
+                        </h3>
+                        <p className="text-sm text-zinc-400 mt-1">{workout.programName}</p>
+
+                        <div className="flex gap-2 mt-5">
+                          <Link
+                            href={href}
+                            onClick={(e) => {
+                              if (!targetWorkoutId) {
+                                e.preventDefault()
+                                console.error('[calendar] missing workoutId', workout)
+                                return
+                              }
+                              closeDay()
+                            }}
+                            className={`flex-1 h-12 rounded-full flex items-center justify-center gap-2 font-semibold text-[15px] active:scale-[0.98] transition-transform ${
+                              workoutCompleted ? 'bg-white/10 text-white' : 'bg-yellow-400 text-black'
+                            }`}
+                          >
+                            {!workoutCompleted && <Play className="w-4 h-4" strokeWidth={2.4} />}
+                            {workoutCompleted ? 'View workout' : 'Start workout'}
+                          </Link>
+
+                          {/* The log uses the ACTUAL logged workout_id so the
+                              set_logs lookup finds real data; the display id
+                              stays workout.workoutId so the toggle pairs with
+                              this card. */}
                           {workoutCompleted && (
-                            <div className="text-green-400 text-xs font-medium mt-1">
-                              ✓ Completed
-                            </div>
-                          )}
-                          
-                          {isPast && !workoutCompleted && (
-                            <div className="text-red-400 text-xs font-medium mt-1">
-                              Missed
-                            </div>
-                          )}
-                          
-                          {/* Action Buttons */}
-                          <div className="flex gap-2 mt-3">
-                            {/* View/Start Workout button. For completed days
-                               we route to the ACTUAL logged workout_id from
-                               workout_completions (not the week-computed one)
-                               so the user sees their real saved weights. */}
-                            {(() => {
-                              const dateStr = formatDateLocal(selectedDate)
-                              // Prefer the workout-specific completion so a
-                              // multi-workout day resolves each card to its
-                              // own log (audit fix 2026-08-26).
-                              const actualCompletion =
-                                completionsByDate?.[`${dateStr}:${workout.workoutId}`] ||
-                                completionsByDate?.[dateStr]
-                              const targetWorkoutId = workoutCompleted && actualCompletion?.workout_id
-                                ? actualCompletion.workout_id
-                                : workout.workoutId
-                              const targetProgramId = workoutCompleted && actualCompletion?.client_program_id
-                                ? actualCompletion.client_program_id
-                                : workout.clientProgramId
-                              return (
-                                <Link
-                                  href={`/workout/${targetWorkoutId}?clientProgramId=${targetProgramId}&scheduledDate=${dateStr}`}
-                                  onClick={() => {
-                                    if (!targetWorkoutId) {
-                                      console.error('Missing workoutId:', workout)
-                                      alert('Debug: workoutId is missing. Check console.')
-                                    }
-                                    setSelectedDate(null)
-                                  }}
-                                  className="flex-1 text-center py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-medium rounded-lg transition-colors"
-                                >
-                                  {workoutCompleted ? 'View Workout' : 'Start Workout'}
-                                </Link>
-                              )
-                            })()}
-                            
-                            {/* View Log button for completed.
-                                Uses the ACTUAL logged workout_id from
-                                completionsByDate (not the week-computed one)
-                                so the set_logs lookup finds real data.
-                                Display ID stays = workout.workoutId so the
-                                toggle state correctly pairs with this card. */}
-                            {workoutCompleted && (
-                              <button
-                                onClick={() => {
-                                  if (isShowingDetails) {
-                                    closeDetails()
-                                    return
-                                  }
-                                  const dateStr = formatDateLocal(selectedDate)
-                                  const actual =
-                                    completionsByDate?.[`${dateStr}:${workout.workoutId}`] ||
-                                    completionsByDate?.[dateStr]
-                                  const queryWorkoutId = actual?.workout_id || workout.workoutId
-                                  fetchWorkoutDetails(selectedDate, workout.workoutId, queryWorkoutId)
-                                }}
-                                className="flex-1 py-2 bg-green-500/20 hover:bg-green-500/30 text-green-400 text-xs font-medium rounded-lg transition-colors"
-                              >
-                                {loadingDetails && isShowingDetails ? 'Loading...' : isShowingDetails ? 'Hide Details' : 'View Log'}
-                              </button>
-                            )}
-                          </div>
-                          
-                          {/* Workout Details */}
-                          {isShowingDetails && workoutDetails && (
-                            <div className="mt-3 pt-3 border-t border-zinc-700 space-y-3">
-                              {/* "Completed with trainer" badge — workout_log.trainer_id
-                                  is non-null when /api/coaching/complete (trainer flow)
-                                  wrote the row. Same data row as user-self path; just
-                                  attribution. */}
-                              {workoutMeta?.trainerId && (
-                                <div className="flex items-center gap-1.5 text-[11px] text-yellow-300 bg-yellow-400/10 border border-yellow-400/20 rounded-full px-2 py-1 self-start">
-                                  <span>✓ Completed with trainer{workoutMeta.trainerName ? ` (${workoutMeta.trainerName.split(' ')[0]})` : ''}</span>
-                                </div>
-                              )}
-                              {workoutDetails.length === 0 ? (
-                                <p className="text-zinc-500 text-xs text-center">No sets logged</p>
-                              ) : (
-                                workoutDetails.map((exercise) => (
-                                  <div key={exercise.id}>
-                                    <p className="text-white text-xs font-medium mb-1">{exercise.exerciseName}</p>
-                                    <div className="space-y-1">
-                                      {exercise.sets.map((set) => (
-                                        <div key={set.setNumber} className="flex items-center gap-2 text-xs">
-                                          <span className="w-5 h-5 bg-zinc-800 rounded flex items-center justify-center text-zinc-400">
-                                            {set.setNumber}
-                                          </span>
-                                          <span className="text-white">{set.weight}kg</span>
-                                          <span className="text-zinc-500">×</span>
-                                          <span className="text-white">{set.reps} reps</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ))
-                              )}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isShowingDetails) {
+                                  closeDetails()
+                                  return
+                                }
+                                fetchWorkoutDetails(selectedDate, workout.workoutId, actualCompletion?.workout_id || workout.workoutId)
+                              }}
+                              className="flex-1 h-12 rounded-full bg-white/10 text-white font-semibold text-[15px] active:scale-[0.98] transition-transform"
+                            >
+                              {loadingDetails && isShowingDetails ? 'Loading...' : isShowingDetails ? 'Hide log' : 'View log'}
+                            </button>
                           )}
                         </div>
-                      )
-                    })}
-                  </div>
-                )
-              })()}
+
+                        {isShowingDetails && workoutDetails && (
+                          <div className="mt-5 pt-4 border-t border-white/10 space-y-4">
+                            {/* workout_log.trainer_id is set when the trainer
+                                flow (/api/coaching/complete) wrote the row. */}
+                            {workoutMeta?.trainerId && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-yellow-400/15 text-yellow-400 text-xs font-semibold px-2.5 py-1">
+                                <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                                Done with {workoutMeta.trainerName ? workoutMeta.trainerName.split(' ')[0] : 'your coach'}
+                              </span>
+                            )}
+                            {workoutDetails.length === 0 ? (
+                              <p className="text-zinc-400 text-sm">No sets logged.</p>
+                            ) : (
+                              workoutDetails.map((exercise) => (
+                                <div key={exercise.id}>
+                                  <p className="text-white text-[15px] font-semibold mb-2">{exercise.exerciseName}</p>
+                                  <div className="space-y-1.5">
+                                    {exercise.sets.map((set) => (
+                                      <div key={set.setNumber} className="flex items-center gap-3 text-sm tabular-nums">
+                                        <span className="w-6 h-6 rounded-full bg-white/10 text-zinc-400 text-xs font-semibold flex items-center justify-center">
+                                          {set.setNumber}
+                                        </span>
+                                        <span className="text-white">{set.weight} kg</span>
+                                        <span className="text-zinc-500">x</span>
+                                        <span className="text-white">{set.reps} reps</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
     </>
   )
 }
