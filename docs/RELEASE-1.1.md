@@ -17,6 +17,49 @@ The update has two halves:
 
 ---
 
+## Launch status (19 Dec 2026)
+
+**Done:**
+- 1.0 approved and live on the App Store 19 Dec (released on approval):
+  https://apps.apple.com/au/app/cmpd-fitness/id6839503828 (Australia and US).
+- The two database changes ran 19 Dec, on Louis's go. 44 saved meals sorted,
+  none left without a category at the merge, so no rerun was needed.
+- PR #71 (security fixes) merged as 574e044. Then the launch package was
+  pushed onto PR #69 and #69 merged as c14b76a, live on app.cmpdcollective.com
+  (deployment eddytrains-r8ggl69yb). Checked: the Safari App Store banner
+  tag, the new privacy page, no server errors. Rollback point if ever needed:
+  `vercel rollback eddytrains-ljlknzt00-henrys-projects-15d20546.vercel.app`.
+- Review account: nutrition on, a demo coach plan, one saved meal (Lunch).
+- App Privacy: Other User Content added (App Functionality, linked, not
+  tracking) and published, by Louis.
+- Version 1.1 created through the API: build 10, the new subtitle, promo
+  text, keywords, description, What's New, review note and the six new
+  screenshots. Submitted 19 Dec 08:54 Adelaide time, waiting for review, set
+  to release on approval.
+- Landing live on cmpdcollective.com: cmpd-landing PR #24 (the Aurora look
+  and App Store links; the local body map mockups left out) and PR #25 (the
+  site's privacy policy now covers meal logs and Anthropic).
+- Launch email sent 19 Dec 09:00 Adelaide time to 17 clients, none failed,
+  after Louis's OK on the test and his unsubscribe check (none).
+- Louis tested Forgot password end to end and the app on his phone.
+
+**Open:**
+- Louis: use the live app once for real (log a set, one meal estimate, the
+  My meals tabs, move a meal, Past days). Claude then checks the new meal row
+  stored its target:
+  `select name, target_calories from public.meal_logs order by created_at desc limit 1;`
+- Louis: the Stripe checks (Part 1, B).
+- Louis: post the launch reel (Part 3, step 8) and tell Eddy.
+- Apple reviews 1.1; it releases itself. Claude confirms it's live.
+- Clean-up, on Louis's go: expire TestFlight builds 5, 7, 9, 11 and 12,
+  `vercel alias rm cmpd-app-testflight.vercel.app`, delete the bypass secret
+  in Vercel (Settings, Deployment Protection), delete `~/.cmpd-preview-bypass`.
+- Later: cmpd-landing PR #23 (shorter program pages) predates the restyle and
+  will need rebasing; the App Store seller name (Louis's own name) can only
+  change by moving the developer account to a company.
+
+---
+
 ## Ready now
 
 | Item | State |
@@ -46,21 +89,7 @@ The update has two halves:
   app.cmpdcollective.com (production deployment confirmed). Delete my
   account works for clients.
 
-**After 1.0 is approved:**
-
-0. ~~Run the two database changes in production.~~ **Done 19 Dec.** Just
-   before the merge, rerun the categories file to sort meals saved since
-   (Part 1, C).
-1. Push `feat/web-aurora` (the whole launch package, stacked on PR #69), merge
-   it into PR #69, then merge PR #69 and confirm the production deploy
-   (Claude, on your go). See "Web app restyle" below.
-2. Give the review account nutrition access (Claude, on your go).
-3. ~~Archive and upload the 1.1 build.~~ Build 10 uploaded 11 Dec (replaces builds 4, 6 and 8). Just attach build 10 to version 1.1.
-4. App Privacy answers (App Store Connect, by hand).
-5. Create version 1.1 in App Store Connect, paste, upload, submit.
-6. Ship the new landing page (cmpdcollective.com) once PR #69 is live: push
-   `feat/aurora-restyle` in the `cmpd-landing` repo, check its preview, merge.
-   See "Landing page restyle" below.
+**After 1.0 is approved:** all done on 19 Dec 2026, see "Launch status" at the top.
 
 **TestFlight previews (builds 5, 7, 9, 11 and 12, testers only).** All are
 the app pointed at the update's preview site, so Louis can use the new design
@@ -88,8 +117,6 @@ Protection > Protection Bypass for Automation; the local copy is
   remove the `cmpd-app-testflight.vercel.app` alias (`vercel alias rm`), delete
   the secret in Vercel, and delete `~/.cmpd-preview-bypass`.
 
-Apple only allows one version in flight, so version 1.1 can't be created in
-App Store Connect while 1.0 is waiting for review. Everything else is ready.
 
 ---
 
