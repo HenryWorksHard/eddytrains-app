@@ -166,13 +166,18 @@ export default function ProgramCard({ program }: { program: Program }) {
       return
     }
 
-    const { error } = await supabase
-      .from('programs')
-      .delete()
-      .eq('id', program.id)
-
-    if (!error) {
+    // Through the API, never straight from the browser: the route refuses
+    // to delete a program clients are on or have logged history under.
+    try {
+      const res = await fetch(`/api/programs/${program.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        alert(body.message || body.error || 'Could not delete this program.')
+        return
+      }
       router.refresh()
+    } catch {
+      alert('Could not delete this program. Check your connection and try again.')
     }
   }
 

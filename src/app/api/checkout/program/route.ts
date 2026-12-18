@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getStripe } from '@/lib/stripe'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { CMPD_ORG_ID } from '@/app/lib/catalog'
 
 /**
  * Starts a one-time Stripe Checkout for a catalog program.
@@ -42,6 +43,7 @@ export async function POST(req: Request) {
     .select('name, duration_weeks')
     .eq('slug', slug)
     .eq('program_kind', 'catalog')
+    .eq('organization_id', CMPD_ORG_ID)
     .maybeSingle()
 
   if (!program) {

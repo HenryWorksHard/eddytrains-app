@@ -44,7 +44,12 @@ export async function POST(req: Request) {
 
   try {
     switch (event.type) {
-      case 'checkout.session.completed': {
+      case 'checkout.session.completed':
+      // A delayed payment method (bank debit) completes the checkout before
+      // the money arrives; Stripe then sends async_payment_succeeded. Both run
+      // the same handler, which only grants a program once payment_status is
+      // 'paid'.
+      case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as Stripe.Checkout.Session;
         await handleCheckoutComplete(session);
         break;
@@ -92,6 +97,16 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
   // would reject it for having no organization_id.
   const programSlug = session.metadata?.program_slug;
   if (session.mode === 'payment' && programSlug) {
+    if (session.payment_status !== 'paid') {
+      // Not paid yet (delayed method). async_payment_succeeded will bring it
+      // back here once the money clears; nothing is granted before then.
+      console.log('[webhook] program checkout completed but not paid yet', {
+        sessionId: session.id,
+        slug: programSlug,
+        payment_status: session.payment_status,
+      });
+      return;
+    }
     await handleProgramPurchase(session, programSlug);
     return;
   }

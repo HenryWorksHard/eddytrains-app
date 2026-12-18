@@ -11,7 +11,10 @@ import { IMPERSONATION_COOKIE } from '@/app/lib/org-context';
  * Authorize that the current session may act on the given organization.
  * Rules:
  *   - super_admin: always allowed
- *   - Otherwise: caller must belong to that organization
+ *   - Otherwise: caller must be staff (trainer, admin, company_admin) of that
+ *     organization. Clients belong to the org too, but must never see its
+ *     card or invoices, cancel its plan or swap its payment method; before
+ *     11 Dec 2026 any client of the org could.
  *   - Impersonation cookie is ONLY honored for super_admin
  */
 async function authorize(organizationId: string) {
@@ -45,6 +48,10 @@ async function authorize(organizationId: string) {
 
   if (effectiveOrgId !== organizationId) {
     return { ok: false as const, status: 403, error: 'Not authorized for this organization' };
+  }
+
+  if (!['trainer', 'admin', 'company_admin'].includes(profile.role)) {
+    return { ok: false as const, status: 403, error: 'Only coaches can manage billing' };
   }
 
   return { ok: true as const, role: profile.role, userOrgId: profile.organization_id };

@@ -158,16 +158,44 @@ export async function DELETE(
     const url = new URL(request.url)
     const force = url.searchParams.get('force') === 'true' && ctx.role === 'super_admin'
     if (!force) {
-      const { data: pw } = await getAdminClient()
+      // Fail closed: if either check can't run, don't delete.
+      const cantCheck = () =>
+        NextResponse.json(
+          { error: 'check_failed', message: 'Could not check whether clients use this program. Try again.' },
+          { status: 503 },
+        )
+
+      // Someone still on it (an assignment or a bought licence) blocks the
+      // delete too, even before they have logged anything.
+      const { count: activeAssignments, error: assignErr } = await getAdminClient()
+        .from('client_programs')
+        .select('id', { count: 'exact', head: true })
+        .eq('program_id', id)
+        .eq('is_active', true)
+      if (assignErr) return cantCheck()
+      if ((activeAssignments ?? 0) > 0) {
+        return NextResponse.json(
+          {
+            error: 'program_in_use',
+            message: 'Clients are currently on this program. Unassign it from them, or deactivate it instead of deleting.',
+            activeAssignments,
+          },
+          { status: 409 },
+        )
+      }
+
+      const { data: pw, error: pwErr } = await getAdminClient()
         .from('program_workouts')
         .select('id')
         .eq('program_id', id)
+      if (pwErr) return cantCheck()
       const workoutIds = (pw || []).map((w) => w.id)
       if (workoutIds.length > 0) {
-        const { count } = await getAdminClient()
+        const { count, error: countErr } = await getAdminClient()
           .from('workout_logs')
           .select('id', { count: 'exact', head: true })
           .in('workout_id', workoutIds)
+        if (countErr) return cantCheck()
         if ((count ?? 0) > 0) {
           return NextResponse.json(
             {

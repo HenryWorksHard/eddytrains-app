@@ -1,4 +1,5 @@
 import { getVerifiedUser } from '@/app/lib/auth-claims'
+import { CMPD_ORG_ID } from './catalog'
 import { createClient } from './supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { headers } from 'next/headers'
@@ -78,6 +79,17 @@ export function forbidden() {
 /** True if role is a trainer-side role (any role that can administer clients) */
 export function isTrainerRole(role: Role | null | undefined): boolean {
   return role === 'trainer' || role === 'admin' || role === 'company_admin' || role === 'super_admin'
+}
+
+/**
+ * Landing-page enquiries carry health answers and belong to CMPD's own org,
+ * not to every tenant: only staff of that org (and super admins) may read or
+ * handle them. Before 11 Dec 2026 any trainer-role account on the platform
+ * passed, which included every self-serve trainer signup.
+ */
+export function canSeeEnquiries(ctx: AuthContext): boolean {
+  if (ctx.role === 'super_admin') return true
+  return isTrainerRole(ctx.role) && ctx.organizationId === CMPD_ORG_ID
 }
 
 /**

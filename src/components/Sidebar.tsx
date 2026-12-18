@@ -117,6 +117,8 @@ type CachedSidebarState = {
   isSoloTrainer: boolean
   isImpersonating: boolean
   impersonatedOrgName: string
+  // Optional, because older caches won't have it.
+  canSeeEnquiries?: boolean
 }
 
 function loadCachedState(): CachedSidebarState | null {
@@ -149,6 +151,7 @@ export default function Sidebar() {
   const [orgLogoUrl, setOrgLogoUrl] = useState<string | null>(cached?.orgLogoUrl ?? null)
   const [isImpersonating, setIsImpersonating] = useState(cached?.isImpersonating ?? false)
   const [impersonatedOrgName, setImpersonatedOrgName] = useState<string>(cached?.impersonatedOrgName || '')
+  const [canSeeEnquiries, setCanSeeEnquiries] = useState<boolean>(cached?.canSeeEnquiries ?? false)
   const [isTrialing, setIsTrialing] = useState(false)
   const [trialDaysLeft, setTrialDaysLeft] = useState(0)
   const [hasPlanSelected, setHasPlanSelected] = useState(false)
@@ -179,6 +182,7 @@ export default function Sidebar() {
         const nextSolo = data.role === 'trainer' ? !data.companyId : false
         const nextImpersonating = !!data.impersonating
         const nextImpersonatedOrgName = data.impersonating?.orgName || ''
+        const nextCanSeeEnquiries = data.canSeeEnquiries === true
 
         setUserRole(nextRole)
         setOrgName(nextOrgName)
@@ -186,6 +190,7 @@ export default function Sidebar() {
         setIsSoloTrainer(nextSolo)
         setIsImpersonating(nextImpersonating)
         setImpersonatedOrgName(nextImpersonatedOrgName)
+        setCanSeeEnquiries(nextCanSeeEnquiries)
         setRoleLoaded(true)
 
         try {
@@ -198,6 +203,7 @@ export default function Sidebar() {
               isSoloTrainer: nextSolo,
               isImpersonating: nextImpersonating,
               impersonatedOrgName: nextImpersonatedOrgName,
+              canSeeEnquiries: nextCanSeeEnquiries,
             } satisfies CachedSidebarState)
           )
         } catch {
@@ -233,7 +239,9 @@ export default function Sidebar() {
     }
   }
   
-  const navItems = getNavItems()
+  // The enquiries inbox belongs to CMPD's own org; other tenants' coaches
+  // would only get a Forbidden page.
+  const navItems = getNavItems().filter((item) => item.href !== '/enquiries' || canSeeEnquiries)
   
   const getPortalLabel = () => {
     if (isImpersonating) return 'Viewing as Trainer'

@@ -73,8 +73,11 @@ export async function POST(request: NextRequest) {
           .update({
             trainer_id: trainerId || null,
             completed_at: completedAt || new Date().toISOString(),
-            notes: notes || null,
-            rating: rating || null
+            // Only when the coach actually sent them: the coach page sends no
+            // rating, and overwriting with null wiped the client's own notes
+            // and rating for a session they had already logged.
+            ...(notes ? { notes } : {}),
+            ...(rating ? { rating } : {}),
           })
           .eq('id', existing.id)
           .select('id')
