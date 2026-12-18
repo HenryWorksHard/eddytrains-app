@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import NativeShell from "@/components/NativeShell";
 import ViewportReset from "@/components/ViewportReset";
+import PressFeedback from "@/components/PressFeedback";
 
 // Self-hosted at build time rather than fetched from Google at runtime.
 // The <link> version cost a DNS lookup, a TLS handshake and two round trips
@@ -27,6 +28,10 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "CMPD",
   },
+  // Safari's App Store banner on iPhone: someone using the site in Safari
+  // gets a one-tap Get (or Open, if installed) for the iOS app. Safari only;
+  // it never shows inside the app itself or in a saved home screen web app.
+  itunes: { appId: "6839503828" },
 };
 
 export const viewport: Viewport = {
@@ -38,15 +43,12 @@ export const viewport: Viewport = {
   viewportFit: "cover", // required for env(safe-area-inset-*) to return real values on iOS
 };
 
-// Blocking script to prevent theme flash
+// The portal's light mode was retired in Dec 2026: the web app, the trainer
+// portal and the iOS app all use the one dark Aurora look. This clears the
+// old setting so a trainer who had switched to light comes back to dark.
 const themeScript = `
   (function() {
-    try {
-      var theme = localStorage.getItem('admin-theme');
-      if (theme === 'light') {
-        document.documentElement.classList.add('light-mode');
-      }
-    } catch (e) {}
+    try { localStorage.removeItem('admin-theme'); } catch (e) {}
   })();
 `;
 
@@ -59,11 +61,15 @@ export default function RootLayout({
     <html lang="en" className={sora.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* The CMPD loader's logo, fetched with the page so it is ready
+            before the loader first shows (see loaderOverlay.ts). */}
+        <link rel="preload" as="image" href="/cmpd-wordmark.png" />
       </head>
       <body className="antialiased min-h-screen">
         <ThemeProvider>
           <NativeShell />
           <ViewportReset />
+          <PressFeedback />
           {children}
         </ThemeProvider>
       </body>

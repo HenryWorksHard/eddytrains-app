@@ -126,8 +126,8 @@ export default function CompaniesPage() {
               className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:border-zinc-700 transition-colors"
             >
               <div className="flex items-start justify-between mb-4">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-                  <Building2 className="w-6 h-6 text-white" />
+                <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
+                  <Building2 className="w-6 h-6 text-yellow-400" />
                 </div>
                 <button className="p-2 hover:bg-zinc-800 rounded-lg transition-colors">
                   <MoreVertical className="w-4 h-4 text-zinc-400" />

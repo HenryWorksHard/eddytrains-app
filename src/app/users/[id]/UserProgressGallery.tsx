@@ -2,11 +2,14 @@
 
 import { useState, useEffect } from 'react'
 import { Camera, Loader2, X, ChevronLeft, ChevronRight, Columns2 } from 'lucide-react'
-import Image from 'next/image'
+import SignedPhoto from '@/app/components/SignedPhoto'
 
 interface ProgressImage {
   id: string
   image_url: string
+  // Signed by the API after it checks this trainer may see the client.
+  // null when the photo can't be signed; it shows a placeholder.
+  signed_url: string | null
   notes: string | null
   created_at: string
 }
@@ -118,10 +121,10 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
           <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-3 mb-4">
             <p className="text-purple-300 text-sm">
               {compareImages[0] === null 
-                ? '👆 Select the BEFORE image (first photo)'
+                ? 'Select the BEFORE image (first photo)'
                 : compareImages[1] === null 
-                  ? '👆 Now select the AFTER image (second photo)'
-                  : '✅ Click images to change selection'
+                  ? 'Now select the AFTER image (second photo)'
+                  : 'Click images to change selection'
               }
             </p>
           </div>
@@ -164,13 +167,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
                       : 'hover:ring-2 hover:ring-purple-400'
                   }`}
                 >
-                  <Image
-                    src={img.image_url}
-                    alt={`Progress ${formatDate(img.created_at)}`}
-                    fill
-                    className="object-cover"
-                    sizes="(max-width: 768px) 25vw, 12vw"
-                  />
+                  <SignedPhoto src={img.signed_url ?? null} alt={`Progress ${formatDate(img.created_at)}`} />
                   {/* Compare selection indicator */}
                   {compareMode && isSelectedForCompare(idx) && (
                     <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
@@ -220,12 +217,11 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
             className="relative w-full max-w-2xl h-[80vh] mx-4"
             onClick={e => e.stopPropagation()}
           >
-            <Image
-              src={images[selectedIndex].image_url}
+            <SignedPhoto
+              src={images[selectedIndex].signed_url ?? null}
               alt={`Progress ${formatDate(images[selectedIndex].created_at)}`}
-              fill
-              className="object-contain"
-              sizes="(max-width: 768px) 100vw, 700px"
+              fit="contain"
+              eager
             />
           </div>
 
@@ -261,13 +257,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
             {/* Before Image */}
             <div className="flex-1 flex flex-col items-center max-w-[45vw]">
               <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-zinc-800">
-                <Image
-                  src={images[compareImages[0]].image_url}
-                  alt="Before"
-                  fill
-                  className="object-contain"
-                  sizes="45vw"
-                />
+                <SignedPhoto src={images[compareImages[0]].signed_url ?? null} alt="Before" fit="contain" eager />
               </div>
               <div className="mt-3 text-center">
                 <span className="inline-block px-3 py-1 bg-zinc-800 text-white text-sm font-medium rounded-full mb-1">
@@ -283,13 +273,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
             {/* After Image */}
             <div className="flex-1 flex flex-col items-center max-w-[45vw]">
               <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-zinc-800">
-                <Image
-                  src={images[compareImages[1]].image_url}
-                  alt="After"
-                  fill
-                  className="object-contain"
-                  sizes="45vw"
-                />
+                <SignedPhoto src={images[compareImages[1]].signed_url ?? null} alt="After" fit="contain" eager />
               </div>
               <div className="mt-3 text-center">
                 <span className="inline-block px-3 py-1 bg-purple-500 text-white text-sm font-medium rounded-full mb-1">

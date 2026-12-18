@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/app/lib/supabase/client';
 import { getOrganizationBySlug, OrganizationBranding } from '@/app/lib/branding';
@@ -19,7 +19,6 @@ import AppLoading from '@/components/AppLoading';
 // branded sign-in shortcut only.
 
 export default function JoinPage() {
-  const router = useRouter();
   const params = useParams();
   const slug = params.slug as string;
   const supabase = createClient();
@@ -62,7 +61,8 @@ export default function JoinPage() {
         return;
       }
 
-      router.push('/dashboard');
+      // Full page load, so nothing cached from a previous account shows.
+      window.location.replace('/dashboard');
     } catch {
       setError('An unexpected error occurred');
     } finally {

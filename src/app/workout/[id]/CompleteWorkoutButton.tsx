@@ -2,11 +2,13 @@
 import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useState, useEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { Star, X } from 'lucide-react'
 import { mutate } from 'swr'
 import { createClient } from '../../lib/supabase/client'
 import { hapticNotify } from '@/lib/native'
+import { useUnloggedDrafts } from './WorkoutProgress'
 
 interface CompleteWorkoutButtonProps {
   workoutId: string
@@ -23,16 +25,25 @@ interface WorkoutRating {
   notes: string
 }
 
+// Where the finish is up to, once Done or Skip is tapped: saving, then a
+// short "Workout saved" before going home.
+type SavePhase = 'idle' | 'saving' | 'saved'
+// The saving state shows for at least this long, then "Workout saved" holds
+// for SAVED_HOLD_MS before going home: long enough to read, short enough not
+// to feel slow.
+const SAVING_MIN_MS = 700
+const SAVED_HOLD_MS = 700
+
 // Workout Rating Modal - Compact design
 function WorkoutRatingModal({
   onSubmit,
   onSkip,
-  isSubmitting,
+  phase,
   isFirstRating,
 }: {
   onSubmit: (rating: WorkoutRating) => void
   onSkip: () => void
-  isSubmitting: boolean
+  phase: SavePhase
   isFirstRating: boolean
 }) {
   const [rating, setRating] = useState(0)
@@ -53,25 +64,25 @@ function WorkoutRatingModal({
   
   return (
     <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center px-4">
-      <div className="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-sm overflow-hidden animate-slide-up">
+      <div className="bg-white/[0.075] backdrop-blur-xl rounded-3xl w-full max-w-sm overflow-hidden animate-slide-up">
         {/* Header - Compact */}
-        <div className="p-4 text-center">
-          <div className="w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-2">
-            <svg className="w-6 h-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+        <div className="p-5 pb-4 text-center">
+          <div className="w-12 h-12 bg-yellow-400 rounded-full flex items-center justify-center mx-auto mb-3">
+            <svg className="w-6 h-6 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h2 className="text-xl font-bold text-white">Nice work!</h2>
-          <p className="text-zinc-500 text-sm">How was it?</p>
+          <h2 className="text-[22px] font-bold tracking-[-0.01em] text-white">Nice work!</h2>
+          <p className="text-zinc-400 text-[15px] mt-0.5">How was it?</p>
           {isFirstRating && (
-            <p className="text-zinc-400 text-xs mt-2 italic">
+            <p className="text-zinc-500 text-[13px] mt-2">
               Your coach uses this to adjust your next session.
             </p>
           )}
         </div>
         
-        {/* Content - Compact */}
-        <div className="px-4 pb-2 space-y-4">
+        {/* Content - Compact. Locked while it saves. */}
+        <div className={`px-5 pb-2 space-y-4 ${phase !== 'idle' ? 'pointer-events-none opacity-60 transition-opacity' : ''}`}>
           {/* Star Rating - Smaller */}
           <div className="flex justify-center gap-1">
             {[1, 2, 3, 4, 5].map((star) => (
@@ -86,7 +97,7 @@ function WorkoutRatingModal({
                   className={`w-8 h-8 transition-colors ${
                     star <= (hoveredRating || rating)
                       ? 'fill-yellow-400 text-yellow-400'
-                      : 'text-zinc-700'
+                      : 'text-white/20'
                   }`}
                 />
               </button>
@@ -99,13 +110,13 @@ function WorkoutRatingModal({
               <button
                 key={option.value}
                 onClick={() => setDifficulty(option.value)}
-                className={`flex-1 py-2.5 px-2 rounded-xl text-center transition-all ${
+                className={`flex-1 h-11 px-2 rounded-full text-center transition-all ${
                   difficulty === option.value
                     ? 'bg-yellow-400 text-black'
-                    : 'bg-zinc-800 text-white hover:bg-zinc-700'
+                    : 'bg-white/10 text-white hover:bg-white/15'
                 }`}
               >
-                <span className="text-sm font-medium">{option.label}</span>
+                <span className="text-[15px] font-medium">{option.label}</span>
               </button>
             ))}
           </div>
@@ -114,9 +125,9 @@ function WorkoutRatingModal({
           {!showNotes ? (
             <button
               onClick={() => setShowNotes(true)}
-              className="w-full text-zinc-500 text-sm hover:text-zinc-300 transition-colors"
+              className="w-full text-zinc-400 text-[14px] hover:text-white transition-colors"
             >
-              + Add a note
+              Add a note
             </button>
           ) : (
             <textarea
@@ -125,62 +136,143 @@ function WorkoutRatingModal({
               placeholder="Any notes for your coach?"
               rows={2}
               autoFocus
-              className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-xl text-white text-sm placeholder-zinc-500 resize-none focus:outline-none focus:ring-2 focus:ring-yellow-400"
+              className="w-full px-4 py-3 bg-white/10 rounded-2xl text-white text-base placeholder-zinc-500 resize-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
             />
           )}
         </div>
         
-        {/* Actions - Compact */}
-        <div className="p-4 pt-2 flex gap-2">
-          <button
-            onClick={onSkip}
-            disabled={isSubmitting}
-            className="flex-1 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium rounded-xl transition-colors"
-          >
-            Skip
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="flex-1 py-3 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
-          >
-            {isSubmitting ? (
-              <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
-            ) : (
-              'Done'
-            )}
-          </button>
+        {/* Actions - Compact. Once tapped, the buttons give way to a small
+            saving state, then "Workout saved", in the same 56 px row. */}
+        <div className="p-5 pt-3">
+          {phase === 'idle' ? (
+            <div className="flex gap-2.5">
+              <button
+                onClick={onSkip}
+                className="flex-1 h-14 bg-white/10 hover:bg-white/15 text-zinc-300 font-semibold text-[17px] rounded-full transition-colors"
+              >
+                Skip
+              </button>
+              <button
+                onClick={handleSubmit}
+                className="flex-1 h-14 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold text-[17px] rounded-full transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          ) : (
+            <div className="h-14 flex items-center justify-center gap-2.5" role="status" aria-live="polite">
+              {phase === 'saving' ? (
+                <>
+                  <span className="relative w-5 h-5" aria-hidden="true">
+                    <span className="absolute inset-0 rounded-full border-2 border-white/15" />
+                    <span className="absolute inset-0 rounded-full border-2 border-yellow-400 border-t-transparent animate-spin" />
+                  </span>
+                  <span className="text-zinc-300 text-[15px] font-medium">Saving your workout</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-6 h-6 rounded-full bg-yellow-400 flex items-center justify-center animate-pop-in" aria-hidden="true">
+                    <svg className="w-3.5 h-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </span>
+                  <span className="text-white text-[15px] font-semibold">Workout saved</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-// Full-screen blocking overlay shown while /api/workouts/complete is in
-// flight. Prevents users from exiting the app mid-save (the top failure
-// mode observed in diagnostic data: users tapped Complete then swiped out
-// before the ~1-3s async chain finished, leaving the completion record
-// unwritten). No close button — the modal is intentionally undismissable
-// until the save completes or errors out.
-function SavingWorkoutOverlay({ label }: { label: string }) {
+// What the unlogged-sets sheet is asking about. Built from the registry the
+// exercise cards keep (see WorkoutProgress.tsx) at the moment of the tap.
+interface UnloggedPrompt {
+  action: 'complete' | 'update'
+  exerciseName: string
+  setNumber: number
+  // Other typed sets besides the one named.
+  others: number
+  // The named set can't be logged as typed (e.g. its reps box is empty), so
+  // the sheet offers to go to it instead of logging it.
+  blocked: boolean
+  reveal: () => void
+}
+
+// Asked before finishing (or updating) when a set was typed but never
+// logged, so typed values are never dropped without the client knowing.
+function UnloggedSetsSheet({
+  prompt,
+  onLog,
+  onSkip,
+  onGoTo,
+  onClose,
+}: {
+  prompt: UnloggedPrompt
+  onLog: () => void
+  onSkip: () => void
+  onGoTo: () => void
+  onClose: () => void
+}) {
+  const many = prompt.others > 0
+  const it = many ? 'them' : 'it'
+  const finish = prompt.action === 'complete' ? 'finish' : 'save'
+  const Finish = prompt.action === 'complete' ? 'Finish' : 'Save'
+  const others = prompt.others === 1 ? '1 other set' : `${prompt.others} other sets`
+  const message = prompt.blocked
+    ? `You typed set ${prompt.setNumber} of ${prompt.exerciseName} but it can't be logged as it is.`
+    : many
+    ? `You typed set ${prompt.setNumber} of ${prompt.exerciseName} and ${others} but didn't log them.`
+    : `You typed set ${prompt.setNumber} of ${prompt.exerciseName} but didn't log it.`
+
   return (
     <div
-      className="fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center px-6"
-      role="dialog"
-      aria-modal="true"
-      aria-live="polite"
-      // Block scroll + touch — belt-and-braces on top of the backdrop.
-      style={{ touchAction: 'none' }}
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center px-4"
+      onClick={onClose}
     >
-      <div className="bg-zinc-900 border border-zinc-800 rounded-3xl p-8 max-w-xs w-full text-center">
-        <div className="w-14 h-14 mx-auto mb-4 relative">
-          <div className="absolute inset-0 rounded-full border-4 border-zinc-800" />
-          <div className="absolute inset-0 rounded-full border-4 border-yellow-400 border-t-transparent animate-spin" />
+      <div
+        className="bg-white/[0.075] backdrop-blur-xl rounded-3xl w-full max-w-sm overflow-hidden animate-slide-up"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unlogged-sets-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 pt-5 pb-2">
+          <div className="flex items-start justify-between gap-3">
+            <h2 id="unlogged-sets-title" className="text-[17px] font-semibold text-white">
+              {many ? 'Sets not logged' : 'Set not logged'}
+            </h2>
+            <button onClick={onClose} aria-label="Close" className="p-2 -mr-2 -mt-2 text-zinc-400 hover:text-white">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+          <p className="text-[15px] text-zinc-400 mt-1.5 break-words">{message}</p>
         </div>
-        <h2 className="text-white text-lg font-semibold mb-1">Saving your workout</h2>
-        <p className="text-zinc-500 text-sm leading-relaxed">
-          {label}
-        </p>
+        <div className="p-5 pt-3 space-y-2.5">
+          {prompt.blocked ? (
+            <button
+              onClick={onGoTo}
+              className="w-full h-14 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold text-[17px] rounded-full transition-colors"
+            >
+              Go to set {prompt.setNumber}
+            </button>
+          ) : (
+            <button
+              onClick={onLog}
+              className="w-full h-14 bg-yellow-400 hover:bg-yellow-500 text-black font-semibold text-[17px] rounded-full transition-colors"
+            >
+              Log {it} and {finish}
+            </button>
+          )}
+          <button
+            onClick={onSkip}
+            className="w-full h-14 bg-white/10 hover:bg-white/15 text-white font-semibold text-[17px] rounded-full transition-colors"
+          >
+            {Finish} without {it}
+          </button>
+        </div>
       </div>
     </div>
   )
@@ -199,20 +291,20 @@ export default function CompleteWorkoutButton({
   const [isLoading, setIsLoading] = useState(false)
   const [isVisible, setIsVisible] = useState(false)
   const [showRatingModal, setShowRatingModal] = useState(false)
-  const [isSubmittingRating, setIsSubmittingRating] = useState(false)
-  // Full-screen "Saving your workout" overlay. Shown from the moment the
-  // user taps Done on the rating modal until the completion POST resolves.
-  // Blocks accidental exit-mid-save — the top failure mode confirmed by
-  // diagnostic events (bd2c6c6d had 21 pending rows when tapping Complete,
-  // sets landed but is_completed sometimes stayed false because the user
-  // exited before the /api/workouts/complete POST returned).
-  const [showSavingOverlay, setShowSavingOverlay] = useState(false)
-  const [savingLabel, setSavingLabel] = useState('Just a moment...')
+  // After Done or Skip on the rating card: a small "Saving your workout"
+  // state, then "Workout saved", then home. The card stays up (and locked)
+  // the whole time, so nobody leaves thinking it didn't save. The completion
+  // itself is already in flight from the Complete tap (see startCompletion),
+  // with a beacon if the app is closed, so this is feedback, not the guard.
+  const [savePhase, setSavePhase] = useState<SavePhase>('idle')
   // True between the moment a fresh completion lands and the dashboard
-  // navigation firing. Keeps the green "Completed" pill visible across
+  // navigation firing. Keeps the yellow "Completed" pill visible across
   // that window so the UI doesn't flash through the gray "Update Workout"
   // state on its way home.
   const [navigatingHome, setNavigatingHome] = useState(false)
+  // Sets typed on the cards but never logged, and the sheet asking about them.
+  const unloggedDrafts = useUnloggedDrafts()
+  const [unloggedPrompt, setUnloggedPrompt] = useState<UnloggedPrompt | null>(null)
   const router = useRouter()
   const supabase = createClient()
 
@@ -307,9 +399,6 @@ export default function CompleteWorkoutButton({
         })
         if (!response.ok) throw new Error('Failed to complete workout')
 
-        // Finishing the session is the one moment worth a real buzz.
-        hapticNotify('success')
-
         // Drop the dashboard and the adherence figure so today's completion
         // shows the moment they land there. Both are recomputed on request,
         // so invalidating is enough — there is nothing to hand them.
@@ -336,7 +425,67 @@ export default function CompleteWorkoutButton({
     return run
   }
 
+  // A set typed but not logged would be lost on finishing, so ask first.
+  // Returns the sheet to show, or null when there is nothing unlogged.
+  const findUnlogged = (action: UnloggedPrompt['action']): UnloggedPrompt | null => {
+    const typed = (unloggedDrafts?.list() ?? []).flatMap(entry =>
+      entry.sets.map(s => ({ entry, setNumber: s.setNumber, canLog: s.canLog })),
+    )
+    if (typed.length === 0) return null
+    const target = typed.find(t => !t.canLog) ?? typed[0]
+    return {
+      action,
+      exerciseName: target.entry.exerciseName,
+      setNumber: target.setNumber,
+      others: typed.length - 1,
+      blocked: !target.canLog,
+      reveal: () => target.entry.reveal(target.setNumber),
+    }
+  }
+
+  const continueAfterPrompt = (action: UnloggedPrompt['action']) => {
+    if (action === 'complete') completeNow()
+    else updateNow()
+  }
+
+  // "Log it and finish": log the typed sets through the cards' own Log path,
+  // then carry on. flushSync commits the logs (and WorkoutClient's autosave
+  // effect, which marks them unsaved) before the completion starts, so the
+  // flush that runs ahead of the completion POST saves them first.
+  const logUnloggedAndContinue = () => {
+    const prompt = unloggedPrompt
+    if (!prompt) return
+    const entries = unloggedDrafts?.list() ?? []
+    flushSync(() => {
+      entries.forEach(entry => entry.logAll())
+    })
+    setUnloggedPrompt(null)
+    continueAfterPrompt(prompt.action)
+  }
+
+  const continueWithoutUnlogged = () => {
+    const prompt = unloggedPrompt
+    setUnloggedPrompt(null)
+    if (prompt) continueAfterPrompt(prompt.action)
+  }
+
+  const goToUnlogged = () => {
+    const prompt = unloggedPrompt
+    setUnloggedPrompt(null)
+    prompt?.reveal()
+  }
+
   const handleComplete = () => {
+    if (isCompleted || isLoading) return
+    const prompt = findUnlogged('complete')
+    if (prompt) {
+      setUnloggedPrompt(prompt)
+      return
+    }
+    completeNow()
+  }
+
+  const completeNow = () => {
     if (isCompleted || isLoading) return
     // One-time explainer under the "How was it?" copy so clients
     // understand what the rating is used for the first time they see it.
@@ -354,10 +503,10 @@ export default function CompleteWorkoutButton({
   }
 
   const submitWorkoutCompletion = async (rating?: WorkoutRating) => {
-    setIsSubmittingRating(true)
-    setSavingLabel('Saving your workout...')
-    setShowSavingOverlay(true)
-    // Flip to the green "Completed" pill straight away; reverted below if
+    if (savePhase !== 'idle') return
+    const startedAt = Date.now()
+    setSavePhase('saving')
+    // Flip to the yellow "Completed" pill straight away; reverted below if
     // the completion turns out to have failed.
     setOptimisticComplete(true)
     setOptimisticError(null)
@@ -369,10 +518,9 @@ export default function CompleteWorkoutButton({
       // Clear it so tapping Complete again starts a fresh attempt.
       completionRef.current = null
       setOptimisticComplete(false)
-      setOptimisticError("Couldn't save — tap to retry")
+      setOptimisticError("Couldn't save. Tap to retry.")
       setShowRatingModal(false)
-      setShowSavingOverlay(false)
-      setIsSubmittingRating(false)
+      setSavePhase('idle')
       setIsLoading(false)
       return
     }
@@ -417,16 +565,23 @@ export default function CompleteWorkoutButton({
       }
     }
 
+    // The save is usually done before Done is tapped, so hold the saving
+    // state long enough to read, then confirm it.
+    const left = SAVING_MIN_MS - (Date.now() - startedAt)
+    if (left > 0) await new Promise((r) => setTimeout(r, left))
+    setSavePhase('saved')
+    // Finishing the session is the one moment worth a real buzz.
+    hapticNotify('success')
     setIsCompleted(true)
-    setShowRatingModal(false)
     setNavigatingHome(true)
-    setShowSavingOverlay(false)
-    setIsSubmittingRating(false)
     setIsLoading(false)
 
     setTimeout(() => {
       router.replace('/dashboard?completed=true')
-    }, 600)
+      // The tabs are loaded ahead (BottomNav), and this workout's screen in
+      // memory still says it isn't done: drop them so they reload.
+      router.refresh()
+    }, SAVED_HOLD_MS)
   }
 
   const handleRatingSubmit = (rating: WorkoutRating) => {
@@ -437,6 +592,43 @@ export default function CompleteWorkoutButton({
     submitWorkoutCompletion()
   }
 
+  // "Update workout" on an already-completed day.
+  const updateNow = () => {
+    // Trigger a save by dispatching a custom event that WorkoutClient listens to
+    window.dispatchEvent(new CustomEvent('forceSaveWorkout'))
+    // Show brief feedback
+    const btn = document.getElementById('update-workout-btn')
+    if (btn) {
+      btn.textContent = 'Saved'
+      btn.classList.remove('bg-white/10', 'text-white')
+      btn.classList.add('bg-yellow-400', 'text-black')
+      setTimeout(() => {
+        btn.textContent = 'Update workout'
+        btn.classList.remove('bg-yellow-400', 'text-black')
+        btn.classList.add('bg-white/10', 'text-white')
+      }, 1500)
+    }
+  }
+
+  const handleUpdate = () => {
+    const prompt = findUnlogged('update')
+    if (prompt) {
+      setUnloggedPrompt(prompt)
+      return
+    }
+    updateNow()
+  }
+
+  const unloggedSheet = unloggedPrompt && (
+    <UnloggedSetsSheet
+      prompt={unloggedPrompt}
+      onLog={logUnloggedAndContinue}
+      onSkip={continueWithoutUnlogged}
+      onGoTo={goToUnlogged}
+      onClose={() => setUnloggedPrompt(null)}
+    />
+  )
+
   // For already-completed workouts, show "Update Workout" button.
   // Inline (not fixed) — sits centered after the last exercise card with
   // breathing room. Page wrapper has pb-nav so BottomNav clearance is OK.
@@ -445,35 +637,35 @@ export default function CompleteWorkoutButton({
       <>
         <div className="px-4 mt-6 mb-8">
           <button
-            onClick={async () => {
-              // Trigger a save by dispatching a custom event that WorkoutClient listens to
-              window.dispatchEvent(new CustomEvent('forceSaveWorkout'))
-              // Show brief feedback
-              const btn = document.getElementById('update-workout-btn')
-              if (btn) {
-                btn.textContent = 'Saved!'
-                btn.classList.remove('bg-zinc-700')
-                btn.classList.add('bg-green-500')
-                setTimeout(() => {
-                  btn.textContent = 'Update Workout'
-                  btn.classList.remove('bg-green-500')
-                  btn.classList.add('bg-zinc-700')
-                }, 1500)
-              }
-            }}
+            onClick={handleUpdate}
             id="update-workout-btn"
-            className="w-full bg-zinc-700 hover:bg-zinc-600 text-white py-4 px-6 rounded-2xl font-semibold transition-colors flex items-center justify-center gap-2"
+            className="w-full h-14 bg-white/10 text-white px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            Update Workout
+            Update workout
           </button>
         </div>
-        {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
+        {unloggedSheet}
       </>
     )
   }
+
+  // The rating card. It stays up through "Saving your workout" and
+  // "Workout saved" until the app goes home, so it's rendered in the
+  // Completed branch below as well as the normal one. The key keeps it the
+  // same card across that switch: without it, it remounts mid-save, replays
+  // its slide-up and clears the stars just picked.
+  const ratingModal = showRatingModal && (
+    <WorkoutRatingModal
+      key="rating-card"
+      onSubmit={handleRatingSubmit}
+      onSkip={handleSkipRating}
+      phase={savePhase}
+      isFirstRating={isFirstRating}
+    />
+  )
 
   // Green "Completed" pill. Shown both during the optimistic window
   // (after tapping Done, before the network resolves) AND during the brief
@@ -485,7 +677,7 @@ export default function CompleteWorkoutButton({
         <div className="px-4 mt-6 mb-8">
           <button
             disabled
-            className="w-full bg-green-500 text-black py-4 px-6 rounded-2xl font-semibold flex items-center justify-center gap-2 shadow-lg shadow-green-500/20"
+            className="w-full h-14 bg-yellow-400 text-black px-6 rounded-full font-semibold text-[17px] flex items-center justify-center gap-2"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -493,7 +685,7 @@ export default function CompleteWorkoutButton({
             Completed
           </button>
         </div>
-        {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
+        {ratingModal}
       </>
     )
   }
@@ -508,14 +700,14 @@ export default function CompleteWorkoutButton({
         }`}
       >
         {optimisticError && (
-          <div className="mb-2 px-3 py-2 bg-red-500/10 border border-red-500/30 text-red-400 text-xs rounded-lg text-center">
+          <div className="mb-2.5 px-4 py-2.5 bg-red-500/10 text-red-400 text-[13px] rounded-2xl text-center">
             {optimisticError}
           </div>
         )}
         <button
           onClick={handleComplete}
           disabled={isLoading}
-          className="w-full bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black py-4 px-6 rounded-2xl font-semibold transition-colors flex items-center justify-center gap-2 shadow-lg shadow-yellow-400/20"
+          className="w-full h-14 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-black px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
         >
           {isLoading ? (
             <>
@@ -530,27 +722,16 @@ export default function CompleteWorkoutButton({
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
-              Complete Workout
+              Complete workout
             </>
           )}
         </button>
       </div>
       
-      {/* Rating Modal */}
-      {showRatingModal && (
-        <WorkoutRatingModal
-          onSubmit={handleRatingSubmit}
-          onSkip={handleSkipRating}
-          isSubmitting={isSubmittingRating}
-          isFirstRating={isFirstRating}
-        />
-      )}
+      {/* Typed sets that were never logged: asked about before finishing */}
+      {unloggedSheet}
 
-      {/* Full-screen "Saving your workout" overlay. Rendered at the top
-          level (z-[60]) so it sits above the rating modal and any other
-          in-flight UI. Undismissable — the user cannot exit until the
-          save completes or errors out. */}
-      {showSavingOverlay && <SavingWorkoutOverlay label={savingLabel} />}
+      {ratingModal}
     </>
   )
 }

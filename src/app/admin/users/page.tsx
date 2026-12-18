@@ -35,7 +35,7 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-black">
+    <div className="min-h-screen">
       {/* Header - Industrial Minimal */}
       <header className="bg-black border-b border-zinc-800 px-6 py-4">
         <div className="flex items-center justify-between">

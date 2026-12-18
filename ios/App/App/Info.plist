@@ -69,9 +69,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>CMPD Fitness may use the camera to take progress photos showing your training results.</string>
+	<string>CMPD Fitness uses the camera to take progress photos of your training results, and photos of meals you want to log.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>CMPD Fitness may access your photo library to upload progress photos showing your training results.</string>
+	<string>CMPD Fitness accesses your photo library so you can upload progress photos of your training results, and photos of meals you want to log.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>CMPD Fitness may save progress photos to your photo library.</string>
 </dict>

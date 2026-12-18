@@ -1,7 +1,7 @@
 import { createClient } from '@/app/lib/supabase/server'
 import { getEffectiveOrgId } from '@/app/lib/org-context'
 import Link from 'next/link'
-import { Plus, Dumbbell, ChevronRight, AlertTriangle, Link2 } from 'lucide-react'
+import { Plus, Dumbbell, ChevronRight, AlertTriangle, Link2, Folder } from 'lucide-react'
 import ProgramCard from '@/components/ProgramCard'
 import Sidebar from '@/components/Sidebar'
 
@@ -76,15 +76,9 @@ export default async function AdminPrograms({ kind }: { kind?: string }) {
     { id: 'catalog', label: 'Rehab Catalog', count: catalogPrograms.length },
   ]
 
-  const getCategoryColor = (catId: string) => {
-    switch (catId) {
-      case 'strength': return 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400'
-      case 'cardio': return 'bg-red-400/10 border-red-400/30 text-red-400'
-      case 'hyrox': return 'bg-orange-400/10 border-orange-400/30 text-orange-400'
-      case 'hybrid': return 'bg-purple-400/10 border-purple-400/30 text-purple-400'
-      default: return 'bg-zinc-400/10 border-zinc-400/30 text-zinc-400'
-    }
-  }
+  // One accent, like the app: every category row is the same glass with a
+  // yellow mark, rather than a colour per category.
+  const categoryRowStyle = 'bg-white/[0.06] border-white/[0.08] text-yellow-400'
 
   return (
     <div className="min-h-screen bg-zinc-950">
@@ -183,7 +177,7 @@ export default async function AdminPrograms({ kind }: { kind?: string }) {
                 return (
                   <div key={category.id} className="space-y-4">
                     {/* Category Header */}
-                    <div className={`flex items-center gap-3 p-4 rounded-xl border ${getCategoryColor(category.id)}`}>
+                    <div className={`flex items-center gap-3 p-4 rounded-xl border ${categoryRowStyle}`}>
                       <span className="text-2xl">{category.icon}</span>
                       <div className="flex-1">
                         <h2 className="text-lg font-semibold">{category.label}</h2>
@@ -222,8 +216,8 @@ export default async function AdminPrograms({ kind }: { kind?: string }) {
               {/* Other/Uncategorized */}
               {groupedPrograms['other'].length > 0 && (
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-4 rounded-xl border bg-zinc-400/10 border-zinc-400/30 text-zinc-400">
-                    <span className="text-2xl">📁</span>
+                  <div className="flex items-center gap-3 p-4 rounded-xl border bg-white/[0.06] border-white/[0.08] text-zinc-400">
+                    <Folder className="w-6 h-6 text-yellow-400" />
                     <div className="flex-1">
                       <h2 className="text-lg font-semibold">Other</h2>
                       <p className="text-sm opacity-70">

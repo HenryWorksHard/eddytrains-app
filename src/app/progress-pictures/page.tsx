@@ -21,7 +21,7 @@ export default async function ProgressPicturesPage() {
     .order('created_at', { ascending: false })
 
   return (
-    <div className="min-h-screen bg-black pb-nav">
+    <div className="min-h-screen pb-nav">
       <ProgressPicturesClient initialImages={images || []} />
       <BottomNav />
     </div>

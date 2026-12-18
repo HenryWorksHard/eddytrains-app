@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { createClient } from '../lib/supabase/client'
 import BackButton from '../components/BackButton'
 import ProgressChart from '../components/ProgressChart'
+import { ChevronDown, Info } from 'lucide-react'
 
 interface OneRM {
   id?: string
@@ -28,16 +29,7 @@ const COMMON_LIFTS = [
   'Incline Bench Press'
 ]
 
-const LIFT_COLORS: Record<string, string> = {
-  'Squat': '#3b82f6',
-  'Bench Press': '#f59e0b',
-  'Deadlift': '#ef4444',
-  'Overhead Press': '#8b5cf6',
-  'Barbell Row': '#10b981',
-  'Front Squat': '#06b6d4',
-  'Romanian Deadlift': '#f97316',
-  'Incline Bench Press': '#eab308',
-}
+// Every chart uses the one accent (yellow), so there is no per-lift colour map.
 
 interface Props {
   initialOneRMs: OneRM[]
@@ -126,104 +118,97 @@ export default function OneRMClient({ initialOneRMs, progressData }: Props) {
     }
   }
 
+  const pillButton = 'h-9 px-4 rounded-full bg-white/10 text-white text-[14px] font-medium active:scale-95 transition-transform disabled:opacity-50'
+  const saveButton = 'h-9 px-4 rounded-full bg-yellow-400 text-black text-[14px] font-semibold active:scale-95 transition-transform disabled:opacity-50'
+
   return (
     <>
-      {/* Header */}
-      <header className="sticky top-0 bg-black/95 backdrop-blur-lg border-b border-zinc-800 z-40">
-        <div className="px-6 py-4">
-          <BackButton className="mb-2" />
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-xl font-bold text-white tracking-wide">1RM Tracking</h1>
-              <p className="text-zinc-500 text-sm mt-1">Your one-rep maxes</p>
-            </div>
-            {editing ? (
-              <div className="flex gap-2">
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="px-4 py-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
-                >
-                  {saving ? 'Saving...' : 'Save'}
-                </button>
-                <button
-                  onClick={() => setEditing(false)}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setEditing(true)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-              >
-                Edit
-              </button>
-            )}
+      {/* Header: round back button, then the title. No bar behind it. */}
+      <header className="px-4 pt-2">
+        <div className="h-10 flex items-center">
+          <BackButton />
+        </div>
+        <div className="px-1 pt-2 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">1RM tracking</h1>
+            <p className="text-zinc-400 text-[15px] mt-0.5">Your one-rep maxes</p>
           </div>
+          {editing ? (
+            <div className="flex gap-2 shrink-0">
+              <button
+                onClick={() => setEditing(false)}
+                className={pillButton}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className={saveButton}
+              >
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setEditing(true)}
+              className={`${pillButton} shrink-0`}
+            >
+              Edit
+            </button>
+          )}
         </div>
       </header>
 
-      <main className="px-6 py-6">
-        <p className="text-zinc-400 text-sm mb-6">
+      <main className="px-4 pt-5 pb-4">
+        <p className="text-zinc-400 text-[15px] px-1 mb-5">
           Track your one-rep maxes to auto-calculate weights when programs use percentage-based intensity.
         </p>
 
-        <div className="space-y-3">
+        <div className="rounded-3xl bg-white/[0.075] divide-y divide-white/10 overflow-hidden">
           {oneRMs.map((rm) => (
             <div
               key={rm.exercise_name}
-              className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
-                rm.weight_kg > 0 
-                  ? 'bg-zinc-900 border-zinc-800' 
-                  : 'bg-zinc-900/50 border-zinc-800/50'
-              }`}
+              className="flex items-center justify-between gap-3 px-5 min-h-[60px] py-3"
             >
-              <div>
-                <p className={`font-medium ${rm.weight_kg > 0 ? 'text-white' : 'text-zinc-500'}`}>
-                  {rm.exercise_name}
-                </p>
-              </div>
+              <p className={`min-w-0 text-[15px] font-medium break-words ${rm.weight_kg > 0 ? 'text-white' : 'text-zinc-500'}`}>
+                {rm.exercise_name}
+              </p>
               
               {editing ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <input
                     type="number"
+                    inputMode="decimal"
                     value={rm.weight_kg || ''}
                     onChange={(e) => updateValue(rm.exercise_name, parseFloat(e.target.value) || 0)}
                     placeholder="0"
-                    className="w-20 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white text-right font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                    aria-label={`${rm.exercise_name} 1RM in kg`}
+                    className="w-24 h-11 px-3 bg-white/10 rounded-2xl text-white text-right text-lg font-bold tabular-nums placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
                   />
-                  <span className="text-zinc-400">kg</span>
+                  <span className="text-zinc-400 text-[15px]">kg</span>
                 </div>
+              ) : rm.weight_kg > 0 ? (
+                <p className="text-xl font-bold text-white tabular-nums shrink-0">{rm.weight_kg} kg</p>
               ) : (
-                <p className={`text-xl font-bold ${rm.weight_kg > 0 ? 'text-yellow-400' : 'text-zinc-600'}`}>
-                  {rm.weight_kg > 0 ? `${rm.weight_kg} kg` : '—'}
-                </p>
+                <p className="text-[15px] text-zinc-500 shrink-0">Not set</p>
               )}
             </div>
           ))}
         </div>
 
-        {/* Progress Charts */}
+        {/* Progress charts */}
         {Object.keys(progressData).length > 0 && (
-          <div className="mt-6">
+          <div className="mt-8">
             <button
               onClick={() => setShowCharts(!showCharts)}
-              className="flex items-center justify-between w-full mb-3"
+              aria-expanded={showCharts}
+              className="flex items-center justify-between w-full px-1 mb-3"
             >
-              <h2 className="text-xs font-medium text-zinc-500 uppercase tracking-wider">
-                Progress Charts
+              <h2 className="text-[17px] font-semibold text-white">
+                Progress charts
               </h2>
-              <svg 
-                className={`w-4 h-4 text-zinc-500 transition-transform ${showCharts ? 'rotate-180' : ''}`}
-                fill="none" 
-                viewBox="0 0 24 24" 
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
+              <ChevronDown className={`w-5 h-5 text-zinc-500 transition-transform ${showCharts ? 'rotate-180' : ''}`} />
             </button>
             
             {showCharts && (
@@ -236,7 +221,6 @@ export default function OneRMClient({ initialOneRMs, progressData }: Props) {
                       key={lift}
                       data={progressData[lift]}
                       label={lift}
-                      color={LIFT_COLORS[lift] || '#facc15'}
                     />
                   ))
                 }
@@ -254,7 +238,7 @@ export default function OneRMClient({ initialOneRMs, progressData }: Props) {
                 }
                 
                 {Object.values(progressData).every(d => d.length < 2) && (
-                  <p className="text-zinc-500 text-xs text-center py-4">
+                  <p className="text-zinc-500 text-[13px] text-center py-4">
                     Complete more workouts to see your progress!
                   </p>
                 )}
@@ -263,17 +247,15 @@ export default function OneRMClient({ initialOneRMs, progressData }: Props) {
           </div>
         )}
 
-        {/* Info Card */}
-        <div className="mt-6 bg-zinc-900/50 border border-zinc-800 rounded-xl p-4">
+        {/* Info card */}
+        <div className="mt-8 rounded-3xl bg-white/[0.075] p-5">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 bg-yellow-400/10 rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
+            <span className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center flex-shrink-0 text-yellow-400">
+              <Info className="w-5 h-5" />
+            </span>
             <div>
-              <p className="text-white font-medium text-sm">How it works</p>
-              <p className="text-zinc-400 text-xs mt-1">
+              <p className="text-white font-semibold text-[15px]">How it works</p>
+              <p className="text-zinc-400 text-[13.5px] mt-1 leading-relaxed">
                 When your program says "75% intensity", we'll calculate the exact weight based on your 1RM. 
                 For example, 75% of a 100kg squat = 75kg.
               </p>

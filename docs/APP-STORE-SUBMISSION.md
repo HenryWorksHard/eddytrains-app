@@ -475,3 +475,36 @@ Apple's own notice: https://developer.apple.com/news/?id=einwn76m
   Supabase and a failed save is lost. The offline banner warns rather than
   promising a sync, which is honest, but an outbox is the real fix.
 - **PR #36 (universal links)** is stale and conflicting. Rebase it for 1.1.
+
+### AI meal estimates (built 2026-12-10, held until 1.0 is approved)
+
+Clients with nutrition access can photograph a meal, add a note, get a Claude
+estimate (Claude Opus 5.5) of calories and macros, correct it, and log it
+against their plan. Logged meals can be saved and re-logged in one tap. Only
+the meal name and numbers are stored; the photo and note go to Anthropic for
+that one request and are dropped.
+
+Why it is held: the iOS app loads the live site, so merging this puts it in
+front of a reviewer mid-review without the disclosures below. Ship it in this
+order, after 1.0 is approved:
+
+1. Done 2026-12-10: `supabase/migrations/20261210_ai_meal_log.sql` is
+   applied to production (three new tables, RLS on with no policies, one
+   nullable column on `profiles`). Nothing reads it until the merge.
+2. Done 2026-12-10: `ANTHROPIC_API_KEY` is set in Vercel for Production and
+   for the `feat/ai-meal-log` preview only. What is left is the merge. The
+   privacy policy update ships in the same deploy.
+3. App Store Connect, App Privacy: Photos (User Content) and Health & Fitness
+   are already declared, which covers meal photos and meal logs, so no new
+   data type should be needed. Re-open the questionnaire anyway and confirm
+   both still read App Functionality, linked, not tracking. Data a provider
+   processes on your behalf counts as collected, which it already is.
+4. Next native build: the camera and photo library purpose strings in
+   `Info.plist` already mention meal photos. Ship them with 1.1, and say in
+   the review notes: "Nutrition > Add a meal sends the photo to Anthropic's
+   Claude to estimate calories, after an in-app permission screen
+   (Guideline 5.1.2(i))."
+
+Guideline 5.1.2(i) requires explicit permission before personal data goes to a
+third-party AI. The app asks once (`profiles.ai_meal_consent_at`), the analyze
+route refuses without it, and the client can turn it off under My meals.

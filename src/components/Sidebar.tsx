@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
 import { signOutAndClear } from '@/app/lib/auth-helpers'
-import { useTheme } from './ThemeProvider'
 import {
   LayoutDashboard,
   Users,
@@ -13,11 +12,8 @@ import {
   Calendar,
   Settings,
   LogOut,
-  ChevronRight,
   Apple,
   Bell,
-  Sun,
-  Moon,
   CreditCard,
   Building2,
   Shield,
@@ -136,8 +132,6 @@ export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const supabase = createClient()
-  const { theme, toggleTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   // roleLoaded gates rendering of role-dependent UI so we don't flash the
   // default "trainer" view to a super admin before /api/me resolves.
@@ -158,8 +152,6 @@ export default function Sidebar() {
   const [selectedTier, setSelectedTier] = useState<string>('')
 
   useEffect(() => {
-    setMounted(true)
-
     // Single source of truth: /api/me returns role, effective org, and impersonation state.
     async function loadMe() {
       try {
@@ -260,8 +252,10 @@ export default function Sidebar() {
     // the impersonation cookie would let the next super-admin who signs
     // in on this browser inherit the current impersonation.
     await signOutAndClear(supabase)
-    router.push('/login')
-    router.refresh()
+    // A full page load, not router.push: the in-memory SWR cache would
+    // otherwise survive, and the next person to sign in on this phone would
+    // briefly see this account's Home, meals and workout.
+    window.location.replace('/login')
   }
 
   const handleBackToPlatform = async () => {
@@ -285,7 +279,7 @@ export default function Sidebar() {
       {isImpersonating && (
         <button
           onClick={handleBackToPlatform}
-          className="flex items-center gap-2 px-4 py-3 bg-yellow-400/10 text-yellow-400 hover:bg-yellow-400/20 transition-colors border-b border-zinc-800"
+          className="flex items-center gap-2 mx-4 mt-4 px-4 py-3 rounded-full bg-yellow-400/15 text-yellow-400 hover:bg-yellow-400/25 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span className="text-sm font-medium">Back to Platform</span>
@@ -293,7 +287,7 @@ export default function Sidebar() {
       )}
       
       {/* Logo — hidden until /api/me resolves to avoid flashing wrong brand/role */}
-      <div className="p-6 border-b border-zinc-800">
+      <div className="p-6 border-b border-white/[0.06]">
         {roleLoaded ? (
           <Link href={userRole === 'super_admin' && !isImpersonating ? "/platform" : "/dashboard"} className="flex items-center gap-3">
             {userRole === 'super_admin' && !isImpersonating ? (
@@ -332,32 +326,31 @@ export default function Sidebar() {
                 <Link
                   key={item.name}
                   href={item.href}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                  className={`flex items-center gap-3 px-4 py-3 rounded-full transition-colors ${
                     isActive
-                      ? 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/20'
-                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+                      ? 'bg-yellow-400/15 text-yellow-400'
+                      : 'text-zinc-400 hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
                   <item.icon className="w-5 h-5" />
                   <span className="font-medium">{item.name}</span>
-                  {isActive && <ChevronRight className="w-4 h-4 ml-auto" />}
                 </Link>
               )
             })
           : Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-3 rounded-xl">
-                <div className="w-5 h-5 bg-zinc-800 rounded animate-pulse" />
-                <div className="w-20 h-3 bg-zinc-800 rounded animate-pulse" />
+              <div key={i} className="flex items-center gap-3 px-4 py-3 rounded-full">
+                <div className="w-5 h-5 bg-white/10 rounded-full animate-pulse" />
+                <div className="w-20 h-3 bg-white/10 rounded-full animate-pulse" />
               </div>
             ))}
       </nav>
 
       {/* Upgrade Banner for Solo Trainers on Trial */}
       {isTrialing && isSoloTrainer && !isImpersonating && (
-        <div className="p-4 border-t border-zinc-800">
+        <div className="p-4 border-t border-white/[0.06]">
           <Link
             href="/billing"
-            className="block p-3 bg-gradient-to-r from-yellow-400/20 to-yellow-500/10 border border-yellow-400/30 rounded-xl hover:border-yellow-400/50 transition-all"
+            className="block p-4 bg-yellow-400/10 rounded-3xl hover:bg-yellow-400/15 transition-colors"
           >
             <div className="flex items-center gap-2 mb-1">
               <CreditCard className="w-4 h-4 text-yellow-400" />
@@ -375,28 +368,10 @@ export default function Sidebar() {
       )}
 
       {/* Theme Toggle & Sign Out */}
-      <div className="p-4 border-t border-zinc-800 space-y-2">
-        {mounted && (
-          <button
-            onClick={toggleTheme}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-400 hover:bg-zinc-800 hover:text-white transition-all"
-          >
-            {theme === 'dark' ? (
-              <>
-                <Sun className="w-5 h-5" />
-                <span className="font-medium">Light Mode</span>
-              </>
-            ) : (
-              <>
-                <Moon className="w-5 h-5" />
-                <span className="font-medium">Dark Mode</span>
-              </>
-            )}
-          </button>
-        )}
+      <div className="p-4 border-t border-white/[0.06] space-y-1">
         <button
           onClick={handleSignOut}
-          className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-zinc-400 hover:bg-red-500/10 hover:text-red-400 transition-all"
+          className="w-full flex items-center gap-3 px-4 py-3 rounded-full text-zinc-400 hover:bg-red-500/10 hover:text-red-400 transition-colors"
         >
           <LogOut className="w-5 h-5" />
           <span className="font-medium">Sign Out</span>
@@ -412,7 +387,7 @@ export default function Sidebar() {
           safe-area-inset-top. Background is pure black so it blends with
           the page while staying tappable. */}
       <header
-        className="lg:hidden fixed top-0 left-0 right-0 bg-black z-50"
+        className="portal-nav lg:hidden fixed top-0 left-0 right-0 bg-black/60 backdrop-blur-xl border-b border-white/[0.06] z-50"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <div className="h-12 flex items-center justify-between px-3">
@@ -457,7 +432,7 @@ export default function Sidebar() {
 
       {/* Mobile Slide-out Menu */}
       <aside
-        className={`lg:hidden fixed top-0 left-0 h-full w-72 bg-zinc-900 border-r border-zinc-800 flex flex-col z-50 transform transition-transform duration-300 ease-out ${
+        className={`portal-nav lg:hidden fixed top-0 left-0 h-full w-72 bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl border-r border-white/[0.08] flex flex-col z-50 transform transition-transform duration-300 ease-out ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
@@ -476,7 +451,8 @@ export default function Sidebar() {
       </aside>
 
       {/* Desktop Sidebar - Hidden on mobile */}
-      <aside className="hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-zinc-900 border-r border-zinc-800 flex-col z-40">
+      {/* .portal-nav also switches on the portal's Aurora styles in globals.css */}
+      <aside className="portal-nav hidden lg:flex fixed left-0 top-0 h-screen w-64 bg-[rgba(16,16,16,0.55)] backdrop-blur-2xl border-r border-white/[0.06] flex-col z-40">
         <SidebarContent />
       </aside>
 

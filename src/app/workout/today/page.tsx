@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '../../lib/supabase/client'
 import BottomNav from '../../components/BottomNav'
+import CmpdLoader from '@/components/CmpdLoader'
 import { entitlementOrFilter } from '@/app/lib/entitlements'
+import { formatDateToString, parseLocalDate } from '@/app/lib/dateUtils'
 
 export default function TodayWorkoutPage() {
   const router = useRouter()
@@ -21,17 +23,23 @@ export default function TodayWorkoutPage() {
         return
       }
 
-      const todayDayOfWeek = new Date().getDay()
-      const today = new Date().toISOString().split('T')[0]
+      const now = new Date()
+      const todayDayOfWeek = now.getDay()
+      // The phone's own date, not UTC: in Australia the UTC date is still
+      // yesterday until mid-morning.
+      const today = formatDateToString(now)
+      const todayLocal = parseLocalDate(today)
 
       const { data: clientPrograms } = await supabase
         .from('client_programs')
         .select(`
           id,
+          start_date,
           programs (
             program_workouts (
               id,
               day_of_week,
+              week_number,
               parent_workout_id
             )
           )
@@ -45,12 +53,34 @@ export default function TodayWorkoutPage() {
       if (clientPrograms) {
         for (const cp of clientPrograms) {
           const program = (Array.isArray(cp.programs) ? cp.programs[0] : cp.programs) as {
-            program_workouts?: { id: string; day_of_week: number | null; parent_workout_id: string | null }[]
+            program_workouts?: {
+              id: string
+              day_of_week: number | null
+              week_number: number | null
+              parent_workout_id: string | null
+            }[]
           } | null
 
           if (program?.program_workouts) {
+            // This program's current week, worked out the same way as
+            // /api/dashboard (from its own start date, capped at its last
+            // week). Without it a multi-week program served week 1's workout
+            // for today's weekday whatever week the client was in.
+            const maxWeek = Math.max(1, ...program.program_workouts.map((w) => w.week_number || 1))
+            let week = 1
+            const startStr = (cp as { start_date?: string | null }).start_date
+            if (startStr) {
+              const start = parseLocalDate(startStr)
+              if (todayLocal >= start) {
+                // Round: across a daylight-saving change a local-midnight gap is an
+                // hour short or long, and flooring put the program's start weekday
+                // in the previous week.
+                const days = Math.round((todayLocal.getTime() - start.getTime()) / 86_400_000)
+                week = Math.min(Math.floor(days / 7) + 1, maxWeek)
+              }
+            }
             const workout = program.program_workouts.find(
-              w => w.day_of_week === todayDayOfWeek && !w.parent_workout_id
+              w => w.day_of_week === todayDayOfWeek && !w.parent_workout_id && (w.week_number || 1) === week
             )
             if (workout) {
               router.replace(`/workout/${workout.id}?clientProgramId=${cp.id}`)
@@ -64,49 +94,20 @@ export default function TodayWorkoutPage() {
       router.replace('/dashboard')
     }
 
-    findTodayWorkout()
+    // A failed lookup (no signal, expired session) goes Home rather than
+    // leaving the loader up with no way out.
+    findTodayWorkout().catch((e) => {
+      console.error('[workout/today] lookup failed', e)
+      router.replace('/dashboard')
+    })
   }, [router])
 
-  // Show loading skeleton immediately
+  // While today's workout is looked up, show the CMPD loader like every
+  // other longer load. Most taps skip this page: the tab bar links straight
+  // to today's session once Home has loaded it.
   return (
-    <div className="min-h-screen bg-black pb-nav">
-      <header className="bg-black border-b border-zinc-800 animate-pulse">
-        <div className="px-6 py-4">
-          <div className="w-20 h-8 bg-zinc-800 rounded-lg"></div>
-        </div>
-        <div className="px-6 pb-6">
-          <div className="flex items-start gap-4">
-            <div className="w-16 h-16 bg-zinc-800 rounded-2xl"></div>
-            <div className="flex-1">
-              <div className="h-7 bg-zinc-800 rounded w-48 mb-2"></div>
-              <div className="h-4 bg-zinc-800/60 rounded w-32 mb-2"></div>
-              <div className="h-4 bg-zinc-800/40 rounded w-24"></div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className="px-6 py-6 animate-pulse">
-        <div className="space-y-4">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 bg-zinc-800 rounded-xl"></div>
-                <div className="flex-1">
-                  <div className="h-5 bg-zinc-800 rounded w-40 mb-2"></div>
-                  <div className="h-4 bg-zinc-800/60 rounded w-28 mb-3"></div>
-                  <div className="flex gap-4">
-                    <div className="h-8 bg-zinc-800/40 rounded w-16"></div>
-                    <div className="h-8 bg-zinc-800/40 rounded w-20"></div>
-                    <div className="h-8 bg-zinc-800/40 rounded w-16"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
-
+    <div className="min-h-screen pb-nav">
+      <CmpdLoader />
       <BottomNav />
     </div>
   )

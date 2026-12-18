@@ -3,9 +3,12 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Calendar, Check, Dumbbell, ArrowLeft, Pencil } from 'lucide-react'
+import { mutate } from 'swr'
+import { ChevronLeft, ChevronRight, Calendar, Check, CircleCheck, Moon, Pencil } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 import ExerciseLogger from './ExerciseLogger'
+import FloatingMenu from '../components/FloatingMenu'
+import BottomNav from '../components/BottomNav'
 
 interface ExerciseSet {
   setNumber: number
@@ -35,6 +38,8 @@ interface WorkoutSchedule {
 
 interface LogClientProps {
   scheduleByDay: Record<number, WorkoutSchedule[]>
+  // 'screen-in' when the log arrived after a loading state (useFadeInOnLoad).
+  fadeIn?: string
 }
 
 // Format date as YYYY-MM-DD
@@ -70,7 +75,7 @@ function getDayName(date: Date): string {
   return date.toLocaleDateString(undefined, { weekday: 'long' })
 }
 
-export default function LogClient({ scheduleByDay }: LogClientProps) {
+export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -100,6 +105,40 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   const [loadingHistory, setLoadingHistory] = useState(false)
   // Track which exercises have all sets logged: { workoutId: { exerciseId: true/false } }
   const [exerciseCompletionStatus, setExerciseCompletionStatus] = useState<Record<string, Record<string, boolean>>>({})
+  // The one set open for editing on the whole page, if any.
+  const [editingSet, setEditingSet] = useState<{ workoutId: string; exerciseId: string; setNumber: number } | null>(null)
+  // Saves the open set's typed values; set by the ExerciseLogger that has it.
+  const flushOpenSet = useRef<(() => Promise<void>) | null>(null)
+  const flushEdits = async () => {
+    const flush = flushOpenSet.current
+    if (flush) await flush()
+  }
+
+  // Each exercise row reports "all sets logged" from an effect that reruns
+  // whenever this callback changes. It used to be an inline function, new on
+  // every render, and each report stored a fresh object, so every render
+  // re-ran every row's effect and rendered the page again. One stable
+  // handler per workout, and an unchanged value keeps the same state.
+  const allSetsLoggedHandlers = useRef(new Map<string, (exerciseId: string, allLogged: boolean) => void>())
+  const allSetsLoggedHandlerFor = useCallback((workoutId: string) => {
+    let handler = allSetsLoggedHandlers.current.get(workoutId)
+    if (!handler) {
+      handler = (exerciseId: string, allLogged: boolean) => {
+        setExerciseCompletionStatus(prev => {
+          if (prev[workoutId]?.[exerciseId] === allLogged) return prev
+          return {
+            ...prev,
+            [workoutId]: {
+              ...prev[workoutId],
+              [exerciseId]: allLogged
+            }
+          }
+        })
+      }
+      allSetsLoggedHandlers.current.set(workoutId, handler)
+    }
+    return handler
+  }, [])
   
   // Check if selected date is today
   const isToday = formatDate(selectedDate) === formatDate(new Date())
@@ -345,13 +384,16 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   }
 
   // Navigation - update URL when date changes
-  const navigateToDate = (date: Date) => {
+  const navigateToDate = async (date: Date) => {
+    // Save a set that's open with typed values to the date it was typed on.
+    await flushEdits()
     setSelectedDate(date)
     setWorkoutsWithChanges({}) // Reset changes when navigating to new date
     setWorkoutLogIds({}) // Reset log IDs to force fresh fetch
     setCompletedWorkouts({}) // Reset completions
     setHistoricalWorkouts(null) // Reset historical data to trigger fresh load
     setPreviousLogs({}) // Reset previous logs
+    setEditingSet(null) // Close any set being edited
     const dateStr = formatDate(date)
     router.replace(`/log?date=${dateStr}`, { scroll: false })
   }
@@ -395,6 +437,7 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
   // Complete workout
   const completeWorkout = async (workoutId: string, clientProgramId: string) => {
     setSaving(true)
+    await flushEdits()
     const user = await getVerifiedUser(supabase)
     if (!user) {
       setSaving(false)
@@ -416,6 +459,10 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
         })
 
       setCompletedWorkouts(prev => ({ ...prev, [workoutId]: true }))
+      // Home and the Workout tab (loaded ahead) still show it as not done:
+      // drop them, the same as finishing from the workout screen.
+      mutate((key) => typeof key === 'string' && (key.startsWith('/api/dashboard') || key.startsWith('/api/adherence')))
+      router.refresh()
     } catch (err) {
       console.error('Failed to complete workout:', err)
     }
@@ -481,75 +528,64 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
     return newLog.id
   }, [workoutLogIds])
 
-  // Category colors
-  const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'strength': return 'bg-blue-500'
-      case 'cardio': return 'bg-green-500'
-      case 'hyrox': return 'bg-orange-500'
-      case 'hybrid': return 'bg-purple-500'
-      default: return 'bg-yellow-500'
-    }
-  }
-
   return (
     <div 
       ref={containerRef}
-      className="min-h-screen bg-black"
+      className="min-h-screen pb-nav"
     >
-      {/* Header with date navigation */}
-      <header className="sticky top-0 bg-black/95 backdrop-blur-lg border-b border-zinc-800 z-40">
-        {/* Back button row */}
-        <div className="flex items-center px-4 pt-3 pb-1">
-          <button 
-            onClick={() => router.back()}
-            className="flex items-center gap-1 text-zinc-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-            <span className="text-sm">Back</span>
-          </button>
-        </div>
+      {/* A main section, so the menu button floats top-left (like Home)
+          and the tab bar shows. Then the day with round prev/next buttons.
+          No bar behind it. */}
+      <FloatingMenu />
+      <header className={`px-4 pt-2 ${fadeIn ?? ''}`}>
+        <div className="h-10" />
         
         {/* Date navigation */}
-        <div className="flex items-center justify-between px-4 py-2">
+        <div className="px-1 pt-2 flex items-center justify-between gap-3">
           <button 
-            onClick={goToPreviousDay}
-            className="p-2 text-zinc-400 hover:text-white transition-colors"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-          
-          <button 
+            type="button"
             onClick={() => setShowDatePicker(true)}
-            className="flex flex-col items-center"
+            className="min-w-0 text-left"
+            aria-label="Pick a date"
           >
-            <span className="text-lg font-bold text-white">{formatDisplayDate(selectedDate)}</span>
-            <span className="text-xs text-zinc-500">{getDayName(selectedDate)}</span>
+            <span className="block text-[15px] text-zinc-400">{getDayName(selectedDate)}</span>
+            <span className="block text-[26px] font-bold tracking-tight text-white leading-tight truncate">{formatDisplayDate(selectedDate)}</span>
           </button>
           
-          <button 
-            onClick={goToNextDay}
-            className="p-2 text-zinc-400 hover:text-white transition-colors"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
+          <div className="flex gap-2 shrink-0">
+            <button 
+              type="button"
+              onClick={goToPreviousDay}
+              aria-label="Previous day"
+              className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-300 flex items-center justify-center active:scale-95 transition-transform"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button 
+              type="button"
+              onClick={goToNextDay}
+              aria-label="Next day"
+              className="w-[38px] h-[38px] rounded-full bg-white/10 text-zinc-300 flex items-center justify-center active:scale-95 transition-transform"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
         </div>
         
         {/* Quick jump to today */}
         {formatDate(selectedDate) !== formatDate(new Date()) && (
-          <div className="px-4 pb-2">
-            <button
-              onClick={goToToday}
-              className="w-full py-2 text-sm text-yellow-400 hover:text-yellow-300 transition-colors"
-            >
-              Jump to Today
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={goToToday}
+            className="mt-1 h-9 px-1 text-sm font-medium text-yellow-400"
+          >
+            Jump to today
+          </button>
         )}
       </header>
 
       {/* Content */}
-      <main className="px-4 py-4 pb-nav">
+      <main className={`px-4 pt-5 pb-nav ${fadeIn ?? ''}`}>
         {loadingHistory ? (
           // Loading historical data
           <div className="flex flex-col items-center justify-center py-16">
@@ -558,57 +594,47 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
           </div>
         ) : workouts.length === 0 ? (
           // No workouts - either rest day (today) or no logged workout (past)
-          <div className="flex flex-col items-center justify-center py-16">
-            <div className="w-20 h-20 bg-zinc-800 rounded-full flex items-center justify-center mb-4">
-              <span className="text-4xl">{isToday ? '😴' : '📭'}</span>
+          <div className="rounded-3xl bg-white/[0.075] p-7 flex flex-col items-center text-center">
+            <div className="w-14 h-14 bg-white/10 rounded-full flex items-center justify-center mb-4 text-zinc-400">
+              {isToday ? <Moon className="w-7 h-7" /> : <Calendar className="w-7 h-7" />}
             </div>
-            <h2 className="text-xl font-bold text-white mb-2">
-              {isToday ? 'Rest Day' : 'No Workout Logged'}
+            <h2 className="text-[17px] font-semibold text-white mb-1">
+              {isToday ? 'Rest day' : 'No workout logged'}
             </h2>
-            <p className="text-zinc-500 text-center">
+            <p className="text-zinc-400 text-[15px]">
               {isToday 
                 ? `No workout scheduled for ${getDayName(selectedDate)}`
                 : `No workout was logged on ${getDayName(selectedDate)}`
               }
             </p>
-            <p className="text-zinc-600 text-sm mt-4">Swipe to view other days</p>
+            <p className="text-zinc-500 text-sm mt-4">Swipe to view other days</p>
           </div>
         ) : (
           // Workouts for the day
-          <div className="space-y-6">
+          <div className="space-y-8">
             {workouts.map((workout) => {
               const isCompleted = completedWorkouts[workout.workoutId]
               
               return (
-                <div 
-                  key={workout.workoutId}
-                  className={`bg-zinc-900 border rounded-2xl overflow-hidden ${
-                    isCompleted ? 'border-green-500/30' : 'border-zinc-800'
-                  }`}
-                >
+                <section key={workout.workoutId} className="space-y-2">
                   {/* Workout header */}
-                  <div className={`p-4 border-b ${isCompleted ? 'border-green-500/20 bg-green-500/5' : 'border-zinc-800'}`}>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-3 h-3 rounded-full ${getCategoryColor(workout.programCategory)}`} />
-                        <div>
-                          <h3 className={`font-bold ${isCompleted ? 'text-green-400' : 'text-white'}`}>
-                            {workout.workoutName}
-                          </h3>
-                          <p className="text-zinc-500 text-sm">{workout.programName}</p>
-                        </div>
-                      </div>
-                      {isCompleted && (
-                        <div className="flex items-center gap-1 text-green-400">
-                          <Check className="w-5 h-5" />
-                          <span className="text-sm font-medium">Done</span>
-                        </div>
-                      )}
+                  <div className="rounded-3xl bg-white/[0.075] px-5 py-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-[17px] font-semibold text-white leading-snug break-words">
+                        {workout.workoutName}
+                      </h3>
+                      <p className="text-zinc-500 text-[13.5px] mt-0.5">{workout.programName}</p>
                     </div>
+                    {isCompleted && (
+                      <div className="flex items-center gap-1.5 text-yellow-400 shrink-0">
+                        <CircleCheck className="w-5 h-5" />
+                        <span className="text-[14px] font-medium">Done</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Exercises */}
-                  <div className="p-4 space-y-3">
+                  <div className="space-y-2">
                     {workout.exercises.map((exercise, idx) => (
                       <ExerciseLogger
                         key={exercise.id}
@@ -619,36 +645,40 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
                         getOrCreateWorkoutLog={getOrCreateWorkoutLog}
                         existingLogId={workoutLogIds[workout.workoutId]}
                         onDataChange={() => setWorkoutsWithChanges(prev => ({ ...prev, [workout.workoutId]: true }))}
-                        onAllSetsLogged={(exerciseId, allLogged) => {
-                          setExerciseCompletionStatus(prev => ({
-                            ...prev,
-                            [workout.workoutId]: {
-                              ...prev[workout.workoutId],
-                              [exerciseId]: allLogged
-                            }
-                          }))
-                        }}
+                        onAllSetsLogged={allSetsLoggedHandlerFor(workout.workoutId)}
                         previousLogs={previousLogs[workout.workoutId]?.[exercise.id] || []}
+                        editingSetNumber={
+                          editingSet && editingSet.workoutId === workout.workoutId && editingSet.exerciseId === exercise.id
+                            ? editingSet.setNumber
+                            : null
+                        }
+                        registerFlush={(flush) => {
+                          if (flush) flushOpenSet.current = flush
+                          else if (editingSet?.exerciseId === exercise.id) flushOpenSet.current = null
+                        }}
+                        onEditSet={(setNumber) =>
+                          setEditingSet(setNumber === null ? null : { workoutId: workout.workoutId, exerciseId: exercise.id, setNumber })
+                        }
                       />
                     ))}
                   </div>
 
                   {/* Complete/Edit button */}
                   {!isCompleted && workout.exercises.length > 0 && (
-                    <div className="p-4 border-t border-zinc-800">
+                    <div className="pt-3">
                       {isToday ? (
                         // Today: Complete Workout button
                         <button
                           onClick={() => completeWorkout(workout.workoutId, workout.clientProgramId)}
                           disabled={saving}
-                          className="w-full py-3 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
+                          className="w-full h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
                         >
                           {saving ? (
                             <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
                           ) : (
                             <>
-                              <Check className="w-5 h-5" />
-                              Complete Workout
+                              <Check className="w-5 h-5" strokeWidth={2.6} />
+                              Complete workout
                             </>
                           )}
                         </button>
@@ -660,19 +690,19 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
                             setWorkoutsWithChanges(prev => ({ ...prev, [workout.workoutId]: false }))
                           }}
                           disabled={!workoutsWithChanges[workout.workoutId]}
-                          className={`w-full py-3 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 ${
+                          className={`w-full h-14 rounded-full font-semibold text-[17px] inline-flex items-center justify-center gap-2 transition-transform ${
                             workoutsWithChanges[workout.workoutId]
-                              ? 'bg-yellow-400 hover:bg-yellow-500 text-black'
-                              : 'bg-zinc-700 text-zinc-400 cursor-not-allowed'
+                              ? 'bg-yellow-400 text-black active:scale-[0.98]'
+                              : 'bg-white/10 text-zinc-400 cursor-not-allowed'
                           }`}
                         >
                           <Pencil className="w-5 h-5" />
-                          {workoutsWithChanges[workout.workoutId] ? 'Save Changes' : 'Edit Workout'}
+                          {workoutsWithChanges[workout.workoutId] ? 'Save changes' : 'Edit workout'}
                         </button>
                       )}
                     </div>
                   )}
-                </div>
+                </section>
               )
             })}
           </div>
@@ -682,14 +712,17 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
       {/* Date Picker Modal */}
       {showDatePicker && (
         <div 
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center"
           onClick={() => setShowDatePicker(false)}
         >
           <div 
-            className="bg-zinc-900 border border-zinc-700 rounded-2xl p-4 w-full max-w-sm"
+            className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
             onClick={e => e.stopPropagation()}
           >
-            <h3 className="text-lg font-bold text-white mb-4 text-center">Select Date</h3>
+            <div className="flex justify-center pb-3">
+              <div className="w-10 h-1 bg-white/20 rounded-full" />
+            </div>
+            <h3 className="text-[17px] font-semibold text-white mb-4">Select date</h3>
             <input
               type="date"
               value={formatDate(selectedDate)}
@@ -697,21 +730,22 @@ export default function LogClient({ scheduleByDay }: LogClientProps) {
                 navigateToDate(new Date(e.target.value + 'T12:00:00'))
                 setShowDatePicker(false)
               }}
-              className="w-full p-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white text-center text-lg [color-scheme:dark]"
+              className="w-full h-12 px-4 bg-white/10 rounded-2xl text-white text-center text-base [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400"
             />
             <button
               onClick={() => {
                 goToToday()
                 setShowDatePicker(false)
               }}
-              className="w-full mt-3 py-3 bg-yellow-400 text-black font-bold rounded-xl"
+              className="w-full mt-3 h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] active:scale-[0.98] transition-transform"
             >
-              Go to Today
+              Go to today
             </button>
           </div>
         </div>
       )}
 
+      <BottomNav />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react'
 
 interface ProgramWorkout {
   id: string
@@ -39,7 +39,7 @@ interface ProgramsClientProps {
 }
 
 const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const dayAbbrev = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const dayAbbrev = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
 export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: ProgramsClientProps) {
   const [expandedPrograms, setExpandedPrograms] = useState<Set<string>>(new Set())
@@ -76,60 +76,59 @@ export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: P
 
   return (
     <div className="space-y-4">
-      {clientPrograms.map((cp, idx) => {
+      {clientPrograms.map((cp) => {
         const prog = cp.program
         const cpProgress = getProgress(cp)
         const cpWorkouts = programWorkoutsMap[cp.program_id] || []
         const isExpanded = expandedPrograms.has(cp.id)
         
         return (
-          <div key={cp.id} className="space-y-2">
-            {/* Program Card - Clickable */}
+          <div key={cp.id} className="space-y-3">
+            {/* Program card, tap to show its workouts */}
             <button
               onClick={() => toggleProgram(cp.id)}
-              className={`w-full text-left bg-zinc-900 border ${idx === 0 ? 'border-yellow-400/30' : 'border-zinc-800'} hover:border-yellow-400/50 rounded-2xl p-5 transition-all`}
+              aria-expanded={isExpanded}
+              className="w-full text-left rounded-3xl bg-white/[0.075] p-5 active:scale-[0.99] transition-transform"
             >
               <div className="flex items-start gap-4">
-                <div className="w-14 h-14 bg-yellow-400/10 rounded-xl flex items-center justify-center text-2xl shrink-0">
+                <div className="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center text-lg font-bold text-yellow-400 shrink-0">
                   {prog?.category?.charAt(0).toUpperCase() || 'P'}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="px-2 py-0.5 bg-yellow-400 text-black text-xs font-bold rounded">
-                      ACTIVE
-                    </span>
+                  <div className="flex items-center gap-2 mb-0.5 text-[13px]">
+                    <span className="font-semibold text-yellow-400">Active</span>
                     {cpProgress && (
-                      <span className="text-zinc-500 text-xs">
+                      <span className="text-zinc-500 tabular-nums">
                         Week {cpProgress.week}/{cpProgress.totalWeeks}
                       </span>
                     )}
                   </div>
-                  <h3 className="font-semibold text-white text-lg">{prog?.name || 'Program'}</h3>
+                  <h3 className="font-semibold text-white text-[17px] leading-snug break-words">{prog?.name || 'Program'}</h3>
                   {cp.phase_name && (
-                    <p className="text-yellow-400/80 text-sm">{cp.phase_name}</p>
+                    <p className="text-zinc-400 text-sm mt-0.5">{cp.phase_name}</p>
                   )}
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="text-zinc-500 text-sm">{cpWorkouts.length} workouts</span>
+                    <span className="text-zinc-500 text-[13px]">{cpWorkouts.length} workouts</span>
                     {prog?.category && (
-                      <span className="px-2 py-0.5 bg-zinc-800 text-zinc-400 text-xs rounded capitalize">
+                      <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-white/10 text-zinc-300 text-[12.5px] capitalize">
                         {prog.category}
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="shrink-0 mt-2">
+                <div className="shrink-0 mt-1">
                   {isExpanded ? (
-                    <ChevronUp className="w-5 h-5 text-yellow-400" />
+                    <ChevronUp className="w-5 h-5 text-zinc-400" />
                   ) : (
                     <ChevronDown className="w-5 h-5 text-zinc-500" />
                   )}
                 </div>
               </div>
               
-              {/* Progress Bar */}
+              {/* Progress bar */}
               {cpProgress && (
                 <div className="mt-4">
-                  <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                  <div className="h-[5px] bg-white/10 rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-yellow-400 rounded-full transition-all duration-500"
                       style={{ width: `${cpProgress.percentage}%` }}
@@ -173,56 +172,48 @@ export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: P
               })
 
               return (
-                <div className="space-y-4 animate-fade-in">
+                <div className="space-y-5 pt-1 animate-fade-in">
                   {groupedByDay.map((group) => (
                     <div key={group.dayName} className="space-y-2">
-                      {/* Day Header */}
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                          group.day !== null ? 'bg-yellow-400/20' : 'bg-zinc-700'
-                        }`}>
-                          <span className={`font-bold text-sm ${
+                      {/* Day header */}
+                      <div className="flex items-center gap-3 px-1">
+                        <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                          <span className={`font-semibold text-[13px] ${
                             group.day !== null ? 'text-yellow-400' : 'text-zinc-400'
                           }`}>
                             {group.day !== null ? dayAbbrev[group.day] : '?'}
                           </span>
                         </div>
                         <div>
-                          <p className="text-white font-medium">{group.dayName}</p>
-                          <p className="text-zinc-500 text-xs">{group.workouts.length} workout{group.workouts.length !== 1 ? 's' : ''}</p>
+                          <p className="text-white font-semibold text-[15px]">{group.dayName}</p>
+                          <p className="text-zinc-500 text-[13px]">{group.workouts.length} workout{group.workouts.length !== 1 ? 's' : ''}</p>
                         </div>
                       </div>
 
                       {/* Workouts for this day */}
-                      <div className="space-y-2 pl-4 border-l-2 border-yellow-400/30">
+                      <div className="space-y-2">
                         {group.workouts.map((workout) => (
-                          <div key={workout.id} className="space-y-1">
-                            {/* Main Workout */}
+                          <div key={workout.id} className="space-y-2">
+                            {/* Main workout */}
                             <Link
                               href={`/workout/${workout.id}?clientProgramId=${cp.id}`}
-                              className="block bg-theme-card border border-zinc-800 hover:border-yellow-400/50 rounded-xl p-4 transition-colors touch-feedback"
+                              className="flex items-center gap-3 rounded-2xl bg-white/[0.075] px-4 py-3.5 active:scale-[0.99] transition-transform touch-feedback"
                             >
-                              <div className="flex items-center gap-3">
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-theme-primary font-medium">{workout.name}</p>
-                                </div>
-                                <span className="text-yellow-400">→</span>
-                              </div>
+                              <p className="flex-1 min-w-0 text-white text-[15px] font-medium break-words">{workout.name}</p>
+                              <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
                             </Link>
                             
-                            {/* Finisher Sub-workout (nested) */}
+                            {/* Finisher sub-workout (nested) */}
                             {workout.finisher && (
                               <Link
                                 href={`/workout/${workout.finisher.id}?clientProgramId=${cp.id}`}
-                                className="block ml-4 bg-theme-surface border border-zinc-700 hover:border-orange-400/50 rounded-lg p-3 transition-colors touch-feedback"
+                                className="ml-4 flex items-center gap-3 rounded-2xl bg-white/[0.075] px-4 py-3 active:scale-[0.99] transition-transform touch-feedback"
                               >
-                                <div className="flex items-center gap-2">
-                                  <div className="w-6 h-6 rounded bg-orange-500/20 flex items-center justify-center">
-                                    <span className="text-orange-400 text-xs font-bold">F</span>
-                                  </div>
-                                  <p className="text-theme-secondary text-sm font-medium">{workout.finisher.name}</p>
-                                  <span className="text-orange-400 ml-auto text-sm">→</span>
-                                </div>
+                                <span className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center shrink-0 text-[12.5px] font-bold text-zinc-300">
+                                  F
+                                </span>
+                                <p className="flex-1 min-w-0 text-zinc-300 text-sm font-medium break-words">{workout.finisher.name}</p>
+                                <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
                               </Link>
                             )}
                           </div>

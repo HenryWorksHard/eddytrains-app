@@ -1,10 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The first thing iOS shows when the app opens: black with the CMPD letters.
+  No yellow line: the web loader that takes over draws the line under them
+  while the app loads, so the logo builds instead of appearing finished and
+  then restarting.
+  It used to be the full 2732px splash square, which iOS would not draw on
+  the launch screen (too big), so a cold start was about two seconds of
+  plain black before the logo appeared. Now it is just the logo, cropped from
+  that same splash image, at the same size and spot the splash then shows
+  it (the splash fills the screen, so the logo is 20.8% of the screen's long
+  edge, dead centre). The launch screen, the splash and the web loader all
+  draw the logo in the same place, so it never moves.
+-->
 <document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="17132" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
     <device id="retina4_7" orientation="portrait" appearance="light"/>
     <dependencies>
         <deployment identifier="iOS"/>
         <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="17105"/>
-        <capability name="System colors in document resources" minToolsVersion="11.0"/>
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
     <scenes>
@@ -12,11 +24,24 @@
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
-                    <imageView key="view" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Splash" id="snD-IY-ifK">
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
-                        <autoresizingMask key="autoresizingMask"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" tag="4242" image="LaunchLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Lg0-Ce-Img">
+                                <rect key="frame" x="118" y="298" width="139" height="45"/>
+                            </imageView>
+                        </subviews>
                         <color key="backgroundColor" white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
-                    </imageView>
+                        <constraints>
+                            <constraint firstItem="Lg0-Ce-Img" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="cX1-aa-001"/>
+                            <constraint firstItem="Lg0-Ce-Img" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="cY1-aa-002"/>
+                            <constraint firstItem="Lg0-Ce-Img" firstAttribute="width" secondItem="Lg0-Ce-Img" secondAttribute="height" multiplier="568:184" id="asp-aa-003"/>
+                            <constraint firstItem="Lg0-Ce-Img" firstAttribute="width" relation="greaterThanOrEqual" secondItem="Ze5-6b-2t3" secondAttribute="height" multiplier="0.20791" id="wH1-aa-004"/>
+                            <constraint firstItem="Lg0-Ce-Img" firstAttribute="width" relation="greaterThanOrEqual" secondItem="Ze5-6b-2t3" secondAttribute="width" multiplier="0.20791" id="wW1-aa-005"/>
+                            <constraint firstItem="Lg0-Ce-Img" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="height" multiplier="0.20791" priority="750" id="wH2-aa-006"/>
+                        </constraints>
+                    </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
             </objects>
@@ -24,9 +49,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="Splash" width="1366" height="1366"/>
-        <systemColor name="systemBackgroundColor">
-            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
-        </systemColor>
+        <image name="LaunchLogo" width="189" height="61"/>
     </resources>
 </document>

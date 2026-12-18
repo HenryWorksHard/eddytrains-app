@@ -13,15 +13,21 @@
 // immediately, because every branch is behind `isNative()`.
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { mutate } from 'swr';
 import { isNative, primeNativeChrome } from '@/lib/native';
 import { rehydrateReminders } from '@/lib/native/reminders';
 
 export default function NativeShell() {
   const [offline, setOffline] = useState(false);
+  const router = useRouter();
 
   // Launch tasks. Empty deps on purpose: once per mount of the root layout.
   useEffect(() => {
     if (!isNative()) return;
+    // Tells the app the page is up. After iOS kills the web view in the
+    // background, the app shows the logo until it sees this (SceneDelegate.swift).
+    (window as Window & { __cmpdMounted?: boolean }).__cmpdMounted = true;
     void primeNativeChrome();
     void rehydrateReminders();
   }, []);
@@ -75,10 +81,13 @@ export default function NativeShell() {
   }, []);
 
   // Resume. Coming back after the phone has been locked through a rest period
-  // can leave the page showing data from before. A reload on resume is the
-  // blunt fix, but it would throw away an in-progress set, so it only runs
-  // when the page has been hidden long enough for staleness to be the bigger
-  // risk and the user is not mid-workout.
+  // can leave the page showing data from before. This used to reload the whole
+  // page after 30 minutes away, which blanked the screen (white, then the
+  // logo) every time. Now everything refreshes in place instead: the screen's
+  // server data (router.refresh) and every cached fetch (SWR), with the
+  // current screen staying up while it does. Not mid-workout, so an
+  // in-progress set is never disturbed. Screens that show today's date hear
+  // 'cmpd:resume' and move on to a new day if there is one.
   useEffect(() => {
     if (!isNative()) return;
     let detach: (() => void) | undefined;
@@ -94,8 +103,10 @@ export default function NativeShell() {
           }
           const away = Date.now() - hiddenAt;
           const onWorkout = window.location.pathname.startsWith('/workout');
-          if (hiddenAt && away > 30 * 60 * 1000 && !onWorkout) {
-            window.location.reload();
+          if (hiddenAt && away > 5 * 60 * 1000 && !onWorkout) {
+            router.refresh();
+            void mutate(() => true);
+            window.dispatchEvent(new Event('cmpd:resume'));
           }
         });
         detach = () => void handle.remove();
@@ -105,7 +116,7 @@ export default function NativeShell() {
     })();
 
     return () => detach?.();
-  }, []);
+  }, [router]);
 
   if (!offline) return null;
 

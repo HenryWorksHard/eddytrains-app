@@ -384,7 +384,7 @@ function BillingContent() {
 
       {/* Subscription Canceled/Expired Banner */}
       {(isCanceledRedirect || isExpiredRedirect || organization?.subscription_status === 'canceled') && (
-        <div className="bg-gradient-to-r from-red-500/20 to-orange-500/20 border border-red-500/30 rounded-xl p-6 mb-8">
+        <div className="bg-red-500/10 border border-red-500/20 rounded-3xl p-6 mb-8">
           <div className="flex items-start gap-4">
             <div className="p-3 bg-red-500/20 rounded-xl">
               <AlertTriangle className="w-6 h-6 text-red-400" />
@@ -408,7 +408,7 @@ function BillingContent() {
 
       {/* Trial Status Banner */}
       {isTrialing && organization && (
-        <div className="bg-gradient-to-r from-blue-500/20 to-purple-500/20 border border-blue-500/30 rounded-xl p-6 mb-8">
+        <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-3xl p-6 mb-8">
           <div className="flex items-start gap-4">
             <div className="p-3 bg-blue-500/20 rounded-xl">
               <Sparkles className="w-6 h-6 text-blue-400" />

@@ -3,9 +3,12 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createClient } from '../../lib/supabase/client'
+import { Check, CircleCheck } from 'lucide-react'
 import ExerciseCard from './ExerciseCard'
 import SaveIndicator from '../../components/SaveIndicator'
 import { formatDateToString } from '../../lib/dateUtils'
+import { isExerciseComplete } from './exerciseStatus'
+import { useWorkoutProgressSetter } from './WorkoutProgress'
 
 interface ExerciseSet {
   set_number: number
@@ -13,6 +16,7 @@ interface ExerciseSet {
   intensity_type: string
   intensity_value: string
   rest_bracket?: string
+  weight_type?: string
   notes?: string
   // Cardio fields
   cardio_type?: string
@@ -55,6 +59,11 @@ interface SetLog {
   // weight_kg + reps_completed stay null; is_skipped=true tells the
   // UI to render "Skipped" instead of "not yet logged".
   is_skipped?: boolean
+}
+
+// No value and not skipped: what an undone skip or cardio completion leaves.
+function isEmptySetLog(log: SetLog): boolean {
+  return log.weight_kg == null && log.reps_completed == null && log.steps_completed == null && log.is_skipped !== true
 }
 
 interface PreviousSetLog {
@@ -180,6 +189,10 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
   const [skips, setSkips] = useState<Map<string, { reasonCategory: 'injury' | 'equipment' | 'time' | 'other' | null; reasonDetails: string | null }>>(new Map())
   // EMOM round tracking: finisherId -> Set of completed round numbers
   const [emomRoundsCompleted, setEmomRoundsCompleted] = useState<Map<string, Set<number>>>(new Map())
+  // True once this session's saved sets, skips and swaps have loaded. Until
+  // then we don't know which exercise is current, so none is opened and the
+  // header shows a count instead of a position that might jump.
+  const [sessionLoaded, setSessionLoaded] = useState(false)
   const supabase = createClient()
 
   // Toggle EMOM round completion
@@ -224,101 +237,154 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
 
   // Load existing session for today (resume partial workout)
   const loadTodaySession = async () => {
-    const user = await getVerifiedUser(supabase)
-    if (!user) return
+    try {
+      const user = await getVerifiedUser(supabase)
+      if (!user) return
 
-    // Check if there's an existing workout_log for today's scheduled workout
-    const { data: todayLog } = await supabase
-      .from('workout_logs')
-      .select('id')
-      .eq('client_id', user.id)
-      .eq('workout_id', workoutId)
-      .eq('scheduled_date', scheduledDate || formatDateToString(new Date()))
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
+      // Today's session in ONE round trip: the workout_log with its sets,
+      // skips and swaps embedded (each of those tables has exactly one
+      // foreign key to workout_logs). This used to be four calls one after
+      // another from the phone, and the screen waited on all four before it
+      // could open the current exercise, so it visibly jumped half a second
+      // after arriving. Same rows, same RLS, just fetched together.
+      const sessionDate = scheduledDate || formatDateToString(new Date())
+      const logFor = (cols: string) =>
+        supabase
+          .from('workout_logs')
+          .select(cols)
+          .eq('client_id', user.id)
+          .eq('workout_id', workoutId)
+          .eq('scheduled_date', sessionDate)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      const SET_COLS = 'exercise_id, set_number, weight_kg, reps_completed, steps_completed, swapped_exercise_name, is_skipped'
+      const SKIP_COLS = 'workout_exercise_id, reason_category, reason_details'
+      const SWAP_COLS = 'workout_exercise_id, substituted_exercise_name, is_custom'
+      type SessionRow = {
+        id: string
+        set_logs: { exercise_id: string; set_number: number; weight_kg: number | null; reps_completed: number | null; steps_completed: number | null; swapped_exercise_name: string | null; is_skipped: boolean | null }[] | null
+        workout_exercise_skips: { workout_exercise_id: string; reason_category: string | null; reason_details: string | null }[] | null
+        workout_exercise_swaps: { workout_exercise_id: string; substituted_exercise_name: string; is_custom: boolean | null }[] | null
+      }
 
-    if (todayLog) {
-      console.log('[loadTodaySession] Found existing session for today:', todayLog.id)
-      setWorkoutLogId(todayLog.id)
-      workoutLogIdRef.current = todayLog.id
+      const embedded = await logFor(
+        `id, set_logs(${SET_COLS}), workout_exercise_skips(${SKIP_COLS}), workout_exercise_swaps(${SWAP_COLS})`,
+      )
+      let todayLog = (embedded.data as unknown as SessionRow | null) ?? null
 
-      // Load today's set_logs into setLogs state (these are CONFIRMED logs).
-      // Also pull swapped_exercise_name + is_skipped so per-session swap
-      // and per-set skip state survive a page reload.
-      const { data: todaySets } = await supabase
-        .from('set_logs')
-        .select('exercise_id, set_number, weight_kg, reps_completed, steps_completed, swapped_exercise_name, is_skipped')
-        .eq('workout_log_id', todayLog.id)
-
-      if (todaySets && todaySets.length > 0) {
-        console.log('[loadTodaySession] Restoring', todaySets.length, 'logged sets from today')
-        const logMap = new Map<string, SetLog>()
-        const swapMap = new Map<string, SwappedExercise>()
-        todaySets.forEach(s => {
-          const key = `${s.exercise_id}-${s.set_number}`
-          logMap.set(key, {
-            exercise_id: s.exercise_id,
-            set_number: s.set_number,
-            weight_kg: s.weight_kg,
-            reps_completed: s.reps_completed,
-            steps_completed: s.steps_completed ?? null,
-            is_skipped: !!s.is_skipped,
-          })
-          if (s.swapped_exercise_name && !swapMap.has(s.exercise_id)) {
-            // isCustom isn't stored on set_logs — default to false; only the
-            // display name matters for restore. Fresh swaps still take the
-            // happy path through SwapExerciseModal.
-            swapMap.set(s.exercise_id, { exerciseId: s.exercise_id, newName: s.swapped_exercise_name, isCustom: false })
+      if (embedded.error) {
+        // Never lose a restore to the combined query: fall back to separate
+        // calls (in parallel) if it is ever rejected.
+        console.error('[loadTodaySession] combined load failed, loading separately:', embedded.error.message)
+        const { data: idData } = await logFor('id')
+        const idRow = idData as unknown as { id: string } | null
+        if (idRow) {
+          const [setsRes, skipsRes, swapsRes] = await Promise.all([
+            supabase.from('set_logs').select(SET_COLS).eq('workout_log_id', idRow.id),
+            supabase.from('workout_exercise_skips').select(SKIP_COLS).eq('workout_log_id', idRow.id),
+            supabase.from('workout_exercise_swaps').select(SWAP_COLS).eq('workout_log_id', idRow.id),
+          ])
+          todayLog = {
+            id: idRow.id,
+            set_logs: setsRes.data as SessionRow['set_logs'],
+            workout_exercise_skips: skipsRes.data as SessionRow['workout_exercise_skips'],
+            workout_exercise_swaps: swapsRes.data as SessionRow['workout_exercise_swaps'],
           }
-        })
-        setSetLogs(logMap)
-        pendingLogsRef.current = logMap
-        if (swapMap.size > 0) {
-          setSwappedExercises(swapMap)
         }
       }
 
-      // Also load any skipped exercises for this session so the cards
-      // render in the skipped state on revisit.
-      const { data: skipRows } = await supabase
-        .from('workout_exercise_skips')
-        .select('workout_exercise_id, reason_category, reason_details')
-        .eq('workout_log_id', todayLog.id)
+      if (todayLog) {
+        console.log('[loadTodaySession] Found existing session for today:', todayLog.id)
+        setWorkoutLogId(todayLog.id)
+        workoutLogIdRef.current = todayLog.id
 
-      if (skipRows && skipRows.length > 0) {
-        const m = new Map<string, { reasonCategory: 'injury' | 'equipment' | 'time' | 'other' | null; reasonDetails: string | null }>()
-        skipRows.forEach((r) => {
-          m.set(r.workout_exercise_id, {
-            reasonCategory: (r.reason_category as 'injury' | 'equipment' | 'time' | 'other' | null) ?? null,
-            reasonDetails: r.reason_details ?? null,
+        // Load today's set_logs into setLogs state (these are CONFIRMED logs).
+        // Also pull swapped_exercise_name + is_skipped so per-session swap
+        // and per-set skip state survive a page reload.
+        const todaySets = todayLog.set_logs
+
+        if (todaySets && todaySets.length > 0) {
+          console.log('[loadTodaySession] Restoring', todaySets.length, 'logged sets from today')
+          const logMap = new Map<string, SetLog>()
+          const swapMap = new Map<string, SwappedExercise>()
+          todaySets.forEach(s => {
+            const key = `${s.exercise_id}-${s.set_number}`
+            logMap.set(key, {
+              exercise_id: s.exercise_id,
+              set_number: s.set_number,
+              weight_kg: s.weight_kg,
+              reps_completed: s.reps_completed,
+              steps_completed: s.steps_completed ?? null,
+              is_skipped: !!s.is_skipped,
+              swapped_exercise_name: s.swapped_exercise_name ?? null,
+            })
+            if (s.swapped_exercise_name && !swapMap.has(s.exercise_id)) {
+              // isCustom isn't stored on set_logs — default to false; only the
+              // display name matters for restore. Fresh swaps still take the
+              // happy path through SwapExerciseModal.
+              swapMap.set(s.exercise_id, { exerciseId: s.exercise_id, newName: s.swapped_exercise_name, isCustom: false })
+            }
           })
-        })
-        setSkips(m)
-      }
+          // These rows are in the database, so an undo on any of them has to
+          // be written back (see the save filter).
+          logMap.forEach((_, key) => persistedKeysRef.current.add(key))
+          // Merge, don't replace: a set logged on this screen before the
+          // restore landed must survive it, so entries made this session win.
+          // The exception is an empty entry (an undo with nothing left in
+          // it), which must not wipe values that were saved earlier.
+          const mergeRestored = (current: Map<string, SetLog>) => {
+            const merged = new Map(logMap)
+            current.forEach((entry, key) => {
+              if (logMap.has(key) && isEmptySetLog(entry)) return
+              merged.set(key, entry)
+            })
+            return merged
+          }
+          setSetLogs(prev => mergeRestored(prev))
+          pendingLogsRef.current = mergeRestored(pendingLogsRef.current)
+          if (swapMap.size > 0) {
+            setSwappedExercises(swapMap)
+          }
+        }
 
-      // Load per-session swaps. This is the authoritative source — written
-      // immediately when the user picks a swap, even if they leave without
-      // logging any sets. The set_logs fallback above only covers sessions
-      // where at least one set was saved after the swap.
-      const { data: swapRows } = await supabase
-        .from('workout_exercise_swaps')
-        .select('workout_exercise_id, substituted_exercise_name, is_custom')
-        .eq('workout_log_id', todayLog.id)
+        // Also load any skipped exercises for this session so the cards
+        // render in the skipped state on revisit.
+        const skipRows = todayLog.workout_exercise_skips
 
-      if (swapRows && swapRows.length > 0) {
-        setSwappedExercises((prev) => {
-          const m = new Map(prev)
-          swapRows.forEach((r) => {
+        if (skipRows && skipRows.length > 0) {
+          const m = new Map<string, { reasonCategory: 'injury' | 'equipment' | 'time' | 'other' | null; reasonDetails: string | null }>()
+          skipRows.forEach((r) => {
             m.set(r.workout_exercise_id, {
-              exerciseId: r.workout_exercise_id,
-              newName: r.substituted_exercise_name,
-              isCustom: !!r.is_custom,
+              reasonCategory: (r.reason_category as 'injury' | 'equipment' | 'time' | 'other' | null) ?? null,
+              reasonDetails: r.reason_details ?? null,
             })
           })
-          return m
-        })
+          setSkips(m)
+        }
+
+        // Load per-session swaps. This is the authoritative source — written
+        // immediately when the user picks a swap, even if they leave without
+        // logging any sets. The set_logs fallback above only covers sessions
+        // where at least one set was saved after the swap.
+        const swapRows = todayLog.workout_exercise_swaps
+
+        if (swapRows && swapRows.length > 0) {
+          setSwappedExercises((prev) => {
+            const m = new Map(prev)
+            swapRows.forEach((r) => {
+              m.set(r.workout_exercise_id, {
+                exerciseId: r.workout_exercise_id,
+                newName: r.substituted_exercise_name,
+                isCustom: !!r.is_custom,
+              })
+            })
+            return m
+          })
+        }
       }
+    } finally {
+      setSessionLoaded(true)
     }
   }
 
@@ -430,7 +496,11 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         reps_completed: reps,
         steps_completed: steps,
         is_skipped: false,
-        swapped_exercise_name: existing?.swapped_exercise_name ?? null,
+        // The swap in force when this set was logged. Stamped here, not at
+        // save time: sets logged before a mid-session swap belong to the
+        // original exercise, and re-labelling them moved them out of its
+        // history and PBs.
+        swapped_exercise_name: swappedExercisesRef.current.get(exerciseId)?.newName ?? null,
       })
       console.log('📝 [handleLogUpdate] Updated setLogs, total entries:', updated.size)
       return updated
@@ -485,6 +555,12 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
   // otherwise every Complete burned the full 5s timeout + dozens of
   // redundant upserts + reported timed_out on 100% of completions.
   const hasUnsavedRef = useRef(false)
+  // Keys ("exerciseId-setNumber") of set_logs rows that are, or may be, in
+  // the database: restored on load, or sent in an upsert. An empty row is
+  // only written for these, so "Undo skip" and cardio "Undo" overwrite the
+  // saved skip or completion instead of it coming back on reload, while a
+  // set that was never saved still never gets an empty row.
+  const persistedKeysRef = useRef<Set<string>>(new Set())
   const workoutLogIdRef = useRef<string | null>(null)
   const swappedExercisesRef = useRef<Map<string, SwappedExercise>>(new Map())
   
@@ -543,11 +619,21 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       }
     }
     
+    // saveWorkoutLogs queues itself behind an in-flight save, so these call it
+    // whenever something is unsaved. Skipping while a save was running lost a
+    // set typed during that save if the page then closed.
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (pendingLogsRef.current.size > 0 && !isSavingRef.current) {
+      if (pendingLogsRef.current.size > 0 && hasUnsavedRef.current) {
         saveWorkoutLogs()
         e.preventDefault()
         e.returnValue = ''
+      }
+    }
+
+    // iOS-specific: pagehide fires more reliably than beforeunload
+    const handlePageHide = () => {
+      if (pendingLogsRef.current.size > 0 && hasUnsavedRef.current) {
+        saveWorkoutLogs()
       }
     }
     
@@ -616,23 +702,19 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
     document.addEventListener('visibilitychange', handleVisibilityChange)
     window.addEventListener('beforeunload', handleBeforeUnload)
     window.addEventListener('forceSaveWorkout', handleForceSave)
-    // iOS-specific: pagehide fires more reliably than beforeunload
-    window.addEventListener('pagehide', () => {
-      if (pendingLogsRef.current.size > 0) {
-        saveWorkoutLogs()
-      }
-    })
+    window.addEventListener('pagehide', handlePageHide)
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('beforeunload', handleBeforeUnload)
       window.removeEventListener('forceSaveWorkout', handleForceSave)
+      window.removeEventListener('pagehide', handlePageHide)
       delete (window as unknown as { __cmpdFlushWorkoutSaves?: () => Promise<void> }).__cmpdFlushWorkoutSaves
       // Force save on unmount
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)
       }
-      if (pendingLogsRef.current.size > 0 && !isSavingRef.current) {
+      if (pendingLogsRef.current.size > 0 && hasUnsavedRef.current) {
         saveWorkoutLogs()
       }
     }
@@ -816,12 +898,24 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       // skip purely-empty rows so we don't insert blanks. Audit fix
       // (2026-08-23): steps_completed is now persisted — previously
       // steps-based exercises were silently dropped by this filter.
+      // An empty row IS sent when that row is already in the database: it
+      // is an undo (Undo skip, cardio Undo), and dropping it left the old
+      // is_skipped=true / reps_completed=1 in place, so the set came back
+      // skipped or done after a reload. Written as nulls + is_skipped=false,
+      // the same shape a per-set skip row already has, which every set_logs
+      // reader either filters out (weight/reps not null) or already handles.
       const logsToSave = Array.from(logsToProcess.values())
+        // Only sets for an exercise that is in this workout now. A set restored
+        // from a row whose exercise the coach has since removed or replaced
+        // has exercise_id null; sending it back inserted a fresh nameless copy
+        // on every save (ON CONFLICT never matches a null).
+        .filter(log => !!log.exercise_id && allExercisesForLookup.some(e => e.id === log.exercise_id))
         .filter(log =>
           log.weight_kg !== null ||
           log.reps_completed !== null ||
           (log.steps_completed !== null && log.steps_completed !== undefined) ||
-          log.is_skipped === true
+          log.is_skipped === true ||
+          persistedKeysRef.current.has(`${log.exercise_id}-${log.set_number}`)
         )
         .map(log => {
           // Check if this exercise was swapped
@@ -847,7 +941,8 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
             // survives — but exercise_id goes null, so the snapshot is
             // what keeps history queryable by exercise name.
             exercise_name: exercise?.exercise_name || null,
-            swapped_exercise_name: swapped?.newName || null,
+            swapped_exercise_name:
+              log.swapped_exercise_name !== undefined ? log.swapped_exercise_name : (swapped?.newName || null),
             is_skipped: log.is_skipped === true,
           }
         })
@@ -879,6 +974,10 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         // saved set for the workout was gone. Removed 2026-06-29 as part
         // of the Halley fix. The upsert is the only path now; on error we
         // surface to the user via saveError so they can retry.
+        // Mark these rows as possibly in the database before the call: if
+        // the write lands but the response is lost, a later undo still has
+        // to overwrite it.
+        logsToSave.forEach(l => persistedKeysRef.current.add(`${l.exercise_id}-${l.set_number}`))
         const { data: upsertResult, error: setError } = await supabase
           .from('set_logs')
           .upsert(logsToSave, {
@@ -971,6 +1070,68 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
     return logs.length > 0 ? logs : undefined
   }
 
+  // ---------- Where the client is in the session ----------
+  // An exercise is complete when it was skipped, or every set is logged or
+  // skipped (cardio: marked complete). Same rule ExerciseCard draws with.
+  const isComplete = (exercise: WorkoutExercise) =>
+    isExerciseComplete(
+      exercise.sets,
+      getExerciseDisplayName(exercise),
+      (setNumber) => setLogs.get(`${exercise.id}-${setNumber}`),
+      skips.has(exercise.id),
+    )
+
+  const mainComplete = exercises.map(isComplete)
+  const firstIncompleteMain = mainComplete.indexOf(false)
+
+  // The focus exercise: first incomplete main exercise, then (once those
+  // are done) the first incomplete exercise in a non-EMOM finisher. In a
+  // superset the client alternates, so every unfinished exercise in that
+  // superset opens together.
+  const exerciseLists = [exercises, ...finishers.filter(f => !f.isEmom).map(f => f.exercises)]
+  const focusExercise = sessionLoaded
+    ? exerciseLists.flat().find(e => !isComplete(e))
+    : undefined
+  const focusId = focusExercise?.id ?? null
+  const currentIds = new Set<string>()
+  if (focusExercise) {
+    currentIds.add(focusExercise.id)
+    if (focusExercise.superset_group) {
+      const pool = exerciseLists.find(list => list.includes(focusExercise)) || []
+      pool
+        .filter(e => e.superset_group === focusExercise.superset_group && !isComplete(e))
+        .forEach(e => currentIds.add(e.id))
+    }
+  }
+
+  // Hand progress to the header ("Exercise N of M" + segments).
+  const setProgress = useWorkoutProgressSetter()
+  const progressKey = sessionLoaded
+    ? `${mainComplete.map(c => (c ? 1 : 0)).join('')}|${firstIncompleteMain}`
+    : ''
+  useEffect(() => {
+    if (!setProgress || !sessionLoaded) return
+    setProgress({
+      complete: mainComplete,
+      currentIndex: firstIncompleteMain === -1 ? null : firstIncompleteMain,
+      ids: exercises.map(e => e.id),
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressKey, setProgress])
+
+  // Finishing an exercise no longer jumps the page: the finished card stays
+  // open with a "Next: ..." button (the client may still be resting or
+  // checking the numbers), and the next exercise opens below it.
+  // The next unfinished exercise after each one, in screen order.
+  // EMOM finishers are rounds, not exercise cards, so Next can't open them
+  // (same list the focus logic uses).
+  const orderedExercises = exerciseLists.flat()
+  const nextAfter = (exercise: WorkoutExercise) => {
+    const i = orderedExercises.indexOf(exercise)
+    const next = i === -1 ? undefined : orderedExercises.slice(i + 1).find(e => !isComplete(e))
+    return next ? { id: next.id, name: getExerciseDisplayName(next) } : null
+  }
+
   const renderExerciseCard = (exercise: WorkoutExercise, idx: number, isInSuperset: boolean = false) => {
     const displayName = getExerciseDisplayName(exercise)
     const oneRM = find1RM(displayName, oneRMs)
@@ -1012,6 +1173,9 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         scheduledDate={scheduledDate || formatDateToString(new Date())}
         existingSwap={swap ? { newName: swap.newName, isCustom: swap.isCustom } : null}
         existingSkip={skips.get(exercise.id) ?? null}
+        isCurrent={currentIds.has(exercise.id)}
+        isDone={isComplete(exercise)}
+        nextExercise={nextAfter(exercise)}
         onSkipChange={(exId, next) => {
           setSkips((prev) => {
             const m = new Map(prev)
@@ -1024,8 +1188,28 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
     )
   }
 
+  // Superset: a yellow rail down the left groups the exercises, no box.
+  const renderSuperset = (
+    group: { exercises: WorkoutExercise[]; supersetGroup?: string },
+    indexOf: (exercise: WorkoutExercise) => number,
+  ) => (
+    <div key={group.supersetGroup} className="relative pl-3.5">
+      <span aria-hidden="true" className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full bg-yellow-400/70" />
+      <p className="text-[13.5px] font-medium text-yellow-400 px-1 pt-1 mb-1.5">Superset</p>
+      <div className="space-y-2.5">
+        {group.exercises.map((exercise) => (
+          <div key={exercise.id}>
+            {renderExerciseCard(exercise, indexOf(exercise), true)}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  const tagClass = 'h-7 px-3 rounded-full bg-white/10 text-zinc-300 text-[13px] font-medium inline-flex items-center'
+
   return (
-    <div className="space-y-3 relative">
+    <div className="space-y-2.5 relative">
       {/* Floating auto-save indicator */}
       <div className="sticky top-2 z-20 flex justify-end pointer-events-none">
         <SaveIndicator
@@ -1046,30 +1230,9 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
         />
       </div>
 
-      {exerciseGroups.map((group, groupIndex) => {
+      {exerciseGroups.map((group) => {
         if (group.type === 'superset') {
-          return (
-            <div 
-              key={group.supersetGroup}
-              className="relative border-2 border-yellow-400/50 rounded-2xl overflow-hidden bg-yellow-400/5"
-            >
-              {/* Superset Label */}
-              <div className="px-3 py-2 border-b border-yellow-400/20">
-                <span className="text-xs font-medium text-yellow-400 uppercase tracking-wide">
-                  Superset
-                </span>
-              </div>
-              
-              {/* Superset Exercises */}
-              <div className="divide-y divide-yellow-400/20">
-                {group.exercises.map((exercise, idx) => (
-                  <div key={exercise.id} className="px-1 py-1">
-                    {renderExerciseCard(exercise, exercises.indexOf(exercise), true)}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
+          return renderSuperset(group, (exercise) => exercises.indexOf(exercise))
         } else {
           const exercise = group.exercises[0]
           return renderExerciseCard(exercise, exercises.indexOf(exercise), false)
@@ -1079,55 +1242,37 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
       {/* Finishers */}
       {finishers.map((finisher) => {
         const finisherExerciseGroups = groupExercises(finisher.exercises)
-        const categoryColors: Record<string, { border: string; bg: string; text: string; divider: string }> = {
-          cardio: { border: 'border-orange-500/50', bg: 'bg-orange-500/5', text: 'text-orange-400', divider: 'divide-orange-500/20' },
-          hyrox: { border: 'border-red-500/50', bg: 'bg-red-500/5', text: 'text-red-400', divider: 'divide-red-500/20' },
-          strength: { border: 'border-blue-500/50', bg: 'bg-blue-500/5', text: 'text-blue-400', divider: 'divide-blue-500/20' },
-          hybrid: { border: 'border-purple-500/50', bg: 'bg-purple-500/5', text: 'text-purple-400', divider: 'divide-purple-500/20' },
-        }
-        const colors = categoryColors[finisher.category] || categoryColors.strength
-        
+        const emomTag = finisher.isEmom
+          ? `EMOM${finisher.emomInterval ? ` ${finisher.emomInterval >= 60 ? `${finisher.emomInterval / 60} min` : `${finisher.emomInterval}s`}` : ''}`
+          : null
+        const roundsDone = emomRoundsCompleted.get(finisher.id)?.size || 0
+        const totalRounds = getEmomRounds(finisher)
+
         return (
-          <div 
-            key={finisher.id}
-            className={`relative border-2 ${colors.border} rounded-2xl overflow-hidden ${colors.bg} mt-6`}
-          >
-            {/* Finisher Header */}
-            <div className={`px-4 py-3 border-b ${colors.border.replace('border-', 'border-').replace('/50', '/30')}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-bold ${colors.text} uppercase tracking-wider`}>
-                    Finisher
-                  </span>
-                  <span className="text-zinc-500 text-xs">•</span>
-                  <span className="text-zinc-400 text-sm font-medium">{finisher.name}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {finisher.isEmom && (
-                    <span className={`px-2 py-0.5 ${colors.bg} ${colors.text} text-xs font-semibold rounded-full border ${colors.border}`}>
-                      EMOM {finisher.emomInterval ? `${finisher.emomInterval >= 60 ? `${finisher.emomInterval / 60}min` : `${finisher.emomInterval}s`}` : ''}
-                    </span>
-                  )}
-                  {finisher.isSuperset && (
-                    <span className={`px-2 py-0.5 ${colors.bg} ${colors.text} text-xs font-semibold rounded-full border ${colors.border}`}>
-                      Superset
-                    </span>
-                  )}
-                </div>
+          <section key={finisher.id} className="!mt-7 space-y-2.5">
+            {/* Finisher header */}
+            <div className="px-1">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[17px] font-semibold text-white">Finisher</h2>
+                {(emomTag || finisher.isSuperset) && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {emomTag && <span className={tagClass}>{emomTag}</span>}
+                    {finisher.isSuperset && <span className={tagClass}>Superset</span>}
+                  </div>
+                )}
               </div>
-              
-              {/* Hyrox Details - show if any exercise has hyrox data */}
+              <p className="text-[14px] text-zinc-400 mt-0.5">{finisher.name}</p>
+
+              {/* Hyrox details - show if any exercise has hyrox data */}
               {finisher.category === 'hyrox' && finisher.exercises.some(ex => ex.sets.some(s => s.hyrox_station || s.hyrox_distance)) && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {finisher.exercises.map(ex => {
                     const hyroxSet = ex.sets.find(s => s.hyrox_station || s.hyrox_distance)
                     if (!hyroxSet) return null
                     return (
-                      <div key={ex.id} className="flex flex-wrap items-center gap-2 text-xs">
+                      <div key={ex.id} className="flex flex-wrap items-center gap-2 text-[13px]">
                         {hyroxSet.hyrox_station && (
-                          <span className="px-2 py-1 bg-red-500/20 text-red-300 rounded-lg font-medium">
-                            {hyroxSet.hyrox_station}
-                          </span>
+                          <span className={tagClass}>{hyroxSet.hyrox_station}</span>
                         )}
                         {hyroxSet.hyrox_distance && (
                           <span className="text-zinc-300">
@@ -1136,13 +1281,11 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
                         )}
                         {hyroxSet.hyrox_target_time && (
                           <span className="text-yellow-400 font-medium">
-                            Target: {hyroxSet.hyrox_target_time}
+                            Target {hyroxSet.hyrox_target_time}
                           </span>
                         )}
                         {hyroxSet.hyrox_weight_class && (
-                          <span className="px-2 py-1 bg-zinc-700 text-zinc-300 rounded-lg">
-                            {hyroxSet.hyrox_weight_class}
-                          </span>
+                          <span className={tagClass}>{hyroxSet.hyrox_weight_class}</span>
                         )}
                       </div>
                     )
@@ -1150,23 +1293,22 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
                 </div>
               )}
             </div>
-            
-            {/* Finisher Exercises - EMOM gets round-based view, others get normal sets */}
+
+            {/* Finisher exercises - EMOM gets round-based view, others get normal sets */}
             {finisher.isEmom ? (
-              /* EMOM Round-Based View */
-              <div className="p-4">
-                {/* Exercise List */}
-                <div className="space-y-2 mb-4">
+              /* EMOM round-based view */
+              <div className="bg-white/[0.075] rounded-3xl px-[18px] py-3">
+                <div>
                   {finisher.exercises.map((exercise, idx) => {
                     const firstSet = exercise.sets[0]
                     return (
-                      <div key={exercise.id} className="flex items-center gap-3 py-2">
-                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${colors.bg} ${colors.text}`}>
+                      <div key={exercise.id} className="flex items-center gap-3 py-2.5 border-b border-white/10 last:border-b-0">
+                        <span className="w-7 h-7 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center text-[13px] font-semibold shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="text-white font-medium flex-1">{exercise.exercise_name}</span>
-                        <span className="text-zinc-400 text-sm">
-                          {firstSet?.cardio_value && firstSet?.cardio_unit 
+                        <span className="text-white text-[15px] font-medium flex-1 min-w-0">{exercise.exercise_name}</span>
+                        <span className="text-zinc-400 text-[14px] shrink-0">
+                          {firstSet?.cardio_value && firstSet?.cardio_unit
                             ? `${firstSet.cardio_value} ${firstSet.cardio_unit}`
                             : firstSet?.reps || '?'}
                         </span>
@@ -1174,69 +1316,56 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
                     )
                   })}
                 </div>
-                
-                {/* Round Progress */}
-                <div className="border-t border-zinc-700 pt-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-sm text-zinc-400">Rounds</span>
-                    <span className="text-sm text-zinc-500">
-                      {emomRoundsCompleted.get(finisher.id)?.size || 0}/{getEmomRounds(finisher)}
+
+                {/* Round progress */}
+                <div className="mt-3 pt-4 border-t border-white/10">
+                  <div className="flex items-baseline justify-between mb-3">
+                    <span className="text-[15px] font-semibold text-white">Rounds</span>
+                    <span className="text-[14px] text-zinc-400 tabular-nums">
+                      {roundsDone} of {totalRounds}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {Array.from({ length: getEmomRounds(finisher) }, (_, i) => i + 1).map(round => {
+                    {Array.from({ length: totalRounds }, (_, i) => i + 1).map(round => {
                       const completed = emomRoundsCompleted.get(finisher.id)?.has(round) || false
                       return (
                         <button
                           key={round}
+                          type="button"
                           onClick={() => toggleEmomRound(finisher.id, round)}
-                          className={`w-10 h-10 rounded-xl font-bold text-sm transition-all ${
-                            completed 
-                              ? `${colors.bg} ${colors.text} border-2 ${colors.border}` 
-                              : 'bg-zinc-800 text-zinc-500 border border-zinc-700 hover:border-zinc-600'
+                          aria-label={`Round ${round}`}
+                          aria-pressed={completed}
+                          className={`w-11 h-11 rounded-full text-[15px] font-semibold flex items-center justify-center transition-colors active:scale-95 ${
+                            completed
+                              ? 'bg-yellow-400 text-black'
+                              : 'bg-white/10 text-zinc-300'
                           }`}
                         >
-                          {completed ? '✓' : round}
+                          {completed ? <Check className="w-5 h-5" strokeWidth={2.5} /> : round}
                         </button>
                       )
                     })}
                   </div>
                 </div>
-                
-                {/* Mark All Complete */}
-                {(emomRoundsCompleted.get(finisher.id)?.size || 0) === getEmomRounds(finisher) && (
-                  <div className="mt-4 p-3 bg-green-500/10 border border-green-500/30 rounded-xl text-center">
-                    <span className="text-green-400 font-medium">✓ Finisher Complete!</span>
+
+                {/* All rounds done */}
+                {roundsDone === totalRounds && (
+                  <div className="mt-4 mb-1 flex items-center gap-2 text-[15px] font-medium text-white">
+                    <CircleCheck className="w-[22px] h-[22px] text-yellow-400" />
+                    Finisher complete
                   </div>
                 )}
               </div>
             ) : (
-              /* Normal Set-Based View for non-EMOM finishers */
-              <div className={`${colors.divider} divide-y`}>
+              /* Normal set-based view for non-EMOM finishers */
+              <div className="space-y-2.5">
                 {finisherExerciseGroups.map((group) => {
                   if (group.type === 'superset') {
-                    return (
-                      <div key={group.supersetGroup} className="p-2">
-                        <div className="border border-yellow-400/30 rounded-xl overflow-hidden bg-yellow-400/5">
-                          <div className="px-3 py-1.5 border-b border-yellow-400/20">
-                            <span className="text-xs font-medium text-yellow-400 uppercase tracking-wide">
-                              Superset
-                            </span>
-                          </div>
-                          <div className="divide-y divide-yellow-400/20">
-                            {group.exercises.map((exercise) => (
-                              <div key={exercise.id} className="px-1 py-1">
-                                {renderExerciseCard(exercise, exercises.length + finisher.exercises.indexOf(exercise), true)}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )
+                    return renderSuperset(group, (exercise) => exercises.length + finisher.exercises.indexOf(exercise))
                   } else {
                     const exercise = group.exercises[0]
                     return (
-                      <div key={exercise.id} className="p-2">
+                      <div key={exercise.id}>
                         {renderExerciseCard(exercise, exercises.length + finisher.exercises.indexOf(exercise), false)}
                       </div>
                     )
@@ -1244,7 +1373,7 @@ export default function WorkoutClient({ workoutId, exercises, oneRMs, personalBe
                 })}
               </div>
             )}
-          </div>
+          </section>
         )
       })}
       

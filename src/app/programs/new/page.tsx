@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Save, Loader2, ChevronDown } from 'lucide-react'
@@ -19,7 +19,18 @@ const difficulties = [
   { value: 'advanced', label: 'Advanced' },
 ]
 
+// useSearchParams needs a Suspense boundary or the production build fails to
+// prerender this page. The route loading.tsx files used to provide one; they
+// were removed so page switches are instant (Dec 2026).
 export default function CreateProgramPage() {
+  return (
+    <Suspense fallback={null}>
+      <CreateProgramForm />
+    </Suspense>
+  )
+}
+
+function CreateProgramForm() {
   const router = useRouter()
 
   const [saving, setSaving] = useState(false)
@@ -108,7 +119,7 @@ export default function CreateProgramPage() {
   // Step 1: Category Selection
   if (!category) {
     return (
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div className="portal-page max-w-4xl mx-auto space-y-8 px-4 py-8 lg:py-12">
         {/* Header */}
         <div className="flex items-center gap-4">
           <Link
@@ -148,7 +159,7 @@ export default function CreateProgramPage() {
   const selectedCategory = categories.find(c => c.value === category)
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-8">
+    <form onSubmit={handleSubmit} className="portal-page max-w-5xl mx-auto space-y-8 px-4 py-8 lg:py-12">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">

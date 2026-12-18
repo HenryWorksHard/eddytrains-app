@@ -4,6 +4,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
+import CmpdWordmark from '@/components/CmpdWordmark'
 
 function UpdatePasswordForm() {
   const [password, setPassword] = useState('')
@@ -189,86 +190,67 @@ function UpdatePasswordForm() {
     }
   }
 
+  // Dec 2026 redesign: the same look as the sign-in screen.
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-md">
-        {/* Header - Industrial Minimal */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-white tracking-widest mb-2" style={{ fontFamily: 'var(--font-sora), sans-serif' }}>
-            {isRequired ? 'SET PASSWORD' : 'UPDATE PASSWORD'}
+    <div className="plain-black min-h-screen flex items-center justify-center px-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-10">
+          <CmpdWordmark width={132} className="mb-9" />
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">
+            {isRequired ? 'Set your password' : 'Change your password'}
           </h1>
-          <div className="w-12 h-1 bg-yellow-400 mx-auto mb-4"></div>
-          <p className="text-zinc-500">
-            {isRequired 
-              ? 'Please set a new password to continue'
-              : 'Enter your new password'
-            }
+          <p className="text-zinc-400 text-[15px] mt-1.5">
+            {isRequired ? 'Set a new password to continue' : 'Enter your new password'}
           </p>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-zinc-500 text-sm mb-2">New Password</label>
+            <label htmlFor="new-password" className="block text-[13px] font-medium text-zinc-400 mb-1.5 pl-1">New password</label>
             <input
+              id="new-password"
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="At least 8 characters"
               required
               minLength={8}
-              className="w-full px-4 py-3 bg-zinc-900 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-400 transition-colors"
+              className="w-full h-14 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-yellow-400"
             />
           </div>
 
           <div>
-            <label className="block text-zinc-500 text-sm mb-2">Confirm Password</label>
+            <label htmlFor="confirm-password" className="block text-[13px] font-medium text-zinc-400 mb-1.5 pl-1">Confirm password</label>
             <input
+              id="confirm-password"
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Type it again"
               required
               minLength={8}
-              className="w-full px-4 py-3 bg-zinc-900 border border-zinc-800 rounded-xl text-white placeholder-zinc-600 focus:outline-none focus:border-yellow-400 transition-colors"
+              className="w-full h-14 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 outline-none focus:ring-2 focus:ring-yellow-400"
             />
           </div>
 
-          {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
-              {error}
-            </div>
-          )}
+          {error && <div className="bg-red-500/10 rounded-2xl px-4 py-3.5 text-red-400 text-sm">{error}</div>}
+          {message && <div className="bg-green-500/10 rounded-2xl px-4 py-3.5 text-green-400 text-sm">{message}</div>}
 
-          {message && (
-            <div className="p-3 bg-green-500/10 border border-green-500/20 rounded-xl text-green-400 text-sm">
-              {message}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading || restoringSession}
-            className="w-full py-3 bg-yellow-400 hover:bg-yellow-300 disabled:bg-zinc-700 disabled:text-zinc-500 rounded-xl text-black font-bold uppercase tracking-wider transition-colors"
-          >
-            {restoringSession ? 'Verifying link...' : loading ? 'Updating...' : 'Set Password'}
+          <button type="submit" disabled={loading || restoringSession} className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform !mt-7">
+            {restoringSession ? 'Checking your link...' : loading ? 'Saving...' : 'Set password'}
           </button>
         </form>
 
         {!isRequired && (
-          <p className="text-center text-zinc-600 text-sm mt-6">
-            <button 
+          <p className="text-center mt-6">
+            <button
               onClick={() => router.push('/profile')}
-              className="text-zinc-500 hover:text-yellow-400 transition-colors"
+              className="text-[14px] text-zinc-400 hover:text-yellow-400 transition-colors"
             >
-              ← Back to Profile
+              Back to profile
             </button>
-          </p>
-        )}
-
-        {isRequired && (
-          <p className="text-center text-zinc-600 text-sm mt-6">
-            Password must be at least 8 characters
           </p>
         )}
       </div>

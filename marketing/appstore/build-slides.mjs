@@ -5,16 +5,17 @@
 // requires. One set at that size covers every iPhone, because Apple scales
 // down but will not scale up.
 //
-// HOW THE DEVICE IMAGE WORKS. Each slide looks for
-// screenshots/<n>.png, a real 1320x2868 capture from the iPhone 17 Pro Max
-// simulator. If the file is missing the slide still renders, with a labelled
-// placeholder naming the screen to capture. So this script is runnable now,
-// while the app screens are still behind a login, and the finished set comes
-// out of the same command later with nothing else changed.
+// THE LOOK (1.1, Dec 2026). The app's own aurora: black with soft yellow
+// light top left and orange light on the right, the same as the screens in
+// the phone, so the caption, the frame and the app read as one picture.
+// Sentence-case headlines in Sora, one grey line under each. No accent word:
+// the yellow in the app carries the colour.
 //
-// Apple requires screenshots to show the actual app. The placeholders exist
-// to compose and review the layout, never to ship: a slide with a placeholder
-// still in it must not be uploaded.
+// HOW THE DEVICE IMAGE WORKS. Each slide uses screenshots/<n>.png, a real
+// 1320x2868 capture from the iPhone 17 Pro Max simulator (see README for how
+// they're made). If the file is missing the slide still renders, with a
+// labelled placeholder naming the screen to capture. A slide with a
+// placeholder in it must never be uploaded: Apple requires the actual app.
 //
 // Usage:  node marketing/appstore/build-slides.mjs
 // Needs:  Google Chrome (headless screenshot), no npm dependencies.
@@ -34,42 +35,27 @@ const HEIGHT = 2868;
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-// Brand. Matches the app: near-black ground, one signal yellow, Sora.
 const YELLOW = '#FACC15';
 
-/**
- * Splits a headline so the accent word can be coloured.
- *
- * The research point this implements: high-converting sets reserve the accent
- * colour for one element per slide. Colouring a whole headline yellow would
- * spend that budget on the least informative pixels, so exactly one word is
- * lifted, chosen from the slide's own accent_moment where it names one.
- */
-function markupHeadline(headline, accentWord) {
-  if (!accentWord) return escapeHtml(headline);
-  const re = new RegExp(`\\b(${accentWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\b`, 'i');
-  if (!re.test(headline)) return escapeHtml(headline);
-  return escapeHtml(headline).replace(
-    new RegExp(`\\b(${accentWord})\\b`, 'i'),
-    '<span class="accent">$1</span>',
-  );
-}
+// The phone: the capture at SCREEN_W wide inside a BEZEL-wide frame, sitting
+// BOTTOM px above the bottom edge. Everything above it is the caption's.
+const SCREEN_W = 940;
+const BEZEL = 16;
+const SCREEN_H = Math.round((SCREEN_W * HEIGHT) / WIDTH);
+const BOTTOM = 130;
+const DEVICE_TOP = HEIGHT - BOTTOM - (SCREEN_H + BEZEL * 2);
 
 function escapeHtml(s) {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function slideHtml(slide, shotPath) {
-  const hasShot = shotPath !== null;
-  const device = hasShot
+  const device = shotPath
     ? `<img class="shot" src="file://${shotPath}" alt="">`
     : `<div class="placeholder">
-         <div class="ph-label">SCREENSHOT ${slide.n}</div>
+         <div class="ph-label">Screenshot ${slide.n}</div>
          <div class="ph-screen">${escapeHtml(slide.app_screen)}</div>
-         <div class="ph-note">Capture at ${WIDTH}x${HEIGHT} on iPhone 17 Pro Max,<br>save as screenshots/${slide.n}.png, re-run this script.</div>
+         <div class="ph-note">Capture at ${WIDTH}x${HEIGHT} on the iPhone 17 Pro Max simulator,<br>save as screenshots/${slide.n}.png and run this again.</div>
        </div>`;
 
   return `<!doctype html>
@@ -80,78 +66,58 @@ function slideHtml(slide, shotPath) {
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body {
-    width: ${WIDTH}px; height: ${HEIGHT}px;
-    background: #000; overflow: hidden;
+    width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden;
     font-family: Sora, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
     -webkit-font-smoothing: antialiased;
-  }
-  /* A single soft pool of light behind the device, so the black does not read
-     as a flat void at thumbnail size and the phone has something to sit in. */
-  .glow {
-    position: absolute; left: 50%; top: 46%;
-    width: 1720px; height: 1720px; transform: translate(-50%, -50%);
-    background: radial-gradient(circle, rgba(250,204,21,0.22) 0%, rgba(250,204,21,0.09) 30%, rgba(250,204,21,0.025) 52%, rgba(0,0,0,0) 72%);
-  }
-  .floor {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 520px;
-    background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 60%, rgba(0,0,0,0.85) 100%);
-    pointer-events: none; z-index: 5;
+    background-color: #000;
+    /* The app's aurora (globals.css), scaled to the canvas. */
+    background-image:
+      radial-gradient(95% 34% at 0% 4%, rgba(250,204,21,.36), rgba(250,204,21,.14) 40%, rgba(250,204,21,.04) 65%, transparent 85%),
+      radial-gradient(80% 30% at 108% 52%, rgba(255,112,40,.30), rgba(255,112,40,.10) 45%, transparent 80%),
+      radial-gradient(90% 22% at 0% 100%, rgba(250,204,21,.20), rgba(250,204,21,.05) 50%, transparent 80%);
+    background-repeat: no-repeat;
   }
   .caption {
-    position: absolute; top: 150px; left: 96px; right: 96px;
-    text-align: center;
+    position: absolute; top: 0; left: 90px; right: 90px; height: ${DEVICE_TOP}px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding-bottom: 10px;
   }
   h1 {
-    font-size: 104px; line-height: 1.04; font-weight: 800;
-    letter-spacing: -0.035em; color: #fff; text-transform: uppercase;
+    font-size: 104px; line-height: 1.04; font-weight: 700;
+    letter-spacing: -0.035em; color: #fff; text-wrap: balance;
   }
-  h1 .accent { color: ${YELLOW}; }
   p.sub {
-    margin-top: 34px; font-size: 40px; line-height: 1.38;
-    font-weight: 400; color: #a1a1aa; letter-spacing: -0.01em;
+    margin-top: 34px; font-size: 42px; line-height: 1.36; max-width: 1040px;
+    font-weight: 400; color: #a1a1aa; letter-spacing: -0.01em; text-wrap: balance;
   }
-  /* The device bleeds off the bottom edge. Straight from the research: the
-     loggers crop the phone so the set table renders large enough to read in
-     the search grid, rather than shrinking a whole phone to fit. */
-  /* The frame hugs the capture rather than bleeding off the bottom edge.
-     The research favours the bleed, because it lets the UI render larger. It
-     cannot be had here: these captures are a full 1320x2868 phone screen, so
-     filling a taller frame means scaling up and cropping the sides, and the
-     sides are where the numbers are. A fully visible phone that can be read
-     beats a cropped one that cannot. */
   .device {
-    position: absolute; left: 50%; top: 690px; transform: translateX(-50%);
-    width: 900px;
-    border-radius: 86px;
-    border: 14px solid #1f1f23;
-    background: #09090b;
-    overflow: hidden;
-    box-shadow: 0 24px 90px rgba(0,0,0,0.9), 0 0 0 3px #000;
-    z-index: 2;
+    position: absolute; left: 50%; top: ${DEVICE_TOP}px; transform: translateX(-50%);
+    width: ${SCREEN_W + BEZEL * 2}px;
+    padding: ${BEZEL}px;
+    border-radius: 112px;
+    background: #141416;
+    box-shadow:
+      inset 0 0 0 2px rgba(255,255,255,0.10),
+      0 0 0 2px #000,
+      0 50px 140px rgba(0,0,0,0.75);
   }
-  /* Full width, cropped only at the bottom. object-fit: cover was scaling the
-     1320px capture up to fill the frame's height and shaving the sides off,
-     which cut the left edge clean through the stat numbers. The phone UI is
-     the product here, so the width is the part that must survive. */
-  .shot { width: 100%; height: auto; display: block; }
+  .screen { border-radius: 96px; overflow: hidden; background: #000; height: ${SCREEN_H}px; }
+  .shot { width: 100%; height: 100%; display: block; }
   .placeholder {
-    width: 100%; height: 1894px; padding: 120px 70px;
-    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-    text-align: center; gap: 34px;
+    width: 100%; height: 100%; padding: 140px 70px;
+    display: flex; flex-direction: column; align-items: center; gap: 34px; text-align: center;
     background: repeating-linear-gradient(45deg, #0d0d10 0 28px, #121216 28px 56px);
   }
-  .ph-label { font-size: 30px; font-weight: 800; letter-spacing: 0.22em; color: ${YELLOW}; }
+  .ph-label { font-size: 32px; font-weight: 700; color: ${YELLOW}; }
   .ph-screen { font-size: 36px; font-weight: 600; color: #e4e4e7; line-height: 1.4; }
   .ph-note { font-size: 24px; color: #71717a; line-height: 1.6; }
 </style></head>
 <body>
-  <div class="glow"></div>
-  <div class="floor"></div>
   <div class="caption">
-    <h1>${markupHeadline(slide.headline, slide.accent_word)}</h1>
+    <h1>${escapeHtml(slide.headline)}</h1>
     ${slide.subhead ? `<p class="sub">${escapeHtml(slide.subhead)}</p>` : ''}
   </div>
-  <div class="device">${device}</div>
+  <div class="device"><div class="screen">${device}</div></div>
 </body></html>`;
 }
 
@@ -163,14 +129,12 @@ mkdirSync(OUT, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 mkdirSync(SHOTS, { recursive: true });
 
-let withShots = 0;
 const missing = [];
 
 for (const slide of data.slides) {
   const shot = join(SHOTS, `${slide.n}.png`);
   const hasShot = existsSync(shot);
-  if (hasShot) withShots++;
-  else missing.push(slide.n);
+  if (!hasShot) missing.push(slide.n);
 
   const htmlPath = join(TMP, `slide-${slide.n}.html`);
   writeFileSync(htmlPath, slideHtml(slide, hasShot ? shot : null));
@@ -198,10 +162,7 @@ rmSync(TMP, { recursive: true, force: true });
 
 console.log(`\n${data.slides.length} slides written to marketing/appstore/out/`);
 if (missing.length) {
-  console.log(
-    `\nNOT READY TO UPLOAD. Slides ${missing.join(', ')} still use placeholders.\n` +
-      `Drop real 1320x2868 captures into marketing/appstore/screenshots/<n>.png and re-run.`,
-  );
+  console.log(`NOT upload-ready: slides ${missing.join(', ')} still have placeholders.`);
 } else {
-  console.log(`\nAll ${withShots} slides use real screenshots. Ready to upload.`);
+  console.log('All slides use real captures. Upload-ready.');
 }

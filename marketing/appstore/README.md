@@ -3,13 +3,15 @@
 Six slides at 1320x2868, the 6.9 inch iPhone size. One set at that size covers
 every iPhone, because Apple scales down but never up.
 
-Concepts and copy generated with Gemini 4 Carbon via OpenRouter, briefed on the
-screenshot strategies of the Health & Fitness top charts, then fact checked
-against this codebase. THREE slides had to be rewritten because the copy
-described features that do not exist; see **Corrections** at the bottom.
+**Current set: 1.1 (December 2026).** The new look: the app's aurora behind
+the captions, sentence-case headlines, and the AI meal estimates in slot 3.
+It replaces the 1.0 set, which showed the old design and mentioned Pascal.
 
-All six use REAL captures from the running app, signed in as the App Store
-review demo client. No mockups, no placeholders.
+The screens are real captures of the real app, running in the iPhone 17 Pro
+Max simulator: the actual components, fonts, blur and status bar. They are
+filled with demo data (a demo client, Alex) instead of a real person's
+training, so every screen is populated and no client's numbers end up on a
+public listing.
 
 ## Build them
 
@@ -17,12 +19,11 @@ review demo client. No mockups, no placeholders.
 node marketing/appstore/build-slides.mjs
 ```
 
-Renders to `marketing/appstore/out/`. Each slide uses the real capture at
-`marketing/appstore/screenshots/<n>.png`. All six are present, so the current
-output is upload-ready. If a capture is ever removed the slide still renders,
-with a placeholder naming the screen, and the script refuses to call the set
-upload-ready. Apple requires screenshots to show the real app, so **a slide
-with a placeholder in it must not be uploaded**.
+Renders to `marketing/appstore/out/` (git-ignored). Each slide uses the
+capture at `marketing/appstore/screenshots/<n>.png`. If a capture is missing
+the slide renders with a placeholder naming the screen, and the script says
+the set is not upload-ready. **A slide with a placeholder must not be
+uploaded.**
 
 Edit the copy in `slides.json` and re-run. Nothing else needs touching.
 
@@ -43,96 +44,84 @@ Edit the copy in `slides.json` and re-run. Nothing else needs touching.
 
 **Caption voice.** Top-performing fitness captions use blunt imperative verbs and concrete gym nouns that state what the lifter actually does rather than pitching vague lifestyle promises. Every line reads like a direct cue on the gym floor, cutting filler words so the message lands in under two seconds.
 
-## The slides
+## The slides (1.1)
 
-### 1. YOUR COACH'S PLAN, READY TO LIFT
+The first three carry the listing, so they are the daily loop: today's
+session, logging it, and the new meal photos.
 
-> Every exercise and target laid out in your coach's exact order.
+| # | Headline | Line under it | Screen |
+|---|---|---|---|
+| 1 | Today's session, ready to go | Your coach's plan, your week and what's left to eat, the moment you open the app. | Home |
+| 2 | Beat last week's numbers | Type your weight and reps. Last week's sit right above them. | Workout, mid-session |
+| 3 | Snap your meal, get the macros | Take a photo and get the calories, protein, carbs and fat. Check it, then log it. | Add a meal, the estimate to check |
+| 4 | Know what's left to eat | Every meal counts against your daily plan. The ones you eat often are one tap. | Nutrition |
+| 5 | Watch your numbers climb | Lift charts and estimated 1RMs that you and your coach both see. | Progress, Exercise chart, 3M |
+| 6 | Set a target, close the gap | Add lift and session goals and see exactly how close you are. | Goals |
 
-- **Screen to capture**: Today's Workout screen showing a coach-assigned session with ordered exercises, set counts, and target reps.
-- **Composition**: Heavy white Sora headline stacked in the top 22 percent over a pure #000000 canvas, zinc grey subhead beneath. iPhone framed straight-on and cropped off the bottom edge below the fourth exercise card so UI typography reads clearly from search thumbnails.
-- **Accent**: The #FACC15 signal yellow 'Start Workout' button at the top of the session list and the word 'COACH'S' set in yellow in the headline.
-- **Accent word in headline**: `COACH'S`
-
-### 2. BEAT YOUR LAST SESSION
-
-> Last session's numbers sit inline. Feel a haptic on every PB.
-
-- **Screen to capture**: Active Set Logging screen on Barbell Bench Press with previous weights and reps shown inline beside current set inputs.
-- **Composition**: Headline aligned top center. Device pushed down and bled off the bottom edge, with an enlarged floating UI row callout overlapping the middle of the screen at 125 percent scale to spotlight the inline zinc grey 'Last' numbers next to today's heavier logged set.
-- **Accent**: A crisp #FACC15 'PB' badge illuminated on the completed top set inside the zoomed callout row.
-- **Accent word in headline**: `BEAT`
-
-### 3. WATCH YOUR NUMBERS CLIMB
-
-> Lift charts and estimated 1RMs you and your coach both see.
-
-- **Screen to capture**: Lift Progress detail screen showing an Estimated 1RM line chart for Squat above chronological exercise history.
-- **Composition**: Clean top-down hierarchy on #000000. Straight-on iPhone frame cropped near the bottom bezel so the 1RM graph fills the upper half of the screen and full past session entries remain legible underneath.
-- **Accent**: The upward #FACC15 trend line and glowing peak 1RM data point cutting across the dark zinc chart grid.
-- **Accent word in headline**: `CLIMB`
-
-### 4. SEE THE WORK STACK UP
-
-> Tap through full-screen progress photos and track your goals.
-
-- **Screen to capture**: Full-screen chronological Progress Photos viewer with story-style tap indicators at the top, paired with an active Goals tracking card.
-- **Composition**: Heavy white Sora headline centered at top over pure #000000, zinc grey subhead beneath. Device framed straight-on and bled off the bottom, showing a dated full-screen check-in photo with segmented tap bars at the top and a clean Goals progress card overlapping the lower third of the frame.
-- **Accent**: The #FACC15 active story segment bar above the check-in photo and the goal progress fill bar on the card below.
-- **Accent word in headline**: `STACK`
-
-### 5. SHOW UP. LEVEL UP PASCAL.
-
-> A custom 20-stage pixel character plus weekday gym reminders.
-
-- **Screen to capture**: Pascal character progression and customisation screen with a scheduled weekday workout reminder banner.
-- **Composition**: Headline at top. The dark app screen showcases Pascal in crisp pixel art with customisable slots and his 20-stage progression track, while a native device notification banner floats just above the top screen edge showing a scheduled 6:00 AM training reminder.
-- **Accent**: The #FACC15 stage level-up bar beneath Pascal.
-- **Accent word in headline**: `PASCAL`
-
-### 6. YOUR COACH SEES EVERY SET
-
-> Your coach reviews your logged history and adjusts your program.
-
-- **Screen to capture**: Completed Workout summary and Session History view showing logged working sets alongside an updated coach-assigned training block.
-- **Composition**: High-trust closing slide. Heavy white Sora headline stacked at top over a pure #000000 canvas with a zinc grey subhead. Straight-on iPhone cropped below the lower third showing completed sets recorded in history above the next adjusted workout block from the coach.
-- **Accent**: The #FACC15 completed session checkmark badge in the UI and the word 'COACH' set in yellow in the headline.
-- **Accent word in headline**: `COACH`
-
-## Recapturing the screens
-
-Already done once. Sign in as the demo client (credentials in `.env.local` as
-`DEMO_PASSWORD`, user `appreview@cmpdcollective.com`) and redo any screen that
-changes.
-
-Capture on the **iPhone 17 Pro Max** simulator, which is exactly 1320x2868:
-
-```
-xcrun simctl io booted screenshot marketing/appstore/screenshots/1.png
-```
-
-Populate the screens with real working weights and familiar compound lifts.
-The research was blunt about this: top trackers never ship empty states or
-placeholder zeros, and an empty chart reads as a dead app.
+Every line was checked against the code: "last week" is the hint above each
+set, prefills come from the last set, the estimate covers calories, protein,
+carbs and fat, saved meals re-log in one tap, goals cover lifts and session
+counts. Slide 3 says "get", not "in seconds": an estimate takes 10 to 20
+seconds.
 
 ## Listing copy
 
-**Subtitle** (27/30)
+Subtitle, promotional text, keywords, description, What's New and the review
+note for 1.1 are in `docs/RELEASE-1.1.md`, ready to paste.
 
-```
-Coach-Led Gym & Workout Log
-```
+## Recapturing the screens
 
-**Promotional text** (159/170)
+The demo screens live in `capture/`. They render the real components with
+fixture data, pin the clock to Thursday 10 December, 9:41 am, and answer every
+`/api` call from fixtures, so nothing needs a login or touches the database.
 
-```
-Your coach builds the program. You log every set. Track PBs, 1RM charts, photos, and full lift history. Invite based for clients, with self serve for trainers.
-```
-
-The full description, keywords and age rating answers are in
-`docs/APP-STORE-SUBMISSION.md`.
+1. Copy them into the app, at a path that is kept out of git (it must never
+   deploy):
+   ```
+   mkdir -p src/app/privacy/design-preview/screen
+   cp marketing/appstore/capture/Harness.tsx marketing/appstore/capture/page.tsx src/app/privacy/design-preview/
+   cp marketing/appstore/capture/route.ts src/app/privacy/design-preview/screen/
+   echo 'src/app/privacy/design-preview/' >> .git/info/exclude
+   ```
+2. Run the dev server, and build the app for the iPhone 17 Pro Max
+   simulator with `server.url` set to
+   `http://localhost:3000/privacy/design-preview` (copy the built `App.app`,
+   edit its `capacitor.config.json`, re-sign it with `codesign --force
+   --sign - App.app`, and `xcrun simctl install` it, so the repo's config is
+   never touched).
+3. Clean status bar:
+   ```
+   xcrun simctl status_bar booted override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
+   ```
+4. Pick a screen by writing its name to `marketing/appstore/capture/.screen`
+   (`home`, `workout`, `meal`, `nutrition`, `progress`, `goals`), then
+   capture:
+   ```
+   xcrun simctl io booted screenshot marketing/appstore/screenshots/1.png
+   ```
+   - Slide 3: on `meal`, tap Add a meal, add any photo, tap Estimate this
+     meal (the demo answers with a sample estimate), then scroll the sheet
+     until Log meal shows.
+   - Slide 5: on `progress`, tap Exercise, then 3M.
+5. Put the real app back: reinstall the normal build and run
+   `xcrun simctl status_bar booted clear`.
 
 ## Corrections
+
+### 1.1
+
+- **The 1.0 description promised a previous-best marker and an alert when
+  you beat it.** The celebration is switched off in the code
+  (`ExerciseCard.tsx`, "PR celebration disabled for now"), and nothing marks a
+  previous best on the workout screen. The 1.1 description drops both. What
+  is real, and kept, is the haptic tap when a set is logged.
+- **The 1.0 description said progress photos sit "side by side".** There is
+  no comparison view (see the 1.0 notes below). Dropped.
+- **The 1.0 description was hard-wrapped at about 76 characters**, so the
+  App Store shows ragged line breaks mid-sentence on a phone. The 1.1 text is
+  one line per paragraph.
+
+### 1.0
 
 Gemini's first pass claimed two things the app does not do. Both were caught by
 checking the source, and both would have been worse than embarrassing on a live
