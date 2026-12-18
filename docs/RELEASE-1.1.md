@@ -22,8 +22,8 @@ The update has two halves:
 | Item | State |
 |---|---|
 | Code: redesign, meal estimates, fixes | Done, on PR #69 (held) |
-| Launch package on top of #69 (17 Dec) | Done, branch `feat/web-aurora`, local: web restyle, tap a meal, Safari App Store banner, workout saved feedback, Past days calendar, My meals categories, past days keep their own target |
-| Database changes for the package | Two files in `supabase/migrations/pending/`, both tested on a local database. Run in production before the merge (Part 1, C) |
+| Launch package on top of #69 (17 Dec) | Done, branch `feat/web-aurora`, local: web restyle, tap a meal, Safari App Store banner, workout saved feedback, Past days calendar, My meals categories, past days keep their own target, and (19 Dec) the home calendar's day sheet in the new design |
+| Database changes for the package | Both run in production 19 Dec on Louis's go (Part 1, C). 44 saved meals sorted, none left without a category. Rerun the categories file just before the merge |
 | Launch-day merge check (17 Dec) | PR #71 merged into the package with no conflicts; the result typechecks and the production build passes |
 | Database migration for meals | Applied in production, 10 Dec |
 | `ANTHROPIC_API_KEY` in Vercel production | Set, 10 Dec |
@@ -48,9 +48,9 @@ The update has two halves:
 
 **After 1.0 is approved:**
 
-0. Run the two database changes in production FIRST (Claude on your go, or
-   paste them into the Supabase SQL editor): see Part 1, C. The Nutrition
-   screen and meal logging use the new columns and fail without them.
+0. ~~Run the two database changes in production.~~ **Done 19 Dec.** Just
+   before the merge, rerun the categories file to sort meals saved since
+   (Part 1, C).
 1. Push `feat/web-aurora` (the whole launch package, stacked on PR #69), merge
    it into PR #69, then merge PR #69 and confirm the production deploy
    (Claude, on your go). See "Web app restyle" below.
@@ -78,10 +78,9 @@ labelled "PREVIEW ONLY, DO NOT SUBMIT". They carry a
 Vercel protection-bypass secret (Vercel > project > Settings > Deployment
 Protection > Protection Bypass for Automation; the local copy is
 `~/.cmpd-preview-bypass`). They use the real database.
-- Build 12 shows the package up to the Past days calendar (deployed 16 Dec).
-  My meals categories and the stored targets can't go on the preview until
-  the two database changes are in production, because the preview uses the
-  real database and would fail without the new columns.
+- Build 12 shows the whole launch package (deployed 19 Dec, commit 352ac01,
+  deployment eddytrains-ig18uaasw), now that the two database changes are in
+  production.
 - **Never attach build 5, 7, 9, 11 or 12 to version 1.1.** The release is build 10.
 - Preview builds are archived with a build-number override, so the project
   file says 10. Any later upload must be **13 or higher**.
@@ -105,6 +104,10 @@ App Store Connect while 1.0 is waiting for review. Everything else is ready.
   a glance.
 - Floating glass tab bar (Home, Workout, Nutrition), and a tile sheet for
   the menu.
+- Tapping a day on Home's month calendar opens the same glass sheet as Past
+  days (19 Dec, Louis spotted the old pop-up): a Done, Missed, Today or
+  Coming up chip, the session and its program, a yellow Start workout, and
+  View workout and View log on done days. Web only (`WorkoutCalendar.tsx`).
 - One navigation rule: tab bar on every screen; the menu button on the main
   sections; a back button only on screens opened from inside another one.
 - Sign in, reset password, set password, accept invite and access paused
@@ -230,11 +233,11 @@ Before step 1 (added 15 Dec, Louis's launch package):
   is the webhook endpoint still enabled, did anyone pay for a program and get
   nothing (fulfil by hand), and subscribe the endpoint to
   `checkout.session.async_payment_succeeded`.
-- **C. The two database changes, before the merge.** Both only add columns,
-  are safe to run twice, and the live code keeps working after them, so they
-  can go in any time before step 1 (even now, which would also let build 12
-  show the whole package). Claude runs them on Louis's go with the Supabase
-  connector on the CMPD project, or paste each file into the SQL editor:
+- **C. The two database changes, before the merge. RUN 19 Dec 2026** on
+  Louis's go (Supabase connector, CMPD project): 44 saved meals sorted into
+  4 breakfast, 16 lunch, 19 dinner and 5 snacks. Left for launch day: run the
+  first file again just before the merge (below). Both only add columns, are
+  safe to run twice, and the live code keeps working after them:
   1. `supabase/migrations/pending/20261217_saved_meal_categories.sql`: the
      category column for My meals, and the one-off sort of meals already
      saved (each goes under the meal time it's most often logged at).
@@ -362,9 +365,11 @@ Before step 1 (added 15 Dec, Louis's launch package):
 9. **Launch email to every client, last of all.** "The new CMPD is here":
    the Aurora look, the three app screens, how to get the app (download, sign
    in with the same email and password, start today's session), and what's
-   new (new look, faster, a friendlier workout screen, and meal photos for
-   clients with nutrition on), plus the web link for Android and computers.
-   Email approved by Louis, 14 Dec 2026. The kit lives outside this repo
+   new (new look, faster, a friendlier workout screen, and for clients with
+   nutrition on, meal photos plus My meals sorted and the Past days
+   calendar), plus the web link for Android and computers. Email approved by
+   Louis 14 Dec 2026; the second nutrition card approved 19 Dec 2026 from a
+   test in his inbox. The kit lives outside this repo
    because it reads the client list (CMPD hub, `tools/client-email`, README
    there). Order, per Louis:
    - every other launch step done first (web update, 1.1 live, landing);
