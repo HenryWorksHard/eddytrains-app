@@ -312,3 +312,33 @@ export async function primeNativeChrome(): Promise<void> {
     await SplashScreen.hide();
   });
 }
+
+// ---------------------------------------------------------------------------
+// App Store rating
+// ---------------------------------------------------------------------------
+
+/**
+ * True when Apple's own rating pop-up can be asked for: the iOS app, on a
+ * build that has the AppReview plugin (build 13 on). Builds 10 and earlier,
+ * Android and the web all say false, so the ask is simply skipped there.
+ */
+export function canRequestAppReview(): boolean {
+  if (nativePlatform() !== 'ios') return false;
+  const cap = (window as Window & {
+    Capacitor?: { isPluginAvailable?: (name: string) => boolean };
+  }).Capacitor;
+  return cap?.isPluginAvailable?.('AppReview') ?? false;
+}
+
+/**
+ * Asks iOS for its rating pop-up. iOS decides whether it actually appears
+ * (at most three times a year, never again once they have rated), so this
+ * can't promise anything and returns nothing.
+ */
+export async function requestAppReview(): Promise<void> {
+  if (!canRequestAppReview()) return;
+  await quietly('app review', async () => {
+    const { AppReview } = await import('@capawesome/capacitor-app-review');
+    await AppReview.requestReview();
+  });
+}

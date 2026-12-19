@@ -15,6 +15,7 @@ import {
   Target,
   LogOut,
   Shield,
+  Star,
   type LucideIcon,
 } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
@@ -22,6 +23,9 @@ import { signOutAndClear } from '../lib/auth-helpers'
 import { acquireLoader, releaseLoader } from '@/components/loaderOverlay'
 import { preload, useSWRConfig } from 'swr'
 import { formatDateToString } from '../lib/dateUtils'
+import { nativePlatform } from '@/lib/native'
+import { APP_STORE_REVIEW_URL } from '../lib/app-store'
+import { noteRatedFromMenu } from '../lib/review-prompt'
 
 // The data behind the heavier menu screens, with the same keys and the same
 // fetch as those screens use, so starting it here means the screen finds it
@@ -69,8 +73,14 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
   const router = useRouter()
   const supabase = createClient()
   const [mounted, setMounted] = useState(false)
+  // Rate CMPD only in the iPhone app: Apple's review link fails for anyone
+  // who hasn't downloaded it, which is most people using the website.
+  const [iosApp, setIosApp] = useState(false)
 
-  useEffect(() => setMounted(true), [])
+  useEffect(() => {
+    setMounted(true)
+    setIosApp(nativePlatform() === 'ios')
+  }, [])
 
   const handleSignOut = async () => {
     // signOutAndClear also POSTs to /api/auth/sign-out-cleanup which
@@ -183,6 +193,24 @@ export function SlideOutMenu({ isOpen, onClose }: SlideOutMenuProps) {
         </div>
 
         <div className="flex flex-wrap gap-2 mt-4">
+          {iosApp && (
+            // Opens the App Store's write-a-review screen. The app's shell
+            // hands any link off the site to iOS, which opens the App Store,
+            // so this works on builds without the rating plugin too.
+            <a
+              href={APP_STORE_REVIEW_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                noteRatedFromMenu()
+                onClose()
+              }}
+              className="h-9 px-3.5 rounded-full bg-white/[0.08] inline-flex items-center gap-1.5 text-[13.5px] text-zinc-400 active:scale-95 transition-transform"
+            >
+              <Star className="w-[15px] h-[15px] text-yellow-400" />
+              Rate CMPD
+            </a>
+          )}
           {links.map(({ href, label, icon: Icon, external }) =>
             external ? (
               <a

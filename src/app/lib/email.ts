@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { APP_STORE_URL } from './app-store'
 
 // Transactional email via Resend.
 // Replaces the previous Klaviyo integration (removed 2026-04-20).
@@ -77,6 +78,8 @@ type SendInviteArgs = {
   token: string
   trainerName?: string | null
   orgName?: string | null
+  /** Clients get the App Store step. Trainers work on the web, so they don't. */
+  forClient?: boolean
 }
 
 
@@ -95,12 +98,44 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/**
+ * "Get the iPhone app" for client emails. The button in an email opens in
+ * Safari, so before 20 Dec 2026 a new client set their password on the
+ * website and was never told the App Store app existed.
+ */
+function appStoreButtonRows(lead: string): string {
+  return `
+                <tr>
+                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:16px;">
+                    ${lead}
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding-bottom:24px;">
+                    <a href="${APP_STORE_URL}" style="display:inline-block; background:#27272a; color:#fff; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
+                      Get the iPhone app
+                    </a>
+                  </td>
+                </tr>`
+}
+
+/** The short version, for emails to clients who likely have the app already. */
+function appStoreLineRow(): string {
+  return `
+                <tr>
+                  <td style="color:#a1a1aa; font-size:14px; line-height:1.6; padding-bottom:24px;">
+                    On iPhone? <a href="${APP_STORE_URL}" style="color:#facc15; text-decoration:none; font-weight:600;">Get CMPD Fitness on the App Store</a>
+                  </td>
+                </tr>`
+}
+
 export async function sendInviteEmail({
   email,
   fullName,
   token,
   trainerName,
   orgName,
+  forClient = true,
 }: SendInviteArgs): Promise<{ id: string | null | undefined; skipped?: boolean }> {
   if (!(await isEmailEnabled('invite'))) {
     return { id: null, skipped: true }
@@ -153,7 +188,9 @@ export async function sendInviteEmail({
                     Or copy this link into your browser:<br>
                     <span style="color:#a1a1aa; word-break:break-all;">${link}</span>
                   </td>
-                </tr>
+                </tr>${forClient ? appStoreButtonRows(
+                  '<strong style="color:#fff;">Then get the app.</strong> On iPhone, download CMPD Fitness from the App Store and sign in with this email and your new password. On Android or a computer, use it in your browser at app.cmpdcollective.com.',
+                ) : ''}
                 <tr>
                   <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
                     This link expires in 7 days. If you didn't expect this invite, you can ignore it.
@@ -243,7 +280,7 @@ export async function sendAccessRestoredEmail({
                       Open CMPD Fitness
                     </a>
                   </td>
-                </tr>
+                </tr>${appStoreLineRow()}
                 <tr>
                   <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
                     CMPD Fitness
@@ -625,7 +662,7 @@ export async function sendProgramAssignedEmail({
                       Open CMPD Fitness
                     </a>
                   </td>
-                </tr>
+                </tr>${appStoreLineRow()}
                 <tr>
                   <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
                     CMPD Fitness
@@ -669,10 +706,13 @@ export async function sendWelcomeAfterSignupEmail({
   email,
   fullName,
   trainerName,
+  forClient = true,
 }: {
   email: string
   fullName?: string | null
   trainerName?: string | null
+  /** Clients get the App Store step. Trainers work on the web, so they don't. */
+  forClient?: boolean
 }): Promise<{ id: string | null | undefined; skipped?: boolean }> {
   if (!(await isEmailEnabled('welcome_after_signup'))) {
     return { id: null, skipped: true }
@@ -722,7 +762,9 @@ export async function sendWelcomeAfterSignupEmail({
                       Open CMPD Fitness
                     </a>
                   </td>
-                </tr>
+                </tr>${forClient ? appStoreButtonRows(
+                  'On iPhone, get the CMPD Fitness app and sign in with this email and the password you just set.',
+                ) : ''}
                 <tr>
                   <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
                     CMPD Fitness
@@ -740,7 +782,7 @@ export async function sendWelcomeAfterSignupEmail({
     from: getFromAddress(),
     to: email,
     replyTo: await getReplyTo(),
-    subject: 'Welcome to CMPD Fitness — your account is ready',
+    subject: 'Welcome to CMPD Fitness, your account is ready',
     html,
     tags: [{ name: 'template', value: 'welcome_after_signup' }],
   })
