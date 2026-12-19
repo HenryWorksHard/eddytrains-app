@@ -6,6 +6,8 @@ import { createClient } from '@/app/lib/supabase/client'
 import { Loader2, AlertCircle, Eye, EyeOff, Check } from 'lucide-react'
 import CmpdWordmark from '@/components/CmpdWordmark'
 import CmpdLoader from '@/components/CmpdLoader'
+import { isNative } from '@/lib/native'
+import { APP_STORE_URL } from '@/app/lib/app-store'
 
 function AcceptInviteForm() {
   const router = useRouter()
@@ -22,7 +24,10 @@ function AcceptInviteForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState(false)
+  // 'home' goes straight to the dashboard. 'app' is a client in a browser:
+  // they stop on a screen that points them at the iPhone app first.
+  const [success, setSuccess] = useState<null | 'home' | 'app'>(null)
+  const [onIphone, setOnIphone] = useState(false)
 
   useEffect(() => {
     if (!token) {
@@ -49,6 +54,9 @@ function AcceptInviteForm() {
       .catch(() => setValidityError('Could not verify your invite link. Please try again.'))
       .finally(() => setValidating(false))
   }, [token])
+
+  // Full page load, so nothing cached from a previous account shows.
+  const goHome = () => window.location.replace('/dashboard')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -90,11 +98,16 @@ function AcceptInviteForm() {
         return
       }
 
-      setSuccess(true)
-      setTimeout(() => {
-        // Full page load, so nothing cached from a previous account shows.
-        window.location.replace('/dashboard')
-      }, 1200)
+      // A client setting up in a browser (the email's link opens Safari) is
+      // shown the App Store before the website, so they train in the app.
+      if (data.role === 'client' && !isNative()) {
+        setOnIphone(/iPhone|iPod/.test(navigator.userAgent))
+        setSuccess('app')
+        return
+      }
+
+      setSuccess('home')
+      setTimeout(goHome, 1200)
     } catch {
       setError('An unexpected error occurred')
     } finally {
@@ -119,6 +132,51 @@ function AcceptInviteForm() {
           <button onClick={() => router.push('/login')} className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform">
             Go to sign in
           </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (success === 'app') {
+    const appLink = (
+      <a
+        href={APP_STORE_URL}
+        className={`w-full h-14 flex items-center justify-center font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform ${
+          onIphone ? 'bg-yellow-400 text-black' : 'bg-white/10 text-white'
+        }`}
+      >
+        Get the iPhone app
+      </a>
+    )
+    const webButton = (
+      <button
+        type="button"
+        onClick={goHome}
+        className={`w-full h-14 flex items-center justify-center font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform ${
+          onIphone ? 'bg-white/10 text-white' : 'bg-yellow-400 text-black'
+        }`}
+      >
+        {onIphone ? 'Continue in the browser' : 'Continue'}
+      </button>
+    )
+    return (
+      <div className="plain-black min-h-screen flex items-center justify-center px-6">
+        <div className="w-full max-w-sm">
+          <CmpdWordmark width={132} className="mb-9" />
+          <div className="w-14 h-14 rounded-full bg-yellow-400 flex items-center justify-center mb-5">
+            <Check className="w-7 h-7 text-black" strokeWidth={3} />
+          </div>
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">You&apos;re in</h1>
+          <p className="text-zinc-400 text-[15px] mt-1.5 mb-8">
+            {onIphone
+              ? 'Now get the CMPD Fitness app and sign in with '
+              : 'Your account is ready. On iPhone, get the CMPD Fitness app and sign in with '}
+            <span className="text-white">{email}</span> and the password you just set.
+          </p>
+          <div className="space-y-3">
+            {onIphone ? appLink : webButton}
+            {onIphone ? webButton : appLink}
+          </div>
         </div>
       </div>
     )

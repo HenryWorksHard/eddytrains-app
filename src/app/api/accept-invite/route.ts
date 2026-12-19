@@ -85,8 +85,9 @@ export async function POST(request: NextRequest) {
       .eq('user_id', row.user_id)
       .is('used_at', null)
 
-    // Flip profile flags so middleware lets them through
-    await admin
+    // Flip profile flags so middleware lets them through. The role comes back
+    // so a client can be pointed at the iPhone app (trainers work on the web).
+    const { data: acceptedProfile } = await admin
       .from('profiles')
       .update({
         password_changed: true,
@@ -94,6 +95,9 @@ export async function POST(request: NextRequest) {
         status: 'active',
       })
       .eq('id', row.user_id)
+      .select('role')
+      .maybeSingle()
+    const role = (acceptedProfile?.role as string | undefined) ?? null
 
     // Fire-and-forget welcome email — don't block the response if Resend
     // hiccups. Resolve the new client's name + the inviting trainer's name
@@ -117,6 +121,7 @@ export async function POST(request: NextRequest) {
         email: row.email,
         fullName: clientRes.data?.full_name ?? null,
         trainerName: trainerRes.data?.full_name ?? null,
+        forClient: role === 'client',
       }).catch((e) => {
         console.error('[accept-invite] welcome email send failed:', e)
       })
@@ -126,7 +131,7 @@ export async function POST(request: NextRequest) {
 
     // Invalidate the middleware's profile cache so the new password_changed
     // value takes effect immediately rather than on the next 60s refresh.
-    const response = NextResponse.json({ success: true, email: row.email })
+    const response = NextResponse.json({ success: true, email: row.email, role })
     response.cookies.delete('cmpd-profile-cache')
     return response
   } catch (error) {

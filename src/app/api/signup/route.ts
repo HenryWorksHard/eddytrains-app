@@ -207,6 +207,8 @@ export async function POST(request: NextRequest) {
         fullName: fullName || null,
         token: tokenRow.token,
         orgName,
+        // A trainer signing up for their own org: no App Store step.
+        forClient: false,
       })
       emailSent = true
     } catch (e) {

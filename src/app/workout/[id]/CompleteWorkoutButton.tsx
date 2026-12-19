@@ -8,6 +8,7 @@ import { Star, X } from 'lucide-react'
 import { mutate } from 'swr'
 import { createClient } from '../../lib/supabase/client'
 import { hapticNotify } from '@/lib/native'
+import { afterWorkoutFinished } from '@/app/lib/review-prompt'
 import { useUnloggedDrafts } from './WorkoutProgress'
 
 interface CompleteWorkoutButtonProps {
@@ -572,6 +573,9 @@ export default function CompleteWorkoutButton({
     setSavePhase('saved')
     // Finishing the session is the one moment worth a real buzz.
     hapticNotify('success')
+    // Counts the finish, and on a good one may ask iOS for its rating pop-up
+    // once Home is open (rules in review-prompt.ts).
+    afterWorkoutFinished(rating?.rating)
     setIsCompleted(true)
     setNavigatingHome(true)
     setIsLoading(false)
