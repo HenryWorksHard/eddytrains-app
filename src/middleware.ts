@@ -141,12 +141,18 @@ export async function middleware(request: NextRequest) {
   // that is the entire point of it. It cannot be abused to set a price: the
   // amount is resolved from Stripe, never from the request.
   //
+  // /api/guides/* and /guides/unsubscribe are public for the free guides on
+  // the landing site: sign-ups arrive server to server (shared secret, like
+  // /api/intake) and the unsubscribe link in each email works for someone who
+  // has no account. /api/cron/* is called by Vercel Cron with no session and
+  // checks CRON_SECRET itself.
+  //
   // /api/stripe/webhook is public because Stripe posts it with no session;
   // the route verifies Stripe's signature itself. It was missing from this
   // list until 11 Dec 2026, so every Stripe event got a 307 to /login and
   // nothing Stripe sent (program purchases, subscription changes, failed
   // payments) ever reached the app.
-  const publicRoutes = ['/login', '/signup', '/api/signup', '/reset-password', '/update-password', '/auth/callback', '/join', '/api/exercises', '/accept-invite', '/api/accept-invite', '/api/auth/send-password-reset', '/api/auth/sign-out-cleanup', '/api/log/client-diagnostic', '/api/intake', '/api/checkout/program', '/api/stripe/webhook', '/privacy', '/support', '/.well-known', '/access-paused']
+  const publicRoutes = ['/login', '/signup', '/api/signup', '/reset-password', '/update-password', '/auth/callback', '/join', '/api/exercises', '/accept-invite', '/api/accept-invite', '/api/auth/send-password-reset', '/api/auth/sign-out-cleanup', '/api/log/client-diagnostic', '/api/intake', '/api/checkout/program', '/api/stripe/webhook', '/api/guides', '/guides/unsubscribe', '/api/cron', '/privacy', '/support', '/.well-known', '/access-paused']
   const isPublicRoute = publicRoutes.some(route => pathname.startsWith(route))
 
   if (!user && !isPublicRoute) {
