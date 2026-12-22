@@ -8,6 +8,12 @@ import { cleanCategory, cleanItems, cleanMealName, type MealCategory, type MealI
  * Server only: it reads ANTHROPIC_API_KEY. The photos and note go to Anthropic
  * for this one request and are not stored anywhere by CMPD.
  *
+ * Stand-in route (22 Dec 2026): while OPENROUTER_API_KEY is set, the same
+ * request goes through OpenRouter's Anthropic-style endpoint instead, pinned
+ * to Anthropic as the only provider and with data collection denied. Same
+ * model, prompt and schema. To go back to Anthropic direct, remove
+ * OPENROUTER_API_KEY from Vercel and redeploy.
+ *
  * Structured output (output_config.format) guarantees the reply parses into
  * the schema below. Server-side fallbacks ("default") re-run the request on
  * the model Anthropic recommends if Claude Opus 5.5's safety classifiers ever
@@ -15,6 +21,8 @@ import { cleanCategory, cleanItems, cleanMealName, type MealCategory, type MealI
  */
 
 const MODEL = 'claude-opus-5-5'
+const OPENROUTER_MODEL = 'anthropic/claude-opus-5.5'
+const OPENROUTER_URL = 'https://openrouter.ai/api'
 
 const SYSTEM = `You estimate the calories and macronutrients of a meal from photos, a written description, or both, for a fitness tracking app. The person logs your estimate against their daily targets and can correct it before saving.
 
@@ -87,11 +95,21 @@ export type EstimateResult =
 
 let client: Anthropic | null = null
 
+/** True while meal estimates go through OpenRouter rather than Anthropic direct. */
+export function viaOpenRouter(): boolean {
+  return Boolean(process.env.OPENROUTER_API_KEY?.trim())
+}
+
 function getClient(): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim()
-  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set')
   // One attempt, bounded under the route's maxDuration. A failed estimate is
   // cheap for the person to retry; a hung function is not.
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim()
+  if (openRouterKey) {
+    client ??= new Anthropic({ baseURL: OPENROUTER_URL, authToken: openRouterKey, timeout: 50_000, maxRetries: 0 })
+    return client
+  }
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim()
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set')
   client ??= new Anthropic({ apiKey, timeout: 50_000, maxRetries: 0 })
   return client
 }
@@ -111,29 +129,42 @@ export async function estimateMeal(
       : `${photos.length === 1 ? 'one photo' : `${photos.length} photos`} of one meal. ${
           note ? `Note from the person who ate it: ${note}` : 'The person added no note.'
         }`) + (localTime ? ` Logged at ${localTime} their local time.` : '')
-  const response = await getClient().beta.messages.create({
-    model: MODEL,
+  const request = {
     max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
     system: SYSTEM,
     output_config: {
-      effort: 'medium',
-      format: { type: 'json_schema', schema: SCHEMA },
+      effort: 'medium' as const,
+      format: { type: 'json_schema' as const, schema: SCHEMA },
     },
     messages: [
       {
-        role: 'user',
+        role: 'user' as const,
         content: [
           ...photos.map((image) => ({
             type: 'image' as const,
             source: { type: 'base64' as const, media_type: image.mediaType, data: image.data },
           })),
-          { type: 'text', text: prompt },
+          { type: 'text' as const, text: prompt },
         ],
       },
     ],
-  })
+  }
+  const response = viaOpenRouter()
+    ? // OpenRouter has no server-side fallbacks, so a photo the model declines
+      // comes back as a refusal and the person types the meal instead.
+      // `provider` is OpenRouter's own field: Anthropic only, never a cheaper
+      // host of the model, and no logging of the photo or note.
+      await getClient().messages.create({
+        ...request,
+        model: OPENROUTER_MODEL,
+        provider: { order: ['anthropic'], allow_fallbacks: false, data_collection: 'deny' },
+      } as Anthropic.MessageCreateParamsNonStreaming)
+    : await getClient().beta.messages.create({
+        ...request,
+        model: MODEL,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+      })
 
   const usage = { input: response.usage.input_tokens, output: response.usage.output_tokens }
 

@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { NextRequest, NextResponse } from 'next/server'
-import { MAX_PHOTOS, estimateMeal, type ImageMediaType } from '@/app/lib/meal-ai'
+import { MAX_PHOTOS, estimateMeal, viaOpenRouter, type ImageMediaType } from '@/app/lib/meal-ai'
 import { clip } from '@/app/lib/meal-items'
 import { DAILY_PHOTO_LIMIT, readBody, requireMealLogCaller, sumItems } from '@/app/lib/meal-log'
 
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
   const started = Date.now()
   try {
     const result = await estimateMeal(images, note, time)
-    console.log('[analyze]', result.kind, images.length ? `${images.length} photo(s)` : 'text only', `${Date.now() - started}ms`, result.usage)
+    console.log('[analyze]', viaOpenRouter() ? 'openrouter' : 'anthropic', result.kind, images.length ? `${images.length} photo(s)` : 'text only', `${Date.now() - started}ms`, result.usage)
 
     if (result.kind !== 'ok') {
       await record(false, result.usage)
