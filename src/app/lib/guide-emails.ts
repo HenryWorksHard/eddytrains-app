@@ -121,6 +121,10 @@ export type GuideEmailLead = {
 type Block =
   | { kind: 'p'; text: string }
   | { kind: 'button'; label: string; href: string }
+  /** A picture that links somewhere. Left out of the plain text version. */
+  | { kind: 'image'; src: string; alt: string; href: string; width: number; height: number }
+  /** A quiet text link under a button. */
+  | { kind: 'link'; label: string; href: string }
 
 type Rendered = { subject: string; html: string; text: string }
 
@@ -130,6 +134,10 @@ function links(lead: GuideEmailLead, step: number) {
   const utm = `utm_source=guide&utm_medium=email&utm_campaign=guide-${lead.guide}&utm_content=e${step}`
   return {
     guide: `${SITE}/guides/${lead.guide}/read`,
+    pdf: `${SITE}/guides/${lead.guide}.pdf`,
+    // The four exercises in one picture, made with the PDFs by the landing
+    // site's scripts/guide-booklet.mts.
+    picture: `${SITE}/guides/email/${lead.guide}.jpg`,
     program: `${SITE}/program/${lead.guide}?${utm}`,
     // Plain, because it is shown as text in the PS.
     custom: `${SITE}/custom`,
@@ -152,8 +160,10 @@ function content(step: number, lead: GuideEmailLead): { subject: string; blocks:
         subject: `Here is ${lower(g.title)}`,
         blocks: [
           { kind: 'p', text: hi },
-          { kind: 'p', text: `Here is ${lower(g.title)}: four exercises from week one of ${g.program}, how to do each one, and how often.` },
+          { kind: 'p', text: `Here is ${lower(g.title)}: four exercises from week one of ${g.program}, how to do each one, where you should feel it, and how often.` },
+          { kind: 'image', src: l.picture, alt: `The four exercises in ${lower(g.title)}`, href: l.guide, width: 480, height: 468 },
           { kind: 'button', label: 'Open the guide', href: l.guide },
+          { kind: 'link', label: 'Or save the PDF, with a tick sheet for your first four sessions', href: l.pdf },
           { kind: 'p', text: 'Do them twice a week for the next two weeks, with at least two days between. Keep the pain rule in mind: up to about 4 out of 10 during a set is fine, as long as it settles within a day and is no worse the next morning.' },
           { kind: 'p', text: `Over the next ten days I will send you a few short emails about ${g.topic}. If you have a question, just reply. It comes straight to me.` },
           { kind: 'p', text: 'Eddy' },
@@ -231,19 +241,36 @@ export function renderGuideEmail(step: number, lead: GuideEmailLead): Rendered {
   const logoUrl = `${getAppUrl()}/logo.svg`
 
   const rows = blocks
-    .map((b) =>
-      b.kind === 'p'
-        ? `
+    .map((b) => {
+      switch (b.kind) {
+        case 'p':
+          return `
                 <tr>
                   <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:16px;">${linkify(escapeHtml(b.text))}</td>
                 </tr>`
-        : `
+        case 'image':
+          return `
+                <tr>
+                  <td style="padding:8px 0 20px;">
+                    <a href="${b.href}" style="text-decoration:none;"><img src="${b.src}" alt="${escapeHtml(b.alt)}" width="${b.width}" height="${b.height}" style="display:block; width:100%; max-width:${b.width}px; height:auto; border:0;" /></a>
+                  </td>
+                </tr>`
+        case 'link':
+          return `
+                <tr>
+                  <td style="padding:0 0 24px; font-size:14px; line-height:1.5;">
+                    <a href="${b.href}" style="color:#facc15; text-decoration:none;">${escapeHtml(b.label)}</a>
+                  </td>
+                </tr>`
+        default:
+          return `
                 <tr>
                   <td style="padding:8px 0 24px;">
                     <a href="${b.href}" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">${escapeHtml(b.label)}</a>
                   </td>
-                </tr>`,
-    )
+                </tr>`
+      }
+    })
     .join('')
 
   const footer = `You are getting this because you asked for ${lower(g.title)} at cmpdcollective.com.`
@@ -280,7 +307,7 @@ export function renderGuideEmail(step: number, lead: GuideEmailLead): Rendered {
   `
 
   const text = [
-    ...blocks.map((b) => (b.kind === 'p' ? b.text : `${b.label}: ${b.href}`)),
+    ...blocks.flatMap((b) => (b.kind === 'p' ? [b.text] : b.kind === 'image' ? [] : [`${b.label}: ${b.href}`])),
     '--',
     ...(step > 1 ? [`Your guide: ${l.guide}`] : []),
     footer,
