@@ -21,14 +21,16 @@ import {
 } from 'lucide-react'
 import GlassTabBar, { type TabItem } from '@/app/components/nav/GlassTabBar'
 import MenuSheet, { type MenuTile } from '@/app/components/nav/MenuSheet'
+import SideNav, { type SideGroup } from '@/app/components/nav/SideNav'
 import { HamburgerButton } from '@/app/components/SlideOutMenu'
 import { useIsNativeApp } from '@/hooks/useIsNativeApp'
 
 // The coach and admin side of the app, in the same frame as the client app
 // (Louis, 25 Dec 2026: "look exactly like the user app, just with the
-// additional features"): the floating menu button, the tile sheet and the
-// glass tab bar are the client's own components with different places in them,
-// at every screen size. It replaced the old sidebar.
+// additional features"). On a phone that's the floating menu button, the tile
+// sheet and the glass tab bar. On a laptop or a wide monitor it's the left
+// menu (SideNav), because the web shouldn't look like the phone app. All of
+// them are the client's own components with different places in them.
 //
 // Wrap a page or a section's layout in it. It also carries .portal-page, which
 // switches on the class mapping at the end of globals.css that gives the older
@@ -69,27 +71,46 @@ const M = {
   emails: { href: '/platform/emails', label: 'Account emails', icon: Mail },
 } satisfies Record<string, MenuTile>
 
-/** The three tabs and the menu tiles for whoever is signed in. */
-function placesFor(me: Me, native: boolean): { tabs: TabItem[]; tiles: MenuTile[] } {
+const side = (...tiles: MenuTile[]): TabItem[] => tiles.map((t) => ({ ...t, match: under(t.href) }))
+
+/** The phone's three tabs and menu tiles, and the laptop's left menu, for whoever is signed in. */
+function placesFor(me: Me, native: boolean): { tabs: TabItem[]; tiles: MenuTile[]; groups: SideGroup[] } {
   const enquiries = me.canSeeEnquiries ? [M.enquiries] : []
   if (me.role === 'super_admin' && !me.impersonating) {
+    const tabs = [T.platform, T.enquiries, T.contacts]
     return {
-      tabs: [T.platform, T.enquiries, T.contacts],
+      tabs,
       tiles: [M.trainers, M.companies, M.guides, M.emails, M.settings],
+      groups: [
+        { items: tabs },
+        { label: 'Coaches', items: side(M.trainers, M.companies) },
+        { label: 'Emails', items: side(M.guides, M.emails) },
+        { label: 'Account', items: side(M.settings) },
+      ],
     }
   }
   if (me.role === 'company_admin' && !me.impersonating) {
-    return { tabs: [T.dashboard, T.companyClients, T.programs], tiles: [M.companyTrainers, ...enquiries, M.settings] }
+    const tabs = [T.dashboard, T.companyClients, T.programs]
+    return {
+      tabs,
+      tiles: [M.companyTrainers, ...enquiries, M.settings],
+      groups: [
+        { items: tabs },
+        { label: 'Company', items: side(M.companyTrainers, ...enquiries) },
+        { label: 'Account', items: side(M.settings) },
+      ],
+    }
   }
+  const tabs = [T.dashboard, T.clients, T.programs]
+  // Never a way to pay inside the iOS app (App Store rule).
+  const billing = me.isSoloTrainer && !me.impersonating && !native ? [M.billing] : []
   return {
-    tabs: [T.dashboard, T.clients, T.programs],
-    tiles: [
-      ...enquiries,
-      M.nutrition,
-      M.schedules,
-      // Never a way to pay inside the iOS app (App Store rule).
-      ...(me.isSoloTrainer && !me.impersonating && !native ? [M.billing] : []),
-      M.settings,
+    tabs,
+    tiles: [...enquiries, M.nutrition, M.schedules, ...billing, M.settings],
+    groups: [
+      { items: tabs },
+      { label: 'Coaching', items: side(M.schedules, M.nutrition, ...enquiries) },
+      { label: 'Account', items: side(...billing, M.settings) },
     ],
   }
 }
@@ -153,11 +174,11 @@ function useMe(): Me | null {
   }
 }
 
-/** The organisation's logo and name, top right, where the client app has the streak. */
+/** The organisation's logo and name, top right on a phone, where the client app has the streak. */
 function OrgChip({ name, logoUrl }: { name: string; logoUrl: string | null }) {
   const [broken, setBroken] = useState(false)
   return (
-    <span className="flex items-center gap-2 text-sm font-medium text-zinc-400">
+    <span className="lg:hidden flex items-center gap-2 text-sm font-medium text-zinc-400">
       {logoUrl && !broken && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={logoUrl} alt="" className="w-6 h-6 rounded-md object-contain bg-black" onError={() => setBroken(true)} />
@@ -182,7 +203,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 })
   }, [pathname])
 
-  const { tabs, tiles } = me ? placesFor(me, native) : { tabs: [], tiles: [] }
+  const { tabs, tiles, groups } = me ? placesFor(me, native) : { tabs: [], tiles: [], groups: [] }
   const isSection = SECTIONS.has(pathname)
 
   const goBack = () => {
@@ -212,11 +233,12 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <MenuSheet isOpen={menuOpen} onClose={closeMenu} tiles={tiles} />
+      <SideNav groups={groups} note={me && me.role !== 'super_admin' && me.orgName !== 'CMPD' ? me.orgName : undefined} />
 
       <main className="px-4 pt-2 pb-4">
-        <div className="h-10 flex items-center justify-between gap-3">
+        <div className={`h-10 flex items-center justify-between gap-3 ${isSection && !me?.impersonating ? 'lg:h-5' : 'lg:mt-3'}`}>
           {isSection ? (
-            <span className="w-[38px] shrink-0" />
+            <span className="w-[38px] lg:w-0 shrink-0" />
           ) : (
             <button
               type="button"

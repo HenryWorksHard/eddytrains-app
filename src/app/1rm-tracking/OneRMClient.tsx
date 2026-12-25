@@ -130,7 +130,7 @@ export default function OneRMClient({ initialOneRMs, progressData }: Props) {
         </div>
         <div className="px-1 pt-2 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">1RM tracking</h1>
+            <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight">1RM tracking</h1>
             <p className="text-zinc-400 text-[15px] mt-0.5">Your one-rep maxes</p>
           </div>
           {editing ? (

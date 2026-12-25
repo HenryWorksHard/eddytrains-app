@@ -281,7 +281,7 @@ export default function ProgressPicturesClient({ initialImages }: Props) {
           <BackButton />
         </div>
         <div className="px-1 pt-2">
-          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">Progress pictures</h1>
+          <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight">Progress pictures</h1>
           <p className="text-zinc-400 text-[15px] mt-0.5">Track your transformation</p>
         </div>
       </header>
@@ -306,7 +306,7 @@ export default function ProgressPicturesClient({ initialImages }: Props) {
         <button
           onClick={startUpload}
           disabled={uploading}
-          className="w-full h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
+          className="w-full lg:w-fit lg:px-10 h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
         >
           {uploading ? (
             <>

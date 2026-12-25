@@ -549,7 +549,7 @@ export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
             aria-label="Pick a date"
           >
             <span className="block text-[15px] text-zinc-400">{getDayName(selectedDate)}</span>
-            <span className="block text-[26px] font-bold tracking-tight text-white leading-tight truncate">{formatDisplayDate(selectedDate)}</span>
+            <span className="block text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight truncate">{formatDisplayDate(selectedDate)}</span>
           </button>
           
           <div className="flex gap-2 shrink-0">
@@ -671,7 +671,7 @@ export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
                         <button
                           onClick={() => completeWorkout(workout.workoutId, workout.clientProgramId)}
                           disabled={saving}
-                          className="w-full h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
+                          className="w-full lg:w-fit lg:px-10 h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] inline-flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
                         >
                           {saving ? (
                             <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
@@ -690,7 +690,7 @@ export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
                             setWorkoutsWithChanges(prev => ({ ...prev, [workout.workoutId]: false }))
                           }}
                           disabled={!workoutsWithChanges[workout.workoutId]}
-                          className={`w-full h-14 rounded-full font-semibold text-[17px] inline-flex items-center justify-center gap-2 transition-transform ${
+                          className={`w-full lg:w-fit lg:px-10 h-14 rounded-full font-semibold text-[17px] inline-flex items-center justify-center gap-2 transition-transform ${
                             workoutsWithChanges[workout.workoutId]
                               ? 'bg-yellow-400 text-black active:scale-[0.98]'
                               : 'bg-white/10 text-zinc-400 cursor-not-allowed'
@@ -712,11 +712,11 @@ export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
       {/* Date Picker Modal */}
       {showDatePicker && (
         <div 
-          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center"
+          className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end lg:items-center justify-center"
           onClick={() => setShowDatePicker(false)}
         >
           <div 
-            className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+            className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl lg:rounded-3xl w-full max-w-md px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-center pb-3">

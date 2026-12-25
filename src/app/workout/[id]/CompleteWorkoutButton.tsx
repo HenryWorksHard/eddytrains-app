@@ -643,7 +643,7 @@ export default function CompleteWorkoutButton({
           <button
             onClick={handleUpdate}
             id="update-workout-btn"
-            className="w-full h-14 bg-white/10 text-white px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
+            className="w-full lg:w-fit lg:px-10 h-14 bg-white/10 text-white px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -681,7 +681,7 @@ export default function CompleteWorkoutButton({
         <div className="px-4 mt-6 mb-8">
           <button
             disabled
-            className="w-full h-14 bg-yellow-400 text-black px-6 rounded-full font-semibold text-[17px] flex items-center justify-center gap-2"
+            className="w-full lg:w-fit lg:px-10 h-14 bg-yellow-400 text-black px-6 rounded-full font-semibold text-[17px] flex items-center justify-center gap-2"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -711,7 +711,7 @@ export default function CompleteWorkoutButton({
         <button
           onClick={handleComplete}
           disabled={isLoading}
-          className="w-full h-14 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-black px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
+          className="w-full lg:w-fit lg:px-10 h-14 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 text-black px-6 rounded-full font-semibold text-[17px] transition-colors flex items-center justify-center gap-2"
         >
           {isLoading ? (
             <>

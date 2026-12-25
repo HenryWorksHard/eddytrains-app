@@ -94,7 +94,7 @@ export function HamburgerButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="w-[38px] h-[38px] rounded-full bg-white/10 backdrop-blur-md text-zinc-300 flex items-center justify-center active:scale-95 transition-transform"
+      className="lg:hidden w-[38px] h-[38px] rounded-full bg-white/10 backdrop-blur-md text-zinc-300 flex items-center justify-center active:scale-95 transition-transform"
       aria-label="Open menu"
     >
       <Menu className="w-5 h-5" />

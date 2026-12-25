@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, Search, X } from 'lucide-react'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
 
 // The coach and admin side's building blocks. Every size, colour and corner
@@ -25,20 +25,22 @@ export function HomeGreeting({ name }: { name: string | null }) {
       <p className="text-[15px] text-zinc-400 min-h-[22px]">
         {mounted && now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
       </p>
-      <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight mt-0.5 min-h-[33px]">
+      <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight mt-0.5 min-h-[33px]">
         {mounted && (name ? `${hello}, ${name}` : hello)}
       </h1>
     </header>
   )
 }
 
-/** The yellow card that leads a Home screen: the one thing to do next. */
+/** The yellow card that leads a Home screen: the one thing to do next. On a laptop its button sits beside the words. */
 export function HeroCard({ label, title, detail, children }: { label: string; title: string; detail: string; children?: ReactNode }) {
   return (
-    <div className="rounded-[28px] bg-yellow-400 text-black px-[22px] pt-6 pb-[22px]">
-      <p className="text-sm font-semibold opacity-70">{label}</p>
-      <h2 className="text-[27px] font-extrabold tracking-tight leading-[1.15] mt-2 break-words">{title}</h2>
-      <p className="text-[15px] opacity-75 mt-2.5">{detail}</p>
+    <div className="rounded-[28px] bg-yellow-400 text-black px-[22px] pt-6 pb-[22px] lg:px-8 lg:py-6 lg:flex lg:items-center lg:justify-between lg:gap-8">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold opacity-70">{label}</p>
+        <h2 className="text-[27px] font-extrabold tracking-tight leading-[1.15] mt-2 lg:mt-1 break-words">{title}</h2>
+        <p className="text-[15px] opacity-75 mt-2.5 lg:mt-1.5">{detail}</p>
+      </div>
       {children}
     </div>
   )
@@ -48,7 +50,7 @@ export function HeroButton({ href, icon, children }: { href: string; icon?: Reac
   return (
     <Link
       href={href}
-      className="mt-[22px] h-14 rounded-full bg-black text-yellow-400 flex items-center justify-center gap-2.5 font-semibold text-[17px] active:scale-[0.98] transition-transform"
+      className="mt-[22px] lg:mt-0 h-14 lg:h-[52px] lg:px-8 lg:shrink-0 rounded-full bg-black text-yellow-400 flex items-center justify-center gap-2.5 font-semibold text-[17px] active:scale-[0.98] transition-transform"
     >
       {icon}
       {children}
@@ -308,7 +310,7 @@ export function SwitchRow({ title, detail, ...toggle }: { title: string; detail:
   )
 }
 
-/** The same slide-up sheet as the menu, for details and forms. */
+/** Details and forms: the same slide-up sheet as the menu on a phone, a centred pop-up on a laptop. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const mounted = useMounted()
   useEffect(() => {
@@ -329,11 +331,14 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="fixed left-0 right-0 bottom-0 z-[71] mx-auto w-full max-w-2xl max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-[34px] bg-[rgba(24,24,24,0.82)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] px-[18px] pt-3 sheet-rise"
+        className="fixed left-0 right-0 bottom-0 lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 z-[71] mx-auto w-full max-w-2xl lg:max-w-xl max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-[34px] lg:rounded-[30px] bg-[rgba(24,24,24,0.82)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] px-[18px] lg:px-6 pt-3 lg:pt-6 sheet-rise"
         style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom) + 0.5rem), 1.5rem)' }}
       >
-        <button type="button" onClick={onClose} aria-label="Close" className="block mx-auto mb-[18px] w-10 h-[5px] rounded-full bg-white/25" />
-        <h2 className="text-[22px] font-bold tracking-tight text-white px-1 mb-4 break-words">{title}</h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="block lg:hidden mx-auto mb-[18px] w-10 h-[5px] rounded-full bg-white/25" />
+        <button type="button" onClick={onClose} aria-label="Close" className="hidden lg:flex absolute right-5 top-5 w-9 h-9 rounded-full bg-white/10 text-zinc-300 hover:text-white items-center justify-center cursor-pointer">
+          <X className="w-4 h-4" />
+        </button>
+        <h2 className="text-[22px] font-bold tracking-tight text-white px-1 lg:pr-12 mb-4 break-words">{title}</h2>
         {children}
       </div>
     </>,

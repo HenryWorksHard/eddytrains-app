@@ -25,7 +25,7 @@ export default function AppHeader({ title, showBack, onBack, rightElement }: App
       )}
 
       <header className="px-4 pt-2">
-        <div className="h-10 flex items-center">
+        <div className={`h-10 flex items-center ${showBack ? 'lg:mt-3' : 'lg:h-5'}`}>
           {showBack && (
             <button
               type="button"
@@ -41,7 +41,7 @@ export default function AppHeader({ title, showBack, onBack, rightElement }: App
         {(title || rightElement) && (
           <div className="px-1 pt-2 flex items-center justify-between gap-3">
             {title ? (
-              <h1 className="min-w-0 text-[26px] font-bold tracking-tight text-white leading-tight break-words">{title}</h1>
+              <h1 className="min-w-0 text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight break-words">{title}</h1>
             ) : (
               <span />
             )}

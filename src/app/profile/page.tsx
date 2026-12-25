@@ -589,7 +589,7 @@ export default function ProfilePage() {
         {/* Logout */}
         <button
           onClick={handleLogout}
-          className="w-full h-14 rounded-full bg-white/[0.075] text-white font-semibold text-[17px] active:scale-[0.98] transition-transform"
+          className="w-full lg:w-fit lg:px-10 h-14 rounded-full bg-white/[0.075] text-white font-semibold text-[17px] active:scale-[0.98] transition-transform"
         >
           Sign out
         </button>

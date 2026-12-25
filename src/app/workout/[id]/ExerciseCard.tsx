@@ -289,11 +289,11 @@ function SwapExerciseModal({
   
   return (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center"
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end lg:items-center justify-center"
       onClick={onClose}
     >
       <div
-        className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+        className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl lg:rounded-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle */}
@@ -449,11 +449,11 @@ function SkipExerciseModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center"
+      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end lg:items-center justify-center"
       onClick={onClose}
     >
       <div
-        className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
+        className="bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl lg:rounded-3xl w-full max-w-md min-h-[65dvh] max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-hidden pb-[env(safe-area-inset-bottom)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-center pt-2.5 pb-1 shrink-0">
@@ -1382,7 +1382,9 @@ function ExerciseCardInner({
           {hint && <span className="text-[13px] text-zinc-500 tabular-nums truncate">{hint}</span>}
         </div>
 
-        <div className="flex gap-2.5 mt-3">
+        {/* On a laptop the Log button sits beside the boxes. */}
+        <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-2.5">
+        <div className="flex gap-2.5">
           {isStepsExercise ? (
             <EntryBox
               inputRef={stepsInputRef}
@@ -1423,7 +1425,7 @@ function ExerciseCardInner({
           )}
         </div>
 
-        {entryError && <p className="text-[13px] text-zinc-400 mt-2">{entryError}</p>}
+        {entryError && <p className="text-[13px] text-zinc-400 mt-2 lg:row-start-2 lg:col-span-2">{entryError}</p>}
 
         <button
           type="button"
@@ -1435,10 +1437,11 @@ function ExerciseCardInner({
           disabled={!canLog}
           // Logging buzzes on its own (stronger for a session best).
           data-haptic="off"
-          className={`${PRIMARY_BUTTON} mt-4`}
+          className={`${PRIMARY_BUTTON} mt-4 lg:row-start-1 lg:col-start-2 lg:mt-0 lg:w-auto lg:h-auto lg:px-12`}
         >
           {editingLogged ? `Update set ${n}` : `Log set ${n}`}
         </button>
+        </div>
 
         {(onSetSkipToggle || showCancel) && (
           <div className="flex items-center justify-between mt-1.5 -mb-2">
@@ -1652,7 +1655,7 @@ function ExerciseCardInner({
                     </button>
                   </div>
                 ) : (
-                  <button type="button" onClick={toggleCardioComplete} data-haptic="off" className={PRIMARY_BUTTON}>
+                  <button type="button" onClick={toggleCardioComplete} data-haptic="off" className={`${PRIMARY_BUTTON} lg:w-fit lg:px-10`}>
                     Mark complete
                   </button>
                 )}
@@ -1677,7 +1680,7 @@ function ExerciseCardInner({
                   setUserExpanded(false)
                   openExercise(nextExercise.id)
                 }}
-                className={`${PRIMARY_BUTTON} mt-4`}
+                className={`${PRIMARY_BUTTON} mt-4 lg:w-fit lg:px-10`}
               >
                 <span className="truncate">Next: {nextExercise.name}</span>
                 <ChevronRight className="w-5 h-5 shrink-0" />

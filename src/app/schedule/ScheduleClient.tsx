@@ -241,9 +241,9 @@ export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, co
       </div>
 
       <main className="px-4 pt-2 pb-4">
-        <div className="h-10" />
+        <div className="h-10 lg:h-5" />
         <header className="px-1 pt-2">
-          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">Schedule</h1>
+          <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight">Schedule</h1>
         </header>
 
         {/* Weekly schedule */}

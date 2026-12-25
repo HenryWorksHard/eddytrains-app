@@ -176,7 +176,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
           </Link>
         </div>
         <div className="px-1 pt-2">
-          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight break-words">{program?.name || 'Program'}</h1>
+          <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight break-words">{program?.name || 'Program'}</h1>
           {program?.description && (
             <p className="text-zinc-400 mt-2 text-[15px]">{program.description}</p>
           )}

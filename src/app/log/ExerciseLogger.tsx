@@ -456,7 +456,9 @@ export default function ExerciseLogger({
           {hint && <span className="text-[13px] text-zinc-500 tabular-nums truncate">{hint}</span>}
         </div>
 
-        <div className="flex gap-2.5 mt-3">
+        {/* On a laptop the Save button sits beside the boxes. */}
+        <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-2.5">
+        <div className="flex gap-2.5">
           <EntryBox
             inputRef={weightInputRef}
             value={draft.weight}
@@ -490,10 +492,11 @@ export default function ExerciseLogger({
           // Keep focus in the box being typed in until the save runs.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => saveEdit(n)}
-          className={`${PRIMARY_BUTTON} mt-4`}
+          className={`${PRIMARY_BUTTON} mt-4 lg:mt-0 lg:w-auto lg:h-auto lg:px-12`}
         >
           Save set {n}
         </button>
+        </div>
 
         <div className="flex justify-end mt-1.5 -mb-2">
           <button

@@ -219,9 +219,9 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
       </div>
 
       <main className="px-4 pt-2 pb-4">
-        <div className="h-10 flex items-center justify-end pr-1">
+        <div className="h-10 lg:h-5 lg:relative lg:z-10 flex items-center lg:items-start justify-end pr-1">
           {streak > 0 && (
-            <span className="flex items-center gap-1 text-yellow-400 font-semibold text-sm">
+            <span className="flex items-center gap-1 text-yellow-400 font-semibold text-sm lg:translate-y-9 lg:text-base">
               <Flame className="w-4 h-4" />
               {streak} {streak === 1 ? 'day' : 'days'}
             </span>
@@ -230,13 +230,16 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
 
         <header className="px-1 pt-2">
           <p className="text-[15px] text-zinc-400">{dateLine}</p>
-          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight mt-0.5">
+          <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight mt-0.5">
             {greeting}, {firstName}
           </h1>
         </header>
 
+        {/* One column on a phone. On a laptop the month sits beside today. */}
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10 lg:items-start">
+        <div>
         {/* Today's session leads the screen */}
-        <section className="mt-5">
+        <section className="mt-5 lg:mt-7">
           {nextWorkout ? (
             <div className="rounded-[28px] bg-yellow-400 text-black px-[22px] pt-6 pb-[22px]">
               <p className="text-sm font-semibold opacity-70">Today</p>
@@ -423,8 +426,10 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
           </Link>
         )}
 
-        {/* The month, further down, for looking back and ahead */}
-        <section className="mt-9">
+        </div>
+
+        {/* The month, further down on a phone, for looking back and ahead */}
+        <section className="mt-9 lg:mt-7">
           <h2 className="text-[17px] font-semibold text-white px-1 mb-3">This month</h2>
           <WorkoutCalendar
             scheduleByDay={scheduleByDay}
@@ -437,6 +442,7 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
             programWeekMeta={programWeekMeta}
           />
         </section>
+        </div>
       </main>
     </>
   )

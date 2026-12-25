@@ -1827,7 +1827,7 @@ export default function UserProfilePage() {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight break-words">{user.full_name || 'No name set'}</h1>
+            <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight break-words">{user.full_name || 'No name set'}</h1>
             <p className="text-[15px] text-zinc-400 mt-0.5 break-all">{user.email}</p>
             <p className="text-[13px] text-zinc-500 mt-0.5">
               {user.password_changed ? 'Joined' : 'Invited'} {new Date(user.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}

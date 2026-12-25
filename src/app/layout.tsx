@@ -45,10 +45,14 @@ export const viewport: Viewport = {
 
 // The portal's light mode was retired in Dec 2026: the web app, the trainer
 // portal and the iOS app all use the one dark Aurora look. This clears the
-// old setting so a trainer who had switched to light comes back to dark.
+// old setting so a trainer who had switched to light comes back to dark. It
+// also puts the laptop's left menu back the way it was left (nav/SideNav).
 const themeScript = `
   (function() {
-    try { localStorage.removeItem('admin-theme'); } catch (e) {}
+    try {
+      localStorage.removeItem('admin-theme');
+      if (localStorage.getItem('cmpd:side') === 'closed') document.documentElement.dataset.side = 'closed';
+    } catch (e) {}
   })();
 `;
 

@@ -15,7 +15,8 @@ export type TabItem = {
   onLocked?: () => void
 }
 
-// The floating glass pill at the bottom of every screen (Dec 2026 redesign).
+// The floating glass pill at the bottom of every phone screen (Dec 2026
+// redesign). On a laptop or a wide monitor the left menu takes over (SideNav).
 // One component for everyone: clients get Home, Workout and Nutrition
 // (BottomNav), coaches and admins get their own tabs (AdminShell). See-through
 // like the cards, so it sits on the aurora as part of the same design, with no
@@ -40,7 +41,7 @@ export default function GlassTabBar({ tabs }: { tabs: TabItem[] }) {
 
   return (
     <nav
-      className="fixed left-0 right-0 z-40 flex justify-center px-6 pointer-events-none"
+      className="lg:hidden fixed left-0 right-0 z-40 flex justify-center px-6 pointer-events-none"
       style={{ bottom: 'max(calc(env(safe-area-inset-bottom) - 0.5rem), 0.75rem)' }}
     >
       <div className="pointer-events-auto w-full max-w-sm h-16 rounded-full bg-white/[0.08] backdrop-blur-2xl ring-1 ring-inset ring-white/10 flex items-center justify-around">
