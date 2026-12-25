@@ -67,7 +67,7 @@ export default function GoalsPage() {
       <header className={`px-4 pt-2 ${fadeIn ?? ''}`}>
         <div className="h-10" />
         <div className="px-1 pt-2 flex items-center justify-between gap-3">
-          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight">Goals</h1>
+          <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight">Goals</h1>
           <button
             onClick={() => setAdding(true)}
             className="h-10 px-4 inline-flex items-center gap-1.5 rounded-full bg-yellow-400 text-black font-semibold text-[15px] active:scale-95 transition-transform"
@@ -291,10 +291,10 @@ function AddGoalModal({ onClose, onAdded }: { onClose: () => void; onAdded: () =
     'w-full h-12 px-4 bg-white/10 rounded-2xl text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-yellow-400'
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end justify-center">
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end lg:items-center justify-center">
       <form
         onSubmit={handleSave}
-        className="w-full max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-y-auto bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] space-y-5"
+        className="w-full max-w-md max-h-[calc(100dvh-env(safe-area-inset-top)-1rem)] overflow-y-auto bg-[rgba(24,24,24,0.92)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] rounded-t-3xl lg:rounded-3xl px-5 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] space-y-5"
       >
         <div className="flex justify-center">
           <div className="w-10 h-1 bg-white/20 rounded-full" />

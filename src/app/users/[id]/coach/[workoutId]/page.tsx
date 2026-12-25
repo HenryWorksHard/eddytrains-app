@@ -611,7 +611,7 @@ export default function CoachSessionPage() {
       {/* Header */}
       <div className="flex items-center gap-2 px-1 mb-5">
         <div className="flex-1 min-w-0">
-          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight break-words">{workout?.name}</h1>
+          <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight break-words">{workout?.name}</h1>
           <p className="text-[15px] text-zinc-400 mt-0.5">With {clientName}</p>
         </div>
         <button type="button" onClick={openCalendar} aria-label="Past workouts" className="w-10 h-10 shrink-0 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-95 transition-transform">

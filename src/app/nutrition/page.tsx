@@ -198,8 +198,8 @@ export default async function NutritionPage() {
 
   return (
     <div className="min-h-screen pb-nav">
-      <header className="px-5 pt-4 flex items-center justify-between">
-        <h1 className="text-[26px] font-bold tracking-tight text-white">Nutrition</h1>
+      <header className="px-5 pt-4 lg:pt-7 flex items-center justify-between">
+        <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white">Nutrition</h1>
         <div className="flex gap-2">
           <a
             href="#past-days"
@@ -237,6 +237,7 @@ export default async function NutritionPage() {
 
         {!hasAnyPlan && <MealTracker target={null} />}
 
+        <div className="space-y-8 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-10 empty:hidden">
         {trainerNutrition && planCard("Coach's plan", trainerNutrition, { name: trainerNutrition.planName, notes: trainerNutrition.notes })}
 
         {clientNutrition && planCard('My plan', clientNutrition, { edit: true })}
@@ -250,6 +251,7 @@ export default async function NutritionPage() {
             <Calculator className="w-5 h-5 text-yellow-400 shrink-0" />
           </Link>
         )}
+        </div>
       </main>
 
       <BottomNav />

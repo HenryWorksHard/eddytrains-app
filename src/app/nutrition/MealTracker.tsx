@@ -504,6 +504,10 @@ export default function MealTracker({ target }: { target: Macros | null }) {
 
   return (
     <>
+      {/* One column on a phone. On a laptop: today on the left, saved meals
+          and past days on the right. */}
+      <div className="space-y-8 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-10 lg:items-start">
+      <div className="space-y-8">
       <section>
         {status === 'loading' ? (
           <div className="h-[206px] flex items-center justify-center">
@@ -565,6 +569,9 @@ export default function MealTracker({ target }: { target: Macros | null }) {
         </section>
       )}
 
+      </div>
+
+      <div className="space-y-8">
       {status === 'ready' && (
         <section id="my-meals" className="scroll-mt-20">
           <div className="flex items-baseline justify-between px-1 mb-3">
@@ -647,10 +654,12 @@ export default function MealTracker({ target }: { target: Macros | null }) {
       )}
 
       {status === 'ready' && <NutritionCalendar target={target} today={day} todayLogs={logs} />}
+      </div>
+      </div>
 
       {step !== 'closed' && (
         <div
-          className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center"
+          className="fixed inset-0 m-0 z-[60] bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center"
           onClick={step === 'analyzing' || saving ? undefined : closeSheet}
         >
           <div

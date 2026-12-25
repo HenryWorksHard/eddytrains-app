@@ -319,7 +319,7 @@ export default function NutritionCalculatorPage() {
           type="button"
           onClick={savePlan}
           disabled={saving}
-          className="w-full h-14 bg-yellow-400 text-black rounded-full font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
+          className="w-full lg:w-fit lg:px-10 h-14 bg-yellow-400 text-black rounded-full font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50"
         >
           <Save className="w-5 h-5" />
           {saving ? 'Saving...' : existingPlan ? 'Update my plan' : 'Save my plan'}

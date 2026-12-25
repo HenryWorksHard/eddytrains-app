@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Home, Utensils, Dumbbell } from 'lucide-react'
+import { Calendar, ClipboardList, Dumbbell, Home, Layers, Target, TrendingUp, User, Utensils } from 'lucide-react'
 import useSWR from 'swr'
 import GlassTabBar, { type TabItem } from './nav/GlassTabBar'
+import SideNav, { type SideGroup } from './nav/SideNav'
 import { formatDateToString } from '../lib/dateUtils'
 import { dashboardFetcher, dashboardKey } from '../dashboard/homeData'
 import { createClient } from '../lib/supabase/client'
@@ -51,9 +52,32 @@ function useTodayWorkoutHref(mounted: boolean) {
   return w ? `/workout/${w.workoutId}?clientProgramId=${w.clientProgramId}` : '/workout/today'
 }
 
+// The rest of the client's places, for the laptop's left menu. On a phone
+// these are the tiles in the menu sheet (SlideOutMenu).
+const under = (...roots: string[]) => (p: string) => roots.some((r) => p === r || p.startsWith(r + '/'))
+const MORE: SideGroup[] = [
+  {
+    label: 'Training',
+    items: [
+      { href: '/programs', label: 'Programs', icon: Layers, match: under('/programs') },
+      { href: '/schedule', label: 'Schedule', icon: Calendar, match: under('/schedule') },
+      { href: '/log', label: 'Workout log', icon: ClipboardList, match: under('/log') },
+    ],
+  },
+  {
+    label: 'You',
+    items: [
+      { href: '/progress', label: 'Progress', icon: TrendingUp, match: under('/progress', '/progress-pictures', '/1rm-tracking') },
+      { href: '/goals', label: 'Goals', icon: Target, match: under('/goals') },
+      { href: '/profile', label: 'Profile', icon: User, match: under('/profile') },
+    ],
+  },
+]
+
 // The client's three tabs. The bar itself is nav/GlassTabBar, shared with the
 // coach and admin side. Nutrition stays in the bar when the coach has it off,
-// with a lock, and a tap says who to ask.
+// with a lock, and a tap says who to ask. A laptop or a wide monitor shows the
+// same places, and the rest, in the left menu instead (nav/SideNav).
 export default function BottomNav() {
   const [mounted, setMounted] = useState(false)
   const workoutHref = useTodayWorkoutHref(mounted)
@@ -95,6 +119,7 @@ export default function BottomNav() {
   return (
     <>
       <GlassTabBar tabs={tabs} />
+      <SideNav groups={[{ items: tabs }, ...MORE]} />
       <Sheet open={lockedOpen} onClose={closeLocked} title={NUTRITION_LOCKED.title}>
         <p className="px-1 text-[17px] text-white">{NUTRITION_LOCKED.action}</p>
         <p className="px-1 mt-2 mb-6 text-[15px] text-zinc-400">{NUTRITION_LOCKED.detail}</p>
