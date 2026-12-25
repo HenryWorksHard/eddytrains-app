@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { loadContacts } from './contacts'
-import { audienceFor, findGroup, type ContactTopic } from './contacts-shared'
+import { TEST_LIST, audienceFor, findGroup, type ContactTopic } from './contacts-shared'
 import { bareAddress, emailHtml, emailText, type Block } from './email-blocks'
 import { ensurePreferences, isTopic } from './email-preferences'
 import { getAppUrl, getFromAddress, getReplyTo, getResend } from './email'
@@ -9,7 +9,8 @@ import { getAppUrl, getFromAddress, getReplyTo, getResend } from './email'
 // Emails written on Contacts and sent to a group.
 //
 // The rules, all kept here on the server so the page cannot get around them:
-//   1. It only goes to a group after a test of the exact same words.
+//   1. It only goes to a group after a test of the exact same words. The test
+//      list is our own addresses, so sending to it needs no test first.
 //   2. The number of people must be the number Louis just agreed to.
 //   3. Nobody gets the same email twice. Each person is a row, claimed before
 //      their email goes, and one with no clear answer is never retried.
@@ -50,7 +51,7 @@ export function parseCampaign(input: unknown): CampaignInput {
   const text = (k: string) => (typeof v[k] === 'string' ? (v[k] as string).trim() : '')
   if (!isTopic(v.topic)) throw new CampaignError('Choose what kind of email this is.')
   const group = findGroup(text('audience'))
-  if (!group || group.value === 'enquiries') throw new CampaignError('Choose who it goes to.')
+  if (!group || group.sendable === false) throw new CampaignError('Choose who it goes to.')
   const subject = text('subject').replace(/\s+/g, ' ')
   const body = text('body').replace(/\r\n/g, '\n')
   if (!subject) throw new CampaignError('Add a subject.')
@@ -167,7 +168,7 @@ export async function startCampaign(id: string, expected: number) {
   const admin = getSupabaseAdmin()
   const c = await getCampaign(id)
   if (c.status !== 'draft') return
-  if (!isTested(c)) throw new CampaignError('Send yourself a test of this version first.', 409)
+  if (c.audience !== TEST_LIST && !isTested(c)) throw new CampaignError('Send yourself a test of this version first.', 409)
 
   const group = findGroup(c.audience)
   if (!group) throw new CampaignError('Choose who it goes to.')

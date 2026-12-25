@@ -5,7 +5,9 @@ _Last reviewed: 2026-12-25 (audit)_
 ## Where each file stands
 
 - `migrations/`: applied to production.
-- `migrations/pending/`: **not** applied. One is left:
+- `migrations/pending/`: **not** applied. Two are left:
+  - `20261226_test_list.sql`: the Contacts test list. Goes in before the code
+    that reads it.
   - `20261027_drop_pascal.sql`: removes the last of an old feature the app no
     longer reads. Permanent, no rush.
 

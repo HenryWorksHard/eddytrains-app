@@ -36,26 +36,11 @@ export type Contact = {
   prefs: Record<ContactTopic, boolean>
   /** They turned something off themselves, so it stays off. */
   lockedByPerson: boolean
+  /** Our own addresses, for trying an email on ourselves first. */
+  onTestList: boolean
 }
 
-export type Group = { value: string; label: string; match: (c: Contact) => boolean }
-
-export const GROUPS: Group[] = [
-  { value: 'everyone', label: 'Everyone', match: () => true },
-  { value: 'clients', label: 'Clients', match: (c) => c.client === 'current' },
-  { value: 'guides', label: 'Free guides', match: (c) => c.guides.length > 0 },
-  { value: 'buyers', label: 'Buyers', match: (c) => c.buyer },
-  { value: 'enquiries', label: 'Enquiries', match: (c) => c.enquiry !== null },
-  { value: 'past', label: 'Past and paused', match: (c) => c.client === 'past' },
-]
-
-export const GUIDE_GROUPS: Group[] = Object.entries(GUIDE_LABELS).map(([slug, label]) => ({
-  value: `guide:${slug}`,
-  label: `${label} guide`,
-  match: (c) => c.guides.some((g) => g.guide === slug),
-}))
-
-export const findGroup = (value: string): Group | null => [...GROUPS, ...GUIDE_GROUPS].find((g) => g.value === value) ?? null
+const TOPICS = Object.keys(TOPIC_INFO) as ContactTopic[]
 
 /**
  * Has this person given us a reason to send them this kind of email? A client
@@ -68,15 +53,52 @@ export function eligible(c: Contact, topic: ContactTopic): boolean {
   return c.userId !== null || c.guides.length > 0
 }
 
+/** Nothing left that we may send them, because it has all been turned off. */
+export function unsubscribed(c: Contact): boolean {
+  if (TOPICS.every((t) => !c.prefs[t])) return true
+  const theirs = TOPICS.filter((t) => eligible(c, t))
+  return theirs.length > 0 && theirs.every((t) => !c.prefs[t])
+}
+
+/** `sendable: false` is for looking at, never for emailing. */
+export type Group = { value: string; label: string; match: (c: Contact) => boolean; sendable?: false }
+
+// Unsubscribing takes someone off every email list at once. They stay on record
+// under Unsubscribed, because that record is what keeps them from being added back.
+const list = (value: string, label: string, match: (c: Contact) => boolean): Group => ({
+  value, label, match: (c) => match(c) && !unsubscribed(c),
+})
+
+export const TEST_LIST = 'test'
+
+export const GROUPS: Group[] = [
+  list('everyone', 'Everyone', () => true),
+  list('clients', 'Clients', (c) => c.client === 'current'),
+  list('guides', 'Free guides', (c) => c.guides.length > 0),
+  list('buyers', 'Buyers', (c) => c.buyer),
+  { value: 'enquiries', label: 'Enquiries', match: (c) => c.enquiry !== null, sendable: false },
+  list('past', 'Past and paused', (c) => c.client === 'past'),
+  list(TEST_LIST, 'Test list', (c) => c.onTestList),
+  { value: 'unsubscribed', label: 'Unsubscribed', match: unsubscribed, sendable: false },
+]
+
+export const GUIDE_GROUPS: Group[] = Object.entries(GUIDE_LABELS).map(([slug, label]) =>
+  list(`guide:${slug}`, `${label} guide`, (c) => c.guides.some((g) => g.guide === slug)),
+)
+
+export const findGroup = (value: string): Group | null => [...GROUPS, ...GUIDE_GROUPS].find((g) => g.value === value) ?? null
+
 export type Audience = { send: Contact[]; optedOut: number; inGuideEmails: number; notAgreed: number }
 
 export function audienceFor(contacts: Contact[], group: Group, topic: ContactTopic): Audience {
   const a: Audience = { send: [], optedOut: 0, inGuideEmails: 0, notAgreed: 0 }
+  // Our own addresses get it whatever else they are getting. Turning it off still counts.
+  const test = group.value === TEST_LIST
   for (const c of contacts) {
     if (!group.match(c)) continue
-    if (!eligible(c, topic)) a.notAgreed++
+    if (!test && !eligible(c, topic)) a.notAgreed++
     else if (!c.prefs[topic]) a.optedOut++
-    else if (c.inGuideEmails) a.inGuideEmails++
+    else if (!test && c.inGuideEmails) a.inGuideEmails++
     else a.send.push(c)
   }
   return a

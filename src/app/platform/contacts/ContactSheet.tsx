@@ -47,6 +47,7 @@ export default function ContactSheet({
         <div className="flex flex-wrap gap-2 mt-3">
           {c.client && <Tag tone={c.client === 'current' ? 'yellow' : 'plain'}>{c.client === 'current' ? 'Client' : 'Past or paused client'}</Tag>}
           {c.buyer && <Tag>Bought a program</Tag>}
+          {c.onTestList && <Tag>Test list</Tag>}
           {c.guides.map((g) => <Tag key={g.guide}>{GUIDE_LABELS[g.guide] ?? g.guide} guide, {shortDate(g.at)}</Tag>)}
           {c.enquiry && <Tag>Enquiry, {shortDate(c.enquiry.at)}</Tag>}
         </div>

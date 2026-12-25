@@ -90,9 +90,10 @@ export default function SentEmails({ ready }: { ready: boolean }) {
               {p.sending > 0 && !busy && <p className="text-yellow-200">{people(p.sending)} not confirmed. It may have reached them, so it will not be sent to them again.</p>}
             </div>
             {problem && <p className="text-[15px] text-red-300 mt-3 px-1">{problem}</p>}
-            <div className="flex gap-2 mt-4">
+            <div className="flex flex-wrap gap-2 mt-4">
               {p.queued > 0 && <button type="button" className={PILL} disabled={busy} onClick={() => carryOn('next')}>{busy ? 'Sending' : 'Finish sending'}</button>}
               {p.failed > 0 && <button type="button" className={PILL_QUIET} disabled={busy} onClick={() => carryOn('retry')}>{busy ? 'Sending' : 'Try the failed ones again'}</button>}
+              <button type="button" className={PILL_QUIET} disabled={busy} onClick={() => router.push(`/platform/contacts/email?from=${open.id}`)}>Use again</button>
             </div>
             <p className="mt-5 rounded-3xl bg-white/[0.06] p-4 text-[15px] text-zinc-300 whitespace-pre-wrap break-words">{open.body}</p>
           </>
