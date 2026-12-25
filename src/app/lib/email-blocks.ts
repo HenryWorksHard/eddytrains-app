@@ -10,8 +10,7 @@
 // `points` and `note` are boxes; everything else sits straight on the page.
 //
 // Mail apps are not browsers: only tables and inline styles, no flex or grid,
-// no SVG or WebP. Every colour is right for white first, because Gmail reads
-// none of the dark rules in DARK. Exercise pictures live on cmpdcollective.com
+// no SVG or WebP. Exercise pictures live on cmpdcollective.com
 // (cmpd-landing/public), the two logos in this repo's public/email. Emails
 // already in inboxes load them from there, so don't move or delete them.
 
@@ -184,6 +183,14 @@ function draw(b: Block): string {
 // it gives us; every other app gets 18px. `u + .page` only ever matches there.
 const GMAIL = 'u + .page .side { padding-left:0 !important; padding-right:0 !important; }'
 
+// Dark mode. The Gmail app never reads these rules; left alone it recolours the
+// whole email itself (the yellow went brown and the page grey, seen on a phone
+// 25 Dec 2026). `light only` in the meta tag tells it to leave our colours be,
+// so Gmail always shows the white version. It works for nothing but that exact
+// value. The `:root` line then puts dark mode back for Apple Mail, which does
+// read these. An account that isn't Google's, opened in the Gmail app, may
+// still be recoloured: the white edge in cmpd-black.png is for that.
+//
 // Its own <style>, so a mail app that throws out what it can't read loses only this.
 const DARK = `@media (prefers-color-scheme: dark) {
       .page { background:#000000 !important; }
@@ -212,7 +219,7 @@ export function emailHtml(blocks: Block[], footerHtml: string): string {
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light dark">
+    <meta name="color-scheme" content="light only">
     <meta name="supported-color-schemes" content="light dark">
     <style>${GMAIL}</style>
     <style>:root { color-scheme: light dark; }
