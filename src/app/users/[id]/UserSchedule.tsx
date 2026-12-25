@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Calendar, ChevronLeft, ChevronRight, Loader2, Play, X, Dumbbell } from 'lucide-react'
+import { Calendar, ChevronLeft, ChevronRight, Loader2, Play, Dumbbell } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/app/lib/supabase/client'
+import { Empty, List, PILL, Sheet, Tag } from '@/components/admin/ui'
 
 interface WorkoutSchedule {
   dayOfWeek: number
@@ -350,24 +351,14 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
     return days
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed': return 'bg-yellow-400/20 border-yellow-400/50 text-yellow-400'
-      case 'partial': return 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400'
-      case 'skipped': return 'bg-red-500/20 border-red-500/50 text-red-400'
-      case 'upcoming': return 'bg-white/[0.08] border-transparent text-zinc-200'
-      default: return 'bg-zinc-800/50 border-zinc-700 text-zinc-500'
-    }
-  }
-
-  const getStatusDot = (status: string) => {
-    switch (status) {
-      case 'completed': return 'bg-yellow-400'
-      case 'partial': return 'bg-yellow-500'
-      case 'skipped': return 'bg-red-500'
-      case 'upcoming': return 'bg-zinc-400'
-      default: return 'bg-zinc-700'
-    }
+  // The client's own calendar, with missed days in red: that's what a coach looks for.
+  const getCellStyle = (status: string, hasWorkouts: boolean, isToday: boolean) => {
+    const scheduled = hasWorkouts && status !== 'rest'
+    const done = scheduled && status === 'completed'
+    const missed = scheduled && status === 'skipped'
+    const bg = !scheduled ? '' : done ? 'bg-yellow-400' : missed ? 'bg-red-500/15' : 'bg-white/10'
+    const text = done ? 'text-black font-semibold' : isToday ? 'text-yellow-400 font-bold' : !scheduled ? 'text-zinc-500' : missed ? 'text-red-300' : 'text-white'
+    return `${bg} ${text} ${isToday ? 'ring-2 ring-inset ring-yellow-400' : ''}`
   }
 
   if (loading) {
@@ -380,220 +371,134 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
     )
   }
 
-  const weekDates = getWeekDates()
   const calendarDays = getCalendarDays()
   const hasSchedule = Object.keys(scheduleByDay).length > 0 || Object.keys(scheduleByWeekAndDay).length > 0
 
   if (!hasSchedule) {
-    return (
-      <div className="card p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <Calendar className="w-5 h-5 text-yellow-400" />
-          <h2 className="text-lg font-semibold text-white">Training Schedule</h2>
-        </div>
-        <div className="text-center py-8">
-          <Calendar className="w-12 h-12 text-zinc-600 mx-auto mb-3" />
-          <p className="text-zinc-400">No active program with scheduled workouts</p>
-          <p className="text-zinc-500 text-sm mt-1">Assign a program with day-of-week scheduling to see the calendar</p>
-        </div>
-      </div>
-    )
+    return <Empty icon={<Calendar className="w-6 h-6" />} title="Nothing scheduled" detail="Give them a program with training days to see their calendar." />
   }
 
   // Get current week number for display
   const currentWeekNum = getWeekForDate(today)
+  const dayName = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'long' })
 
   return (
-    <div className="card p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <Calendar className="w-5 h-5 text-yellow-400" />
-          <h2 className="text-lg font-semibold text-white">Training Schedule</h2>
+    <div className="space-y-7">
+      <section>
+        <div className="flex items-center justify-between px-1 mb-3">
+          <h2 className="text-[17px] font-semibold text-white">This week</h2>
+          {maxWeek > 1 && <span className="text-sm text-zinc-400">Week {currentWeekNum} of {maxWeek}</span>}
         </div>
-        {maxWeek > 1 && (
-          <span className="px-2 py-1 bg-yellow-400/20 text-yellow-400 text-xs font-medium rounded">
-            Week {currentWeekNum} of {maxWeek}
-          </span>
-        )}
-      </div>
-
-      {/* Today's Workout - Coach Session */}
-      {(() => {
-        const todayWorkouts = getWorkoutsForDate(today)
-        const incompleteWorkouts = todayWorkouts.filter(w => !isWorkoutCompleted(today, w))
-        
-        if (incompleteWorkouts.length > 0) {
-          const firstIncomplete = incompleteWorkouts[0]
-          return (
-            <div className="mb-6 p-4 bg-yellow-400/10 border border-yellow-400/30 rounded-xl">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-yellow-400 text-xs font-medium uppercase tracking-wider mb-1">Today's Workout</p>
-                  <p className="text-white font-semibold">{firstIncomplete.workoutName}</p>
-                  <p className="text-zinc-400 text-sm">{firstIncomplete.programName}</p>
-                </div>
-                <Link
-                  href={`/users/${userId}/coach/${firstIncomplete.workoutId}`}
-                  className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-xl transition-colors"
-                >
-                  <Play className="w-4 h-4" />
-                  Coach Session
-                </Link>
-              </div>
-            </div>
-          )
-        }
-        return null
-      })()}
-
-      {/* Weekly View */}
-      <div className="mb-6">
-        <h3 className="text-sm font-medium text-zinc-500 uppercase tracking-wider mb-3">This Week</h3>
-        <div className="grid grid-cols-7 gap-2">
-          {weekDates.map((date, idx) => {
+        <List>
+          {getWeekDates().map((date) => {
             const isToday = date.toDateString() === today.toDateString()
-            const dayOfWeek = date.getDay() // 0=Sun for scheduleByDay lookup
-            const dayIndex = toMondayFirstIndex(dayOfWeek) // 0=Mon for display
             const workouts = getWorkoutsForDate(date)
-            const hasWorkouts = workouts.length > 0
             const status = getDateStatus(date)
-            const firstWorkout = workouts[0]
-            
+            const next = isToday ? workouts.find((w) => !isWorkoutCompleted(date, w)) : undefined
             return (
-              <div 
-                key={idx}
-                onClick={() => hasWorkouts && fetchWorkoutDetails(date)}
-                className={`rounded-xl border p-3 text-center transition-all ${
-                  hasWorkouts
-                    ? `${getStatusColor(status)} cursor-pointer hover:ring-2 hover:ring-white/30`
-                    : 'bg-zinc-900 border-zinc-800'
-                }`}
-              >
-                <div className="text-xs text-zinc-500 mb-1">{daysOfWeek[dayIndex]}</div>
-                <div className={`text-lg font-bold ${hasWorkouts ? 'text-white' : 'text-zinc-600'}`}>
-                  {date.getDate()}
-                </div>
-                {/* Today indicator - white dot only on today */}
-                {isToday && (
-                  <div className="w-2 h-2 rounded-full mx-auto mt-1 bg-white" />
-                )}
-                {hasWorkouts && firstWorkout && (
-                  <div className="text-[10px] text-zinc-400 mt-1 truncate" title={firstWorkout.workoutName}>
-                    {firstWorkout.workoutName.length > 8 ? firstWorkout.workoutName.slice(0, 8) + '...' : firstWorkout.workoutName}
-                  </div>
-                )}
+              <div key={date.toISOString()} className="flex items-center gap-3 pr-4">
+                <button
+                  type="button"
+                  disabled={workouts.length === 0}
+                  onClick={() => fetchWorkoutDetails(date)}
+                  className="flex-1 min-w-0 flex items-center gap-3 pl-4 py-3.5 text-left enabled:active:opacity-70 transition-opacity"
+                >
+                  <span className="w-[92px] shrink-0">
+                    <span className={`block text-[15px] font-medium ${isToday ? 'text-yellow-400' : 'text-white'}`}>{isToday ? 'Today' : dayName(date)}</span>
+                    <span className="block text-[13px] text-zinc-500">{date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {workouts.length === 0 ? (
+                      <span className="text-[15px] text-zinc-500">Rest day</span>
+                    ) : (
+                      <>
+                        <span className="block text-[15px] font-medium text-white break-words">{workouts.map((w) => w.workoutName).join(', ')}</span>
+                        <span className="block text-[13px] text-zinc-500 truncate">{workouts[0].programName}</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+                {next ? (
+                  <Link href={`/users/${userId}/coach/${next.workoutId}`} className={PILL}>
+                    <Play className="w-4 h-4" />
+                    Coach
+                  </Link>
+                ) : workouts.length > 0 && status === 'completed' ? (
+                  <Tag tone="yellow">Done</Tag>
+                ) : workouts.length > 0 && status === 'partial' ? (
+                  <Tag>Part done</Tag>
+                ) : workouts.length > 0 && status === 'skipped' ? (
+                  <Tag tone="red">Missed</Tag>
+                ) : null}
               </div>
             )
           })}
-        </div>
-      </div>
+        </List>
+      </section>
 
-      {/* Monthly Calendar */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-medium text-zinc-500 uppercase tracking-wider">
-            {currentMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-          </h3>
-          <div className="flex gap-1">
-            <button
-              onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}
-              className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4 text-zinc-400" />
+      <section>
+        <div className="flex items-center justify-between px-1 mb-3">
+          <h2 className="text-[17px] font-semibold text-white">{currentMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
+          <div className="flex gap-2">
+            <button type="button" aria-label="Previous month" onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))} className="w-9 h-9 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center active:scale-95 transition-transform">
+              <ChevronLeft className="w-[18px] h-[18px]" />
             </button>
-            <button
-              onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}
-              className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
-            >
-              <ChevronRight className="w-4 h-4 text-zinc-400" />
+            <button type="button" aria-label="Next month" onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))} className="w-9 h-9 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center active:scale-95 transition-transform">
+              <ChevronRight className="w-[18px] h-[18px]" />
             </button>
           </div>
         </div>
-        
-        <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-3">
-          {/* Day headers */}
-          <div className="grid grid-cols-7 gap-1 mb-2">
-            {daysOfWeek.map(day => (
-              <div key={day} className="text-center text-zinc-500 text-xs font-medium py-1">
-                {day}
-              </div>
+        <div className="rounded-3xl bg-white/[0.075] p-4 max-w-xl">
+          <div className="grid grid-cols-7 gap-1 mb-1">
+            {daysOfWeek.map((day) => (
+              <div key={day} className="text-center text-zinc-500 text-[12.5px] font-medium py-1.5">{day}</div>
             ))}
           </div>
-          
-          {/* Calendar days */}
           <div className="grid grid-cols-7 gap-1">
             {calendarDays.map((date, idx) => {
-              if (!date) {
-                return <div key={`empty-${idx}`} className="aspect-square" />
-              }
-              
+              if (!date) return <div key={`empty-${idx}`} className="aspect-square" />
               const isToday = date.toDateString() === today.toDateString()
               const status = getDateStatus(date)
-              const workouts = getWorkoutsForDate(date)
-              const hasWorkouts = workouts.length > 0
-              
+              const hasWorkouts = getWorkoutsForDate(date).length > 0
               return (
-                <div
+                <button
                   key={date.toISOString()}
-                  onClick={() => hasWorkouts && fetchWorkoutDetails(date)}
-                  className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs transition-all ${
-                    hasWorkouts
-                      ? `${getStatusColor(status)} cursor-pointer hover:ring-2 hover:ring-white/30`
-                      : 'text-zinc-600'
-                  } ${hasWorkouts ? 'border' : ''} ${isToday ? 'font-bold' : ''}`}
+                  type="button"
+                  disabled={!hasWorkouts}
+                  onClick={() => fetchWorkoutDetails(date)}
+                  aria-label={date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}
+                  className={`relative aspect-square rounded-full flex items-center justify-center text-[14px] tabular-nums transition-transform enabled:active:scale-95 ${getCellStyle(status, hasWorkouts, isToday)}`}
                 >
-                  <span className={isToday && !hasWorkouts ? 'text-white' : ''}>{date.getDate()}</span>
-                  {/* Today indicator - white dot */}
-                  {isToday && (
-                    <div className="w-1 h-1 rounded-full mt-0.5 bg-white" />
-                  )}
-                </div>
+                  {date.getDate()}
+                  {/* Some of the day's workouts done, not all */}
+                  {hasWorkouts && status === 'partial' && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-yellow-400" />}
+                </button>
               )
             })}
           </div>
-          
-          {/* Legend */}
-          <div className="flex items-center justify-center gap-4 mt-3 pt-3 border-t border-zinc-800">
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-yellow-400" />
-              <span className="text-zinc-400 text-xs">Complete</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-red-500" />
-              <span className="text-zinc-400 text-xs">Missed</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-zinc-400" />
-              <span className="text-zinc-400 text-xs">Upcoming</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-white" />
-              <span className="text-zinc-400 text-xs">Today</span>
-            </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-4 pt-4 border-t border-white/10">
+            {[
+              ['bg-yellow-400', 'Done'],
+              ['bg-red-500/40', 'Missed'],
+              ['bg-white/20', 'Coming up'],
+              ['ring-2 ring-inset ring-yellow-400', 'Today'],
+            ].map(([dot, label]) => (
+              <span key={label} className="flex items-center gap-1.5 text-zinc-400 text-[13px]">
+                <span className={`w-2.5 h-2.5 rounded-full ${dot}`} />
+                {label}
+              </span>
+            ))}
           </div>
-          <p className="text-center text-zinc-500 text-xs mt-2">Click any workout day to view details</p>
         </div>
-      </div>
+      </section>
 
       {/* Workout Details Modal */}
-      {selectedDate && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center" onClick={closeModal}>
-            <div className="bg-zinc-900 rounded-2xl border border-zinc-800 w-full max-w-lg max-h-[80vh] overflow-hidden mx-4" onClick={e => e.stopPropagation()}>
-              <div className="flex items-center justify-between p-4 border-b border-zinc-800">
-                <div>
-                  <h3 className="text-lg font-semibold text-white">
-                    {selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
-                  </h3>
-                  {workoutDetails && (
-                    <p className="text-sm text-zinc-400">{workoutDetails.workout_name}</p>
-                  )}
-                </div>
-                <button onClick={closeModal} className="p-2 hover:bg-zinc-800 rounded-lg transition-colors">
-                  <X className="w-5 h-5 text-zinc-400" />
-                </button>
-              </div>
-
-              <div className="p-4 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-zinc-600 [&::-webkit-scrollbar-track]:bg-zinc-800" style={{ overflowY: 'scroll', maxHeight: '400px' }}>
+      <Sheet
+        open={!!selectedDate}
+        onClose={closeModal}
+        title={selectedDate ? selectedDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : ''}
+      >
+        {workoutDetails && <p className="text-[15px] text-zinc-400 px-1 -mt-3 mb-4">{workoutDetails.workout_name}</p>}
               {loadingDetails ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="w-6 h-6 animate-spin text-yellow-400" />
@@ -777,10 +682,7 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
                   <p className="text-zinc-400">No workout data found for this date</p>
                 </div>
               )}
-            </div>
-          </div>
-        </div>
-      )}
+      </Sheet>
     </div>
   )
 }

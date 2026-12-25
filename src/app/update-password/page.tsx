@@ -160,6 +160,9 @@ function UpdatePasswordForm() {
 
       if (updateError) throw updateError
 
+      // A new password ends this account's sessions on every other device.
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => {})
+
       // Mark password as changed in profile
       const user = await getVerifiedUser(supabase)
       if (user) {
@@ -246,7 +249,7 @@ function UpdatePasswordForm() {
         {!isRequired && (
           <p className="text-center mt-6">
             <button
-              onClick={() => router.push('/profile')}
+              onClick={() => router.back()}
               className="text-[14px] text-zinc-400 hover:text-yellow-400 transition-colors"
             >
               Back to profile

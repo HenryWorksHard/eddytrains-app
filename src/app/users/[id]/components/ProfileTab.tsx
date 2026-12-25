@@ -59,11 +59,11 @@ export default function ProfileTab({ clientId }: ProfileTabProps) {
         
         <div className="flex items-center gap-6">
           {profile?.profile_picture_url ? (
-            <div className="relative w-32 h-32 rounded-2xl overflow-hidden bg-zinc-800">
+            <div className="relative w-28 h-28 shrink-0 rounded-full overflow-hidden bg-zinc-800">
               <SignedPhoto src={signAvatar(profile.profile_picture_url)} alt={profile.full_name || 'Client'} eager />
             </div>
           ) : (
-            <div className="w-32 h-32 rounded-2xl bg-zinc-800 flex items-center justify-center">
+            <div className="w-28 h-28 shrink-0 rounded-full bg-zinc-800 flex items-center justify-center">
               <User className="w-12 h-12 text-zinc-600" />
             </div>
           )}

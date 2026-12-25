@@ -291,10 +291,6 @@ export default function ProfilePage() {
 
   const handleLogout = async () => {
     await signOutAndClear(supabase)
-    // A full page load, not router.push: the in-memory SWR cache would
-    // otherwise survive, and the next person to sign in on this phone would
-    // briefly see this account's Home, meals and workout.
-    window.location.replace('/login')
   }
 
   const handleDeleteAccount = async () => {
@@ -306,9 +302,8 @@ export default function ProfilePage() {
         const j = await res.json().catch(() => ({}))
         throw new Error(j.error || 'Failed to delete account')
       }
-      // Sign the client out and bounce to the login screen.
-      await signOutAndClear(supabase)
-      window.location.replace('/login?deleted=1')
+      // Signs them out, then the login screen (or their next account).
+      await signOutAndClear(supabase, { loginPath: '/login?deleted=1' })
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : 'Failed to delete account')
       setDeleting(false)

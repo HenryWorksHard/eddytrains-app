@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
@@ -8,6 +8,7 @@ import { Eye, EyeOff, AlertCircle } from 'lucide-react'
 import CmpdWordmark from '@/components/CmpdWordmark'
 import AppLoading from '@/components/AppLoading'
 import { useIsNativeApp } from '@/hooks/useIsNativeApp'
+import { ADD_EMAIL_KEY, openAs, postAccounts } from '@/app/lib/accounts'
 
 export default function LoginPage() {
   return (
@@ -31,6 +32,24 @@ function LoginInner() {
   const isNativeApp = useIsNativeApp()
 
   const urlError = searchParams?.get('error')
+
+  // "Add account" in the menu: the account in use stays on this device, and
+  // the menu switches between them.
+  const adding = searchParams?.has('add') ?? false
+  const [again, setAgain] = useState(false)
+  useEffect(() => {
+    if (!adding) return
+    let saved: string | null = null
+    try {
+      saved = sessionStorage.getItem(ADD_EMAIL_KEY)
+      sessionStorage.removeItem(ADD_EMAIL_KEY)
+    } catch {
+      // They type it instead.
+    }
+    if (!saved) return
+    setEmail(saved)
+    setAgain(true)
+  }, [adding])
 
   const handleAppleSignIn = async () => {
     setError(null)
@@ -78,6 +97,17 @@ function LoginInner() {
     setLoading(true)
 
     try {
+      if (adding) {
+        // Keep the account in use first: signing in replaces its session. A
+        // 401 means nobody is signed in any more, so there's nothing to keep.
+        const kept = await postAccounts({ action: 'keep' })
+        if (!kept.ok && kept.status !== 401) {
+          const problem = (await kept.json().catch(() => null))?.error
+          setError(kept.status === 409 && problem ? problem : 'Could not add an account right now. Please try again.')
+          return
+        }
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -98,23 +128,15 @@ function LoginInner() {
 
         const role = profile?.role || 'client'
 
-        // Reset the sidebar role cache. If a previous user logged in
-        // with a different role, the cached state would briefly flash
-        // the wrong nav items (e.g. super_admin seeing trainer nav).
-        try {
-          localStorage.removeItem('cmpd:sidebar-cache')
-        } catch {
-          // localStorage may be unavailable (private mode); skip silently.
-        }
-
         // Show redirecting state
         setRedirecting(true)
 
-        // Redirect based on role - all roles allowed. A full page load rather
-        // than router.push, so nothing cached in memory from a previous
-        // account on this phone (an expired session never runs sign-out)
-        // can show under the new one.
-        window.location.replace(role === 'super_admin' ? '/platform' : '/dashboard')
+        // Redirect based on role - all roles allowed. openAs drops the last
+        // account's small copies (a super admin's tabs would flash up for a
+        // trainer) and does a full page load rather than router.push, so
+        // nothing cached in memory from a previous account on this phone (an
+        // expired session never runs sign-out) can show under the new one.
+        openAs(role === 'super_admin' ? '/platform' : '/dashboard')
       }
     } catch {
       setError('An unexpected error occurred')
@@ -135,8 +157,14 @@ function LoginInner() {
       <div className="w-full max-w-sm">
         <div className="mb-10">
           <CmpdWordmark width={132} className="mb-9" />
-          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">Welcome back</h1>
-          <p className="text-zinc-400 text-[15px] mt-1.5">Sign in to your account</p>
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">{adding ? 'Add an account' : 'Welcome back'}</h1>
+          <p className="text-zinc-400 text-[15px] mt-1.5">
+            {!adding
+              ? 'Sign in to your account'
+              : again
+                ? 'That account was signed out. Sign in again to switch to it.'
+                : 'You stay signed in to the one you have. Switch between them from the menu.'}
+          </p>
         </div>
 
         <div>
@@ -258,7 +286,17 @@ function LoginInner() {
             </button>
           </form>
 
-          {!isNativeApp && (
+          {adding && (
+            <button
+              type="button"
+              onClick={() => (window.history.length > 1 ? router.back() : router.replace('/dashboard'))}
+              className="w-full h-14 mt-3 rounded-full bg-white/10 text-white font-medium text-[17px] active:scale-[0.98] transition-transform"
+            >
+              Cancel
+            </button>
+          )}
+
+          {!isNativeApp && !adding && (
             <p className="mt-6 text-center text-zinc-400 text-sm">
               Personal trainer?{' '}
               <a href="/signup" className="text-yellow-400 hover:text-yellow-300">

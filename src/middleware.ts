@@ -92,6 +92,11 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT
 }
 
 export async function middleware(request: NextRequest) {
+  // The account switcher swaps one session for another and checks who is
+  // asking itself. Renewing the old session here as well could write it back
+  // over the new one.
+  if (request.nextUrl.pathname === '/api/auth/accounts') return NextResponse.next()
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -161,7 +166,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  if (user && pathname === '/login') {
+  // ?add=1 is "Add account" in the menu: signing in to another account while
+  // staying signed in to this one.
+  if (user && pathname === '/login' && !request.nextUrl.searchParams.has('add')) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)

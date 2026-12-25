@@ -262,6 +262,52 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
   )
 }
 
+/** Day / Week / Month and the like: one soft pill, the picked part yellow. */
+export function Segments<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-full bg-white/[0.08] p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          aria-pressed={o.value === value}
+          className={`h-8 flex-1 px-3.5 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors ${o.value === value ? 'bg-yellow-400 text-black' : 'text-zinc-400'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A few figures side by side on one card. */
+export function Stats({ items }: { items: { value: ReactNode; label: string }[] }) {
+  return (
+    <div className="flex rounded-3xl bg-white/[0.075] py-4 divide-x divide-white/[0.06]">
+      {items.map((i) => (
+        <div key={i.label} className="flex-1 min-w-0 px-3 text-center">
+          <p className="text-[22px] font-bold tracking-tight text-white tabular-nums truncate">{i.value}</p>
+          <p className="text-[13px] text-zinc-400 mt-0.5">{i.label}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A setting with its switch. */
+export function SwitchRow({ title, detail, ...toggle }: { title: string; detail: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className="flex items-center gap-4 px-5 py-4">
+      <div className="flex-1 min-w-0">
+        <p className="text-[15px] font-medium text-white">{title}</p>
+        <p className="text-[13px] text-zinc-400 mt-0.5">{detail}</p>
+      </div>
+      <Toggle label={title} {...toggle} />
+    </div>
+  )
+}
+
 /** The same slide-up sheet as the menu, for details and forms. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const mounted = useMounted()

@@ -94,6 +94,21 @@ async function remember(key: string, value: unknown, askedBy: Promise<string | n
   }
 }
 
+/** Take one value out of the copy, so the next cold start doesn't show it. */
+async function forget(key: string, askedBy: Promise<string | null>) {
+  const uid = await askedBy
+  if (!uid) return
+  try {
+    const raw = localStorage.getItem(PREFIX + uid)
+    const snap = raw ? (JSON.parse(raw) as Snapshot) : null
+    if (!snap || !(key in snap.data)) return
+    delete snap.data[key]
+    localStorage.setItem(PREFIX + uid, JSON.stringify(snap))
+  } catch {
+    // Nothing to take out.
+  }
+}
+
 /** Drop every saved copy. Called on sign-out and account deletion. */
 export function clearHomeSnapshots() {
   try {
@@ -125,6 +140,8 @@ export const goalsFetcher = async (url: string): Promise<{ goals: GoalSummary[] 
 export const mealDayFetcher = async (url: string): Promise<MealDay | null> => {
   const askedBy = userId()
   const res = await apiFetch(url)
+  // Nutrition was turned off: the calories tile goes, from the copy too.
+  if (res.status === 403) void forget(url, askedBy)
   if (!res.ok || res.redirected) return null
   const data = await res.json().catch(() => null)
   if (!(data && Array.isArray(data.logs))) return null

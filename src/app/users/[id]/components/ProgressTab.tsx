@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/app/lib/supabase/client'
-import { TrendingUp, Flame, Weight, Save, Loader2, Edit2, Camera, ChevronDown, Download } from 'lucide-react'
+import { TrendingUp, Weight, Loader2, Edit2, Download } from 'lucide-react'
+import { Empty, List, PILL, PILL_QUIET, Segments, SELECT, Stats } from '@/components/admin/ui'
 import ExportProgressModal from './ExportProgressModal'
 import UserProgressGallery from '../UserProgressGallery'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart } from 'recharts'
@@ -57,7 +58,6 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
   const [progressionPeriod, setProgressionPeriod] = useState<ProgressionPeriod>('month')
   const [progressionData, setProgressionData] = useState<ProgressionPoint[]>([])
   const [loadingProgression, setLoadingProgression] = useState(false)
-  const [exerciseDropdownOpen, setExerciseDropdownOpen] = useState(false)
 
   useEffect(() => {
     fetchProgressData()
@@ -204,15 +204,6 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
     return value.toString()
   }
 
-  const getPeriodLabel = (period: TonnagePeriod) => {
-    switch (period) {
-      case 'day': return 'Today'
-      case 'week': return 'This Week'
-      case 'month': return 'This Month'
-      case 'year': return 'This Year'
-    }
-  }
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -222,18 +213,7 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
   }
 
   return (
-    <div className="space-y-6">
-      {/* Export Button */}
-      <div className="flex justify-end">
-        <button
-          onClick={() => setShowExportModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors border border-zinc-700"
-        >
-          <Download className="w-4 h-4" />
-          Export Report
-        </button>
-      </div>
-
+    <div className="space-y-7">
       {/* Export Modal */}
       <ExportProgressModal
         isOpen={showExportModal}
@@ -242,133 +222,51 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
         clientName={clientName}
       />
 
-      {/* Streak Card */}
-      <div className="card p-6">
-        <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <Flame className="w-5 h-5 text-orange-400" />
-          Workout Streak
-        </h3>
-        {streak ? (
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-orange-500/10 border border-orange-500/20 rounded-xl p-4 text-center">
-              <p className="text-3xl font-bold text-orange-400">{streak.current_streak}</p>
-              <p className="text-sm text-zinc-400">Current Streak</p>
-            </div>
-            <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4 text-center">
-              <p className="text-3xl font-bold text-yellow-400">{streak.longest_streak}</p>
-              <p className="text-sm text-zinc-400">Longest Streak</p>
-            </div>
-            <div className="bg-zinc-800 rounded-xl p-4 text-center">
-              <p className="text-lg font-medium text-white">
-                {streak.last_workout_date 
-                  ? new Date(streak.last_workout_date).toLocaleDateString()
-                  : 'Never'}
-              </p>
-              <p className="text-sm text-zinc-400">Last Workout</p>
-            </div>
-          </div>
-        ) : (
-          <p className="text-zinc-500">No streak data yet</p>
-        )}
-      </div>
+      <section>
+        <div className="flex items-center justify-between gap-3 px-1 mb-3">
+          <h2 className="text-[17px] font-semibold text-white">Streak</h2>
+          <button type="button" onClick={() => setShowExportModal(true)} className={PILL_QUIET}>
+            <Download className="w-4 h-4" />
+            Export report
+          </button>
+        </div>
+        <Stats
+          items={[
+            { value: streak?.current_streak ?? 0, label: 'Now' },
+            { value: streak?.longest_streak ?? 0, label: 'Longest' },
+            { value: streak?.last_workout_date ? new Date(streak.last_workout_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'None', label: 'Last workout' },
+          ]}
+        />
+      </section>
 
-      {/* Tonnage Card */}
-      <div className="card p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-yellow-400" />
-            Tonnage
-          </h3>
-          <div className="flex rounded-lg overflow-hidden border border-zinc-700">
-            {(['day', 'week', 'month', 'year'] as TonnagePeriod[]).map((period) => (
-              <button
-                key={period}
-                type="button"
-                onClick={() => setTonnagePeriod(period)}
-                className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                  tonnagePeriod === period
-                    ? 'bg-yellow-400 text-black'
-                    : 'bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700'
-                }`}
-              >
-                {period.charAt(0).toUpperCase() + period.slice(1)}
-              </button>
-            ))}
-          </div>
+      <section>
+        <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Weight lifted</h2>
+        <div className="rounded-3xl bg-white/[0.075] p-4">
+          <Segments
+            label="Weight lifted over"
+            value={tonnagePeriod}
+            onChange={setTonnagePeriod}
+            options={[{ value: 'day', label: 'Today' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]}
+          />
+          <p className={`text-[34px] font-bold tracking-tight text-white text-center tabular-nums mt-5 mb-2 transition-opacity ${loadingTonnage ? 'opacity-40' : ''}`}>{formatTonnage(tonnage)} kg</p>
         </div>
-        
-        <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-xl p-6 text-center">
-          {loadingTonnage ? (
-            <Loader2 className="w-8 h-8 animate-spin text-yellow-400 mx-auto" />
-          ) : (
-            <>
-              <p className="text-4xl font-bold text-yellow-400">{formatTonnage(tonnage)} kg</p>
-              <p className="text-sm text-zinc-400 mt-1">{getPeriodLabel(tonnagePeriod)}</p>
-            </>
-          )}
-        </div>
-      </div>
+      </section>
 
-      {/* Exercise Progression */}
-      <div className="card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-3">
-            <TrendingUp className="w-5 h-5 text-yellow-400" />
-            <h3 className="text-lg font-semibold text-white">Exercise Progression</h3>
+      <section>
+        <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Exercise progress</h2>
+        <div className="rounded-3xl bg-white/[0.075] p-4">
+          <div className="grid gap-3 sm:grid-cols-2 sm:items-center mb-5">
+            <select value={selectedExercise} onChange={(e) => setSelectedExercise(e.target.value)} aria-label="Exercise" className={SELECT}>
+              {exercises.length === 0 && <option value="">No exercises logged yet</option>}
+              {exercises.map((exercise) => <option key={exercise.id} value={exercise.name}>{exercise.name}</option>)}
+            </select>
+            <Segments
+              label="Progress over"
+              value={progressionPeriod}
+              onChange={setProgressionPeriod}
+              options={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }]}
+            />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Exercise Selector */}
-            <div className="relative">
-              <button
-                onClick={() => setExerciseDropdownOpen(!exerciseDropdownOpen)}
-                className="flex items-center gap-2 px-3 py-1.5 bg-zinc-800 border border-zinc-700 rounded-lg text-sm text-white hover:bg-zinc-700 transition-colors min-w-[180px]"
-              >
-                <span className="truncate">{selectedExercise || 'Select Exercise'}</span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${exerciseDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {exerciseDropdownOpen && (
-                <div className="absolute left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-64 overflow-y-auto bg-zinc-800 border border-zinc-700 rounded-lg shadow-xl z-50">
-                  {exercises.map((exercise) => (
-                    <button
-                      key={exercise.id}
-                      onClick={() => {
-                        setSelectedExercise(exercise.name)
-                        setExerciseDropdownOpen(false)
-                      }}
-                      className={`w-full px-4 py-2 text-left text-sm hover:bg-zinc-700 transition-colors ${
-                        selectedExercise === exercise.name ? 'bg-zinc-700 text-yellow-400' : 'text-white'
-                      }`}
-                    >
-                      {exercise.name}
-                    </button>
-                  ))}
-                  {exercises.length === 0 && (
-                    <p className="px-4 py-2 text-sm text-zinc-500">No exercises found</p>
-                  )}
-                </div>
-              )}
-            </div>
-            {/* Period Selector */}
-            <div className="flex rounded-lg overflow-hidden border border-zinc-700">
-              {(['week', 'month', 'year'] as ProgressionPeriod[]).map((period) => (
-                <button
-                  key={period}
-                  type="button"
-                  onClick={() => setProgressionPeriod(period)}
-                  className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-                    progressionPeriod === period
-                      ? 'bg-yellow-400 text-black'
-                      : 'bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700'
-                  }`}
-                >
-                  {period.charAt(0).toUpperCase() + period.slice(1)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        
-        <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-xl p-4">
           {loadingProgression ? (
             <div className="h-64 flex items-center justify-center">
               <Loader2 className="w-8 h-8 animate-spin text-yellow-400" />
@@ -383,10 +281,10 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
                       <stop offset="95%" stopColor="#facc15" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" />
                   <XAxis 
                     dataKey="date" 
-                    stroke="#9ca3af" 
+                    stroke="#71717a" 
                     fontSize={12}
                     tickFormatter={(value) => {
                       const date = new Date(value)
@@ -394,15 +292,15 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
                     }}
                   />
                   <YAxis 
-                    stroke="#9ca3af" 
+                    stroke="#71717a" 
                     fontSize={12}
                     tickFormatter={(value) => `${value}kg`}
                   />
                   <Tooltip 
                     contentStyle={{ 
-                      backgroundColor: '#1f2937', 
-                      border: '1px solid #374151',
-                      borderRadius: '8px',
+                      backgroundColor: 'rgba(24,24,24,0.94)',
+                      border: 'none',
+                      borderRadius: '16px',
                       color: '#fff'
                     }}
                     formatter={(value) => [`${value} kg`, 'Weight']}
@@ -431,80 +329,55 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* 1RM Board */}
-      <div className="card p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <Weight className="w-5 h-5 text-yellow-400" />
-            <h3 className="text-lg font-semibold text-white">1RM Board</h3>
-          </div>
+      <section>
+        <div className="flex items-center justify-between gap-3 px-1 mb-3 min-h-10">
+          <h2 className="text-[17px] font-semibold text-white">One-rep maxes</h2>
           {editing1RM ? (
             <div className="flex gap-2">
-              <button
-                onClick={save1RMs}
-                disabled={saving1RM}
-                className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl transition-colors disabled:opacity-50"
-              >
-                {saving1RM ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Save
-              </button>
-              <button
-                onClick={() => setEditing1RM(false)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
+              <button type="button" onClick={save1RMs} disabled={saving1RM} className={PILL}>{saving1RM ? 'Saving' : 'Save'}</button>
+              <button type="button" onClick={() => setEditing1RM(false)} className={PILL_QUIET}>Cancel</button>
             </div>
-          ) : (
-            <button
-              onClick={startEditing1RM}
-              className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-            >
+          ) : oneRMs.length > 0 ? (
+            <button type="button" onClick={startEditing1RM} className={PILL_QUIET}>
               <Edit2 className="w-4 h-4" />
               Edit
             </button>
-          )}
+          ) : null}
         </div>
-
         {oneRMs.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          <List>
             {(editing1RM ? editable1RMs : oneRMs).map((rm) => (
-              <div key={rm.exercise_name} className="bg-zinc-800 rounded-xl p-4">
-                <p className="text-sm text-zinc-400 mb-1 truncate">{rm.exercise_name}</p>
+              <div key={rm.exercise_name} className="flex items-center gap-3 px-5 py-3 min-h-[60px]">
+                <p className="flex-1 min-w-0 text-[15px] font-medium text-white break-words">{rm.exercise_name}</p>
                 {editing1RM ? (
-                  <input
-                    type="number"
-                    value={rm.weight_kg || ''}
-                    onChange={(e) => update1RM(rm.exercise_name, e.target.value)}
-                    className="w-full text-xl font-bold text-yellow-400 bg-zinc-700 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                  />
+                  <label className="flex items-center gap-2 text-[15px] text-zinc-400">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      value={rm.weight_kg || ''}
+                      onChange={(e) => update1RM(rm.exercise_name, e.target.value)}
+                      aria-label={`${rm.exercise_name}, kg`}
+                      className="w-24 h-10 rounded-2xl bg-white/[0.08] px-3 text-right text-[16px] font-semibold text-white tabular-nums outline-none focus:ring-1 focus:ring-yellow-400/60"
+                    />
+                    kg
+                  </label>
                 ) : (
-                  <p className="text-xl font-bold text-yellow-400">{rm.weight_kg} kg</p>
+                  <p className="text-[17px] font-bold text-white tabular-nums">{rm.weight_kg} kg</p>
                 )}
               </div>
             ))}
-          </div>
+          </List>
         ) : (
-          <div className="text-center py-8">
-            <div className="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-              <Weight className="w-7 h-7 text-zinc-600" />
-            </div>
-            <p className="text-zinc-400">No 1RM records yet</p>
-            <p className="text-zinc-500 text-sm mt-1">1RMs will appear as the client logs workouts</p>
-          </div>
+          <Empty icon={<Weight className="w-6 h-6" />} title="No maxes yet" detail="They fill in as the client logs workouts." />
         )}
-      </div>
+      </section>
 
-      {/* Progress Pictures */}
-      <div className="card p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <Camera className="w-5 h-5 text-yellow-400" />
-          <h3 className="text-lg font-semibold text-white">Progress Pictures</h3>
-        </div>
+      <section>
+        <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Progress photos</h2>
         <UserProgressGallery userId={clientId} />
-      </div>
+      </section>
     </div>
   )
 }

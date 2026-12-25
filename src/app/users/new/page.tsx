@@ -4,9 +4,10 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/app/lib/supabase/client'
-import { ArrowLeft, Mail, User, Check, AlertCircle, Dumbbell, Heart, Zap, Loader2, Apple, CreditCard, Copy } from 'lucide-react'
+import { ArrowLeft, Mail, Check, AlertCircle, Loader2, CreditCard, Copy } from 'lucide-react'
 import { useMe } from '@/hooks/useMe'
 import AdminHeader from '@/components/AdminHeader'
+import { BUTTON, BUTTON_QUIET, Field, INPUT, SwitchRow } from '@/components/admin/ui'
 
 export default function NewUserPage() {
   const router = useRouter()
@@ -15,13 +16,7 @@ export default function NewUserPage() {
 
   const [email, setEmail] = useState('')
   const [fullName, setFullName] = useState('')
-  const [permissions, setPermissions] = useState({
-    strength: false,
-    cardio: false,
-    hyrox: false,
-    hybrid: false,
-    nutrition: false,
-  })
+  const [nutrition, setNutrition] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [upgradeRequired, setUpgradeRequired] = useState(false)
@@ -52,7 +47,9 @@ export default function NewUserPage() {
         body: JSON.stringify({
           email,
           full_name: fullName,
-          permissions,
+          // What they can train is decided by the programs they're given; only
+          // Nutrition is switched on and off.
+          permissions: { strength: true, cardio: true, hyrox: true, hybrid: true, nutrition },
         })
       })
       
@@ -86,14 +83,6 @@ export default function NewUserPage() {
       setLoading(false)
     }
   }
-
-  const permissionOptions = [
-    { key: 'strength', name: 'Strength Training', icon: Dumbbell, desc: 'Access to strength workouts and programs' },
-    { key: 'cardio', name: 'Cardio', icon: Heart, desc: 'Access to cardio and conditioning programs' },
-    { key: 'hyrox', name: 'HYROX', icon: Zap, desc: 'Access to HYROX-specific training' },
-    { key: 'hybrid', name: 'Hybrid', icon: Zap, desc: 'Access to hybrid strength + cardio programs' },
-    { key: 'nutrition', name: 'Nutrition', icon: Apple, desc: 'Access to nutrition plans and guides' },
-  ]
 
   if (success) {
     const copyLink = async () => {
@@ -176,7 +165,7 @@ export default function NewUserPage() {
       <AdminHeader title="Add a client" subtitle="They get an email to set a password and sign in" />
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
           <div className={`rounded-xl p-4 ${upgradeRequired ? 'bg-yellow-500/10 border border-yellow-500/20' : 'bg-red-500/10 border border-red-500/20'}`}>
             <div className="flex items-center gap-3">
@@ -195,121 +184,30 @@ export default function NewUserPage() {
           </div>
         )}
 
-        {/* Basic Info */}
-        <div className="card p-6 space-y-6">
-          <h2 className="text-xl font-semibold text-white">Basic Information</h2>
-          
-          <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-2">
-              <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4" />
-                Email Address *
-              </div>
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400"
-              placeholder="client@example.com"
-              required
-            />
-            <p className="mt-2 text-sm text-zinc-500">
-              An invite email with a temporary password will be sent to this address
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-zinc-300 mb-2">
-              <div className="flex items-center gap-2">
-                <User className="w-4 h-4" />
-                Full Name
-              </div>
-            </label>
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400"
-              placeholder="John Smith"
-            />
-          </div>
+        <div className="rounded-3xl bg-white/[0.075] p-5 space-y-4">
+          <Field label="Email" hint="Their invite goes here">
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} placeholder="client@example.com" required />
+          </Field>
+          <Field label="Name">
+            <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={INPUT} placeholder="First and last name" />
+          </Field>
         </div>
 
-        {/* Permissions */}
-        <div className="card p-6 space-y-6">
-          <div>
-            <h2 className="text-xl font-semibold text-white">Permissions</h2>
-            <p className="text-zinc-400 text-sm mt-1">Select what content this user can access</p>
-          </div>
-          
-          <div className="space-y-3">
-            {permissionOptions.map((perm) => (
-              <label
-                key={perm.key}
-                className={`flex items-center gap-4 p-4 rounded-xl border cursor-pointer transition-all ${
-                  permissions[perm.key as keyof typeof permissions]
-                    ? 'bg-yellow-400/10 border-yellow-400/30'
-                    : 'bg-zinc-800/50 border-zinc-700 hover:border-zinc-600'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={permissions[perm.key as keyof typeof permissions]}
-                  onChange={(e) => setPermissions(prev => ({ ...prev, [perm.key]: e.target.checked }))}
-                  className="sr-only"
-                />
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                  permissions[perm.key as keyof typeof permissions]
-                    ? 'bg-yellow-400 text-black'
-                    : 'bg-zinc-700 text-zinc-400'
-                }`}>
-                  <perm.icon className="w-5 h-5" />
-                </div>
-                <div className="flex-1">
-                  <p className={`font-medium ${
-                    permissions[perm.key as keyof typeof permissions] ? 'text-white' : 'text-zinc-300'
-                  }`}>
-                    {perm.name}
-                  </p>
-                  <p className="text-sm text-zinc-500">{perm.desc}</p>
-                </div>
-                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${
-                  permissions[perm.key as keyof typeof permissions]
-                    ? 'bg-yellow-400 border-yellow-400'
-                    : 'border-zinc-600'
-                }`}>
-                  {permissions[perm.key as keyof typeof permissions] && (
-                    <Check className="w-4 h-4 text-white" />
-                  )}
-                </div>
-              </label>
-            ))}
-          </div>
+        <div className="rounded-3xl bg-white/[0.075]">
+          <SwitchRow
+            title="Nutrition"
+            detail={nutrition ? 'On. They get the Nutrition page, with the meal log and AI calorie counter.' : 'Off. They see Nutrition locked. You can turn it on later from their page.'}
+            on={nutrition}
+            onChange={setNutrition}
+          />
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-4">
-          <Link
-            href="/users"
-            className="flex-1 py-3 px-4 bg-zinc-800 hover:bg-zinc-700 text-white font-medium rounded-xl text-center transition-colors"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={loading || !email}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
-          >
-            {loading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <>
-                <Mail className="w-5 h-5" />
-                Create & Send Invite
-              </>
-            )}
+        <div className="space-y-3">
+          <button type="submit" disabled={loading || !email} className={BUTTON}>
+            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mail className="w-5 h-5" />}
+            {loading ? 'Sending' : 'Send invite'}
           </button>
+          <Link href="/users" className={BUTTON_QUIET}>Cancel</Link>
         </div>
       </form>
     </div>

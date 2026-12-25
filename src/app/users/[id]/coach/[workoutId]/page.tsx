@@ -4,8 +4,8 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
+import { PILL } from '@/components/admin/ui'
 import {
-  ArrowLeft,
   Dumbbell,
   Check,
   ChevronDown,
@@ -609,34 +609,18 @@ export default function CoachSessionPage() {
   return (
     <div className="max-w-2xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-4 mb-6">
-        <Link
-          href={`/users/${clientId}?tab=schedule`}
-          className="p-2 hover:bg-zinc-800 rounded-xl transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5 text-zinc-400" />
-        </Link>
-        <button
-          onClick={openCalendar}
-          className="p-2 hover:bg-zinc-800 rounded-xl transition-colors"
-          title="View workout history"
-        >
-          <Calendar className="w-5 h-5 text-yellow-400" />
-        </button>
-        <div className="flex-1">
-          <h1 className="text-xl font-bold text-white">{workout?.name}</h1>
-          <p className="text-zinc-500 text-sm">
-            Coaching session for {clientName}
-          </p>
+      <div className="flex items-center gap-2 px-1 mb-5">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight break-words">{workout?.name}</h1>
+          <p className="text-[15px] text-zinc-400 mt-0.5">With {clientName}</p>
         </div>
+        <button type="button" onClick={openCalendar} aria-label="Past workouts" className="w-10 h-10 shrink-0 rounded-full bg-white/10 text-white flex items-center justify-center active:scale-95 transition-transform">
+          <Calendar className="w-[18px] h-[18px]" />
+        </button>
         {sessionStarted && (
-          <button
-            onClick={completeSession}
-            disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-xl transition-colors disabled:opacity-50"
-          >
+          <button type="button" onClick={completeSession} disabled={saving} className={PILL}>
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-            Complete
+            Finish
           </button>
         )}
       </div>
@@ -645,16 +629,16 @@ export default function CoachSessionPage() {
       {!sessionStarted && (
         <div className="card p-8 text-center mb-6">
           <Dumbbell className="w-12 h-12 text-yellow-400 mx-auto mb-4" />
-          <h2 className="text-lg font-semibold text-foreground mb-2">Ready to Coach?</h2>
+          <h2 className="text-lg font-semibold text-white mb-2">Ready to coach?</h2>
           <p className="text-zinc-500 mb-6">
-            {exercises.length} exercises • {exercises.reduce((sum, e) => sum + e.exercise_sets.length, 0)} sets total
+            {exercises.length} exercises, {exercises.reduce((sum, e) => sum + e.exercise_sets.length, 0)} sets
           </p>
           <button
             onClick={() => setSessionStarted(true)}
             className="inline-flex items-center gap-2 px-6 py-3 bg-yellow-400 hover:bg-yellow-500 text-black font-bold rounded-xl transition-colors"
           >
             <Play className="w-5 h-5" />
-            Start Session
+            Start session
           </button>
         </div>
       )}
@@ -678,7 +662,7 @@ export default function CoachSessionPage() {
             return (
               <div
                 key={exercise.id}
-                className={`card overflow-hidden transition-all ${isComplete && !isSkipped ? 'opacity-60' : ''} ${isSkipped ? 'opacity-75' : ''}`}
+                className={`card !p-0 overflow-hidden transition-all ${isComplete && !isSkipped ? 'opacity-60' : ''} ${isSkipped ? 'opacity-75' : ''}`}
               >
                 {/* Exercise Header */}
                 <button
@@ -759,14 +743,14 @@ export default function CoachSessionPage() {
                         
                         return (
                           <div key={set.id} className="flex items-center gap-3 bg-zinc-800/50 rounded-xl p-3">
-                            <div className="w-8 h-8 rounded-lg bg-zinc-700 flex items-center justify-center text-sm font-bold text-zinc-400">
+                            <div className="w-8 h-8 shrink-0 rounded-full bg-zinc-700 flex items-center justify-center text-sm font-bold text-zinc-300">
                               {set.set_number}
                             </div>
                             
                             <div className="flex-1 grid grid-cols-2 gap-3">
                               {/* Weight Input */}
                               <div>
-                                <label className="text-[10px] text-zinc-500 uppercase">Weight (kg)</label>
+                                <label className="block text-[12px] text-zinc-400 whitespace-nowrap">Weight (kg)</label>
                                 <input
                                   type="number"
                                   inputMode="decimal"
@@ -775,10 +759,10 @@ export default function CoachSessionPage() {
                                   value={log.weight_kg ?? ''}
                                   onChange={(e) => updateSetLog(exercise.id, set.set_number, 'weight_kg', e.target.value ? parseFloat(e.target.value) : null)}
                                   onBlur={(e) => autoFillSubsequentSets(exercise.id, set.set_number, 'weight_kg', e.target.value ? parseFloat(e.target.value) : null, exercise.exercise_sets.length)}
-                                  className="w-full mt-1 px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-foreground text-center font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                                  className="w-full h-11 mt-1 px-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-[17px] text-center font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-yellow-400"
                                 />
                                 {lastWeights.get(`${exercise.id}-${set.set_number}`) && (
-                                  <p className="text-[10px] text-zinc-500 text-center mt-1">
+                                  <p className="text-[12px] text-zinc-500 text-center mt-1">
                                     Last: {lastWeights.get(`${exercise.id}-${set.set_number}`)}kg
                                   </p>
                                 )}
@@ -786,7 +770,7 @@ export default function CoachSessionPage() {
                               
                               {/* Reps Input */}
                               <div>
-                                <label className="text-[10px] text-zinc-500 uppercase">Reps (target: {set.reps})</label>
+                                <label className="block text-[12px] text-zinc-400 whitespace-nowrap">Reps ({set.reps})</label>
                                 <input
                                   type="number"
                                   inputMode="numeric"
@@ -794,13 +778,13 @@ export default function CoachSessionPage() {
                                   value={log.reps_completed ?? ''}
                                   onChange={(e) => updateSetLog(exercise.id, set.set_number, 'reps_completed', e.target.value ? parseInt(e.target.value) : null)}
                                   onBlur={(e) => autoFillSubsequentSets(exercise.id, set.set_number, 'reps_completed', e.target.value ? parseInt(e.target.value) : null, exercise.exercise_sets.length)}
-                                  className="w-full mt-1 px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-foreground text-center font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                                  className="w-full h-11 mt-1 px-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-[17px] text-center font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-yellow-400"
                                 />
                               </div>
                             </div>
 
                             {/* Set info */}
-                            <div className="text-right text-xs text-zinc-500 w-20">
+                            <div className="text-right text-[13px] text-zinc-400 w-14 sm:w-20 shrink-0">
                               {set.intensity_type === 'percentage' && `${set.intensity_value}%`}
                               {set.intensity_type === 'rpe' && `RPE ${set.intensity_value}`}
                               {set.intensity_type === 'rir' && `RIR ${set.intensity_value}`}
@@ -819,7 +803,7 @@ export default function CoachSessionPage() {
                         className="w-full mt-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white font-medium rounded-xl transition-colors flex items-center justify-center gap-2 touch-feedback"
                       >
                         <Check className="w-4 h-4" />
-                        Mark Exercise Complete
+                        Mark exercise done
                       </button>
                     )}
                   </div>
