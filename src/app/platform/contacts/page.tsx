@@ -8,7 +8,7 @@ import AdminHeader from '@/components/AdminHeader'
 import AppLoading from '@/components/AppLoading'
 import { Avatar, Empty, List, PILL, PILL_QUIET, Pills, Row, SearchField, Tag } from '@/components/admin/ui'
 import { useIsNativeApp } from '@/hooks/useIsNativeApp'
-import { GROUPS, GUIDE_GROUPS, GUIDE_LABELS, findGroup, type Contact } from '@/app/lib/contacts-shared'
+import { GROUPS, GUIDE_GROUPS, GUIDE_LABELS, findGroup, unsubscribed, type Contact } from '@/app/lib/contacts-shared'
 import ContactSheet from './ContactSheet'
 import SentEmails from './SentEmails'
 import { call, people, shortDate } from './api'
@@ -74,9 +74,9 @@ export default function ContactsPage() {
     <>
       <AdminHeader
         title="Contacts"
-        subtitle={people(contacts.length)}
+        subtitle={people(count(GROUPS[0].match))}
         action={
-          <Link href={`/platform/contacts/email?to=${group === 'enquiries' ? 'everyone' : group}`} className={PILL}>
+          <Link href={`/platform/contacts/email?to=${group}`} className={PILL}>
             <PenLine className="w-4 h-4" />
             Write email
           </Link>
@@ -115,7 +115,7 @@ export default function ContactsPage() {
             <>
               <List>
                 {shown.slice(0, limit).map((c) => {
-                  const off = !c.prefs.tips && !c.prefs.offers
+                  const off = unsubscribed(c)
                   return (
                     <Row
                       key={c.email}

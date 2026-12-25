@@ -7,7 +7,7 @@ import { Check, Eye, Send } from 'lucide-react'
 import AdminHeader from '@/components/AdminHeader'
 import AppLoading from '@/components/AppLoading'
 import { BUTTON, BUTTON_QUIET, Field, INPUT, PILL_QUIET, SELECT, Section, Sheet } from '@/components/admin/ui'
-import { GROUPS, GUIDE_GROUPS, TOPIC_INFO, audienceFor, findGroup, type Contact, type ContactTopic } from '@/app/lib/contacts-shared'
+import { GROUPS, GUIDE_GROUPS, TEST_LIST, TOPIC_INFO, audienceFor, findGroup, type Contact, type ContactTopic } from '@/app/lib/contacts-shared'
 import { call, people } from '../api'
 import { sendAll, type Progress } from '../send'
 
@@ -18,7 +18,7 @@ type Draft = { topic: ContactTopic; audience: string; subject: string; body: str
 
 const EMPTY: Draft = { topic: 'tips', audience: 'everyone', subject: '', body: 'Hi {name},\n\n\n\nEddy', button_label: '', button_url: '' }
 const wordsOf = (d: Draft) => JSON.stringify([d.topic, d.subject.trim(), d.body.trim(), d.button_label.trim(), d.button_url.trim()])
-const SENDABLE = [...GROUPS.filter((g) => g.value !== 'enquiries'), ...GUIDE_GROUPS]
+const SENDABLE = [...GROUPS, ...GUIDE_GROUPS].filter((g) => g.sendable !== false)
 
 function Composer() {
   const router = useRouter()
@@ -26,7 +26,7 @@ function Composer() {
   const { mutate } = useSWRConfig()
   const { data } = useSWR('admin:contacts', () => call<{ contacts: Contact[]; ready: boolean }>('/api/admin/contacts'))
   const [id, setId] = useState<string | null>(params.get('id'))
-  const [loaded, setLoaded] = useState(!params.get('id'))
+  const [loaded, setLoaded] = useState(!params.get('id') && !params.get('from'))
   const [d, setD] = useState<Draft>(() => {
     const to = params.get('to') ?? ''
     return { ...EMPTY, audience: SENDABLE.some((g) => g.value === to) ? to : 'everyone' }
@@ -41,16 +41,18 @@ function Composer() {
   const [stopped, setStopped] = useState<string | null>(null)
 
   useEffect(() => {
-    const draftId = params.get('id')
+    // ?from is an email that already went out, used as the start of a new one.
+    const from = params.get('from')
+    const draftId = params.get('id') ?? from
     if (!draftId) return
     let live = true
     call<{ campaign: Draft & { status: string; button_label: string | null; button_url: string | null }; tested: boolean }>(`/api/admin/campaigns/${draftId}`)
       .then(({ campaign: c, tested: ok }) => {
         if (!live) return
-        if (c.status !== 'draft') return router.replace('/platform/contacts')
-        const next = { topic: c.topic, audience: c.audience, subject: c.subject, body: c.body, button_label: c.button_label ?? '', button_url: c.button_url ?? '' }
+        if (!from && c.status !== 'draft') return router.replace('/platform/contacts')
+        const next = { topic: c.topic, audience: from ? 'everyone' : c.audience, subject: c.subject, body: c.body, button_label: c.button_label ?? '', button_url: c.button_url ?? '' }
         setD(next)
-        if (ok) setTested(wordsOf(next))
+        if (ok && !from) setTested(wordsOf(next))
         setLoaded(true)
       })
       .catch((e) => live && setNote({ ok: false, text: e.message }))
@@ -123,7 +125,8 @@ function Composer() {
   if (!data || !loaded) return note ? <p className="text-red-300 px-1 pt-4">{note.text}</p> : <AppLoading />
 
   const n = audience?.send.length ?? 0
-  const isTested = tested === wordsOf(d)
+  const toTestList = d.audience === TEST_LIST
+  const isTested = toTestList || tested === wordsOf(d)
   const left = audience
     ? [
         audience.inGuideEmails > 0 && `${audience.inGuideEmails} still getting the free guide emails`,
@@ -194,9 +197,11 @@ function Composer() {
         )}
 
         <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
-          <button type="button" className={isTested ? BUTTON_QUIET : BUTTON} disabled={busy !== null || !data.ready} onClick={sendTest}>
-            {busy === 'test' ? 'Sending' : isTested ? 'Send me another test' : 'Send me a test'}
-          </button>
+          {!toTestList && (
+            <button type="button" className={isTested ? BUTTON_QUIET : BUTTON} disabled={busy !== null || !data.ready} onClick={sendTest}>
+              {busy === 'test' ? 'Sending' : isTested ? 'Send me another test' : 'Send me a test'}
+            </button>
+          )}
           <button type="button" className={isTested ? BUTTON : BUTTON_QUIET} disabled={busy !== null || !isTested || n === 0} onClick={() => setConfirming(true)}>
             <Send className="w-[18px] h-[18px]" />
             {n === 0 ? 'Send' : `Send to ${people(n)}`}

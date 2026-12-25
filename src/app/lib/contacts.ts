@@ -55,7 +55,7 @@ export async function loadContacts(): Promise<{ contacts: Contact[]; ready: bool
     readAll<Lead>(admin, 'guide_leads', 'id, email, first_name, guide, created_at, emails_sent, stopped_at', 'id'),
     // Never the injury answers: this page is for contact details only.
     readAll<Enquiry>(admin, 'intake_submissions', 'id, email, first_name, last_name, status, created_at', 'id'),
-    readAll<PreferenceRow>(admin, 'email_preferences', 'email, tips, offers, news, changed_by', 'email'),
+    readAll<PreferenceRow & { test_list: boolean }>(admin, 'email_preferences', 'email, tips, offers, news, changed_by, test_list', 'email'),
   ])
 
   const programsOf = new Map<string, ClientProgram[]>()
@@ -72,7 +72,7 @@ export async function loadContacts(): Promise<{ contacts: Contact[]; ready: bool
     if (!c) {
       c = {
         email, name: null, firstName: null, userId: null, client: null, buyer: false, guides: [], inGuideEmails: false,
-        enquiry: null, since: at, prefs: { tips: true, offers: true, news: true }, lockedByPerson: false,
+        enquiry: null, since: at, prefs: { tips: true, offers: true, news: true }, lockedByPerson: false, onTestList: false,
       }
       byEmail.set(email, c)
     }
@@ -117,6 +117,7 @@ export async function loadContacts(): Promise<{ contacts: Contact[]; ready: bool
     if (!c) continue
     c.prefs = { tips: p.tips, offers: p.offers, news: p.news }
     c.lockedByPerson = p.changed_by === 'person'
+    c.onTestList = p.test_list
   }
 
   const contacts = [...byEmail.values()].sort((a, b) => b.since.localeCompare(a.since))
