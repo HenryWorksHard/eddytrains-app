@@ -2,7 +2,9 @@
 -- stores the daily target it was logged against, so the nutrition calendar
 -- judges a past day by the plan it had then, not by today's plan.
 --
--- RUN THIS BEFORE the code that writes meal_logs.target_* is deployed: logging
+-- APPLIED (checked against the live database 25 Dec 2026).
+--
+-- Had to run BEFORE the code that writes meal_logs.target_* is deployed: logging
 -- a meal fails without these columns. Safe to run more than once, and safe for
 -- the code that's live now (the columns are nullable and it never names them).
 --

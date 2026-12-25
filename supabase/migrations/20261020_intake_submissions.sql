@@ -1,8 +1,7 @@
 -- Injury intake submissions from the landing page (/custom on cmpdcollective.com).
 --
--- NOT YET APPLIED. Run this in the Supabase SQL editor, then set the env vars
--- listed at the bottom. Until it exists, the landing form refuses submissions
--- rather than accepting one it cannot store.
+-- APPLIED (checked against the live database 25 Dec 2026). The env vars it needs
+-- are listed at the bottom.
 --
 -- This table holds health information: date of birth, injury history, prior
 -- diagnoses, medication-adjacent answers and three screening questions about

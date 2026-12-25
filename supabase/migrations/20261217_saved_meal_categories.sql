@@ -1,7 +1,9 @@
 -- My meals categories (Louis, 17 Dec 2026): every saved meal sits under
 -- Breakfast, Lunch, Dinner or Snacks, shown as tabs in Nutrition.
 --
--- RUN THIS BEFORE the code that reads saved_meals.category is deployed: the
+-- APPLIED (checked against the live database 25 Dec 2026).
+--
+-- Had to run BEFORE the code that reads saved_meals.category is deployed: the
 -- Nutrition screen selects the column, and fails to load without it.
 -- Safe to run more than once.
 --

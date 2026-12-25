@@ -67,7 +67,7 @@ seconds.
 ## Listing copy
 
 Subtitle, promotional text, keywords, description, What's New and the review
-note for 1.1 are in `docs/RELEASE-1.1.md`, ready to paste.
+note for 1.1 are in `docs/archive/RELEASE-1.1.md`, ready to paste.
 
 ## Recapturing the screens
 

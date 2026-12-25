@@ -180,6 +180,15 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse
   }
 
+  // Unsubscribing works for everyone, whatever state their account is in. A
+  // paused client is still on a Contacts list, and the link in the email must
+  // not send them to "your access is paused". These routes go by the random
+  // token in the link, not by who is signed in.
+  const emailChoiceRoutes = ['/email-preferences', '/api/email-preferences', '/guides/unsubscribe', '/api/guides/unsubscribe']
+  if (emailChoiceRoutes.some(route => pathname.startsWith(route))) {
+    return supabaseResponse
+  }
+
   // Fetch profile for BOTH pages and API routes. The cache TTL (60s) keeps
   // this cheap. Audit fix (2026-08-23): previously we short-circuited
   // /api/* here, which meant the access_paused gate below only ran for

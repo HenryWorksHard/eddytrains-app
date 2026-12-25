@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createGuideLead } from '@/app/lib/guide-leads'
 import { isGuideSlug } from '@/app/lib/guide-emails'
+import { isEmailAddress, nameHasLink, unlinkName } from '@/app/lib/public-form'
 
 // Receives a free guide sign-up from the landing site, stores it and emails
 // the guide (see guide-leads.ts).
@@ -13,8 +14,6 @@ import { isGuideSlug } from '@/app/lib/guide-emails'
 export const runtime = 'nodejs'
 
 type Body = { guide?: string; first_name?: string; email?: string; source?: string | null }
-
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Length-independent compare, so a wrong secret cannot be timed out character by character. */
 function secretMatches(given: string | null, expected: string): boolean {
@@ -44,9 +43,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Bad request' }, { status: 400 })
   }
 
-  const firstName = String(body.first_name ?? '').trim().slice(0, 60)
+  const typedName = String(body.first_name ?? '').trim()
+  const firstName = unlinkName(typedName).slice(0, 60)
   const email = String(body.email ?? '').trim().toLowerCase()
-  if (!isGuideSlug(body.guide) || !firstName || email.length > 254 || !EMAIL_SHAPE.test(email)) {
+  if (!isGuideSlug(body.guide) || !firstName || nameHasLink(typedName) || !isEmailAddress(email)) {
     return NextResponse.json({ error: 'Bad sign-up' }, { status: 422 })
   }
   const source = body.source ? String(body.source).trim().slice(0, 40) || null : null

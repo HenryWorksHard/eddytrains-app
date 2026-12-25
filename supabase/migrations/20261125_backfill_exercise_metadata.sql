@@ -1,5 +1,7 @@
 -- Backfill equipment and primary_muscles on the hand-added exercises.
 --
+-- APPLIED 26 Nov 2026 (checked 25 Dec 2026: no exercise is missing either).
+--
 -- The bulk-imported library (1,417 rows) carries both columns. The 46 rows
 -- added by hand carry neither, and they are the ones that matter: Deadlift,
 -- Barbell Back Squat, Barbell Row, Lat Pulldown, Overhead Press, Leg Press,
