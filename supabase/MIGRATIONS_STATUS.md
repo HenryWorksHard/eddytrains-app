@@ -5,16 +5,16 @@ _Last reviewed: 2026-12-25 (audit)_
 ## Where each file stands
 
 - `migrations/`: applied to production.
-- `migrations/pending/`: **not** applied. Two are left:
-  - `20261226_close_open_tables.sql`: closes tables any signed-in account could
-    read or change. Checks itself and rolls back if anyone's view is wrong.
+- `migrations/pending/`: **not** applied. One is left:
   - `20261027_drop_pascal.sql`: removes the last of an old feature the app no
     longer reads. Permanent, no rush.
 
 When one is applied, move it up a folder and say so in its first lines.
 
 Checked 26 Dec 2026: signed out, all 50 tables return nothing, and every
-storage bucket is private. Signed in is what the pending file above fixes.
+storage bucket is private. Signed in, a client sees only their own rows, a coach
+only their company, and a login with no profile nothing
+(`20261226_close_open_tables.sql`).
 
 ## TL;DR
 

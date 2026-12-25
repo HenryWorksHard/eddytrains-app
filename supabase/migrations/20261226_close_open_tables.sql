@@ -1,4 +1,4 @@
--- PENDING - NOT APPLIED. Needs Louis's go. Move up one folder once it is in.
+-- APPLIED to production 26 Dec 2026.
 --
 -- Closes tables that any signed-in account could read, change or empty.
 --
