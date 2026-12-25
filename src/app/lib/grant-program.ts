@@ -17,7 +17,7 @@ import { todayISO } from './entitlements'
  */
 
 export type GrantResult =
-  | { ok: true; clientProgramId: string; start_date: string; end_date: string; alreadyHad?: boolean }
+  | { ok: true; clientProgramId: string; start_date: string; end_date: string; alreadyHad?: boolean; grantedAt?: string }
   | { ok: false; error: string }
 
 export async function grantPurchasedProgram(
@@ -53,7 +53,7 @@ export async function grantPurchasedProgram(
   const today = todayISO()
   const { data: existing } = await admin
     .from('client_programs')
-    .select('id, start_date, end_date')
+    .select('id, start_date, end_date, created_at')
     .eq('client_id', clientId)
     .eq('program_id', program.id)
     .eq('source', 'purchased')
@@ -70,6 +70,7 @@ export async function grantPurchasedProgram(
       start_date: existing.start_date,
       end_date: existing.end_date,
       alreadyHad: true,
+      grantedAt: existing.created_at,
     }
   }
 

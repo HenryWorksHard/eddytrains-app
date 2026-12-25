@@ -2,7 +2,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '../../lib/supabase/server'
 import { formatDateToString, parseLocalDate } from '../../lib/dateUtils'
 import { NextRequest, NextResponse, after } from 'next/server'
-import { entitlementOrFilter } from '@/app/lib/entitlements'
+import { entitlementOrFilter, lastEndedProgram } from '@/app/lib/entitlements'
 
 // Calendar history window: previous month + current month + next month.
 // 3 months is enough for typical streak walks (~60-90 days back) and
@@ -420,6 +420,7 @@ export async function GET(request: NextRequest) {
   const programStartDate = programStartDates?.[0]?.start_date || undefined
 
   return NextResponse.json({
+    ended: programCount === 0 ? await lastEndedProgram(supabase, user.id) : null,
     firstName,
     workoutsByDay,
     scheduleByWeekAndDay,

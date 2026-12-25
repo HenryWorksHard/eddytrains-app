@@ -78,7 +78,10 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
     .eq('program_id', id)
     .eq('is_active', true)
     .or(entitlementOrFilter())
-    .single()
+    // Assigned by the coach and bought as well is two rows. Either opens it.
+    .order('start_date', { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   if (!clientProgram) {
     notFound()

@@ -83,8 +83,19 @@ type SendInviteArgs = {
   orgName?: string | null
   /** Clients get the App Store step. Trainers work on the web, so they don't. */
   forClient?: boolean
+  /** Set when they bought a program on the website rather than being invited. */
+  bought?: Bought
 }
 
+/** Dates are YYYY-MM-DD, straight from the grant. */
+type Bought = { name: string; start: string; end: string }
+
+const longDate = (iso: string) =>
+  new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+    .format(new Date(`${iso}T00:00:00Z`))
+
+const boughtDates = (b: Bought) =>
+  `Week one starts ${longDate(b.start)}. You have access until ${longDate(b.end)}, the last training day.`
 
 type Sent = { id: string | null | undefined; skipped?: boolean }
 
@@ -141,6 +152,7 @@ export async function sendInviteEmail({
   trainerName,
   orgName,
   forClient = true,
+  bought,
 }: SendInviteArgs): Promise<{ id: string | null | undefined; skipped?: boolean }> {
   if (!(await isEmailEnabled('invite'))) {
     return { id: null, skipped: true }
@@ -150,11 +162,18 @@ export async function sendInviteEmail({
   return deliver({
     to: email,
     template: 'invite',
-    subject: trainerName ? `${trainerName} invited you to CMPD Fitness` : 'Your CMPD Fitness account is ready',
+    subject: bought
+      ? `${bought.name} is ready. Set your password`
+      : trainerName ? `${trainerName} invited you to CMPD Fitness` : 'Your CMPD Fitness account is ready',
     blocks: [
       { kind: 'title', text: "You're in" },
       hello(fullName),
-      { kind: 'p', text: `${by ? `${by} has set up your CMPD Fitness account.` : 'Your CMPD Fitness account is ready.'} Click the button below to set your password and start training.` },
+      ...(bought
+        ? [
+            { kind: 'p', text: `Thanks for buying ${bought.name}. Click the button below to set your password, then sign in with this email.` } as Block,
+            { kind: 'p', text: boughtDates(bought) } as Block,
+          ]
+        : [{ kind: 'p', text: `${by ? `${by} has set up your CMPD Fitness account.` : 'Your CMPD Fitness account is ready.'} Click the button below to set your password and start training.` } as Block]),
       { kind: 'button', label: 'Set your password', href: link },
       { kind: 'copylink', href: link },
       ...(forClient
@@ -164,7 +183,9 @@ export async function sendInviteEmail({
           ])
         : []),
     ],
-    footer: "This link expires in 7 days. If you didn't expect this invite, you can ignore it.",
+    footer: bought
+      ? 'This link works for 7 days. After that, open it anyway and it will offer to send you a new one.'
+      : "This link expires in 7 days. If you didn't expect this invite, you can ignore it.",
   })
 }
 
@@ -335,6 +356,57 @@ export async function sendProgramAssignedEmail({
       { kind: 'button', label: 'Open CMPD Fitness', href: `${getAppUrl()}/dashboard` },
       appStoreLine,
     ],
+  })
+}
+
+/**
+ * Someone who already uses the app bought a program on the website. A receipt
+ * for something they paid for, so there is no switch to turn it off.
+ */
+export async function sendPurchaseReadyEmail({ email, fullName, bought }: {
+  email: string
+  fullName?: string | null
+  bought: Bought
+}): Promise<Sent> {
+  return deliver({
+    to: email,
+    template: 'purchase_ready',
+    subject: `${bought.name} is in your app`,
+    blocks: [
+      { kind: 'title', text: 'Your program is ready' },
+      hello(fullName),
+      { kind: 'p', text: `Thanks for buying ${bought.name}. It's on your CMPD Fitness account now. Sign in with this email and your usual password.` },
+      { kind: 'p', text: boughtDates(bought) },
+      { kind: 'button', label: 'Open CMPD Fitness', href: `${getAppUrl()}/dashboard` },
+      appStoreLine,
+    ],
+  })
+}
+
+/** To CMPD: someone paid for a program and it needs a person to look at it. */
+export async function sendPurchaseAlertEmail({ buyer, email, program, problem, sessionId }: {
+  buyer: string | null
+  email: string | null
+  program: string
+  problem: string
+  sessionId: string
+}): Promise<Sent> {
+  return deliver({
+    to: process.env.INTAKE_NOTIFY_TO || 'cmpdcollective@gmail.com',
+    template: 'purchase_alert',
+    replyTo: email || undefined,
+    subject: `Check this sale: ${buyer || email || 'unknown buyer'}`,
+    blocks: [
+      { kind: 'title', text: 'Check this sale' },
+      { kind: 'alert', tone: 'yellow', text: problem },
+      { kind: 'fields', rows: [
+        { label: 'Program', value: program },
+        { label: 'Name', value: buyer || '(blank)' },
+        { label: 'Email', value: email || '(none)' },
+        { label: 'Stripe checkout', value: sessionId },
+      ] },
+    ],
+    footer: 'Sent by the CMPD app. Reply to this email and it goes to the buyer.',
   })
 }
 

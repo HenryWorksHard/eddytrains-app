@@ -1,3 +1,5 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 /**
  * Single source of truth for "does this client currently have access to this
  * program?".
@@ -72,4 +74,34 @@ export function isExpired(row: EntitlementRow, today: string = todayISO()): bool
 export function isEntitled(row: EntitlementRow, today: string = todayISO()): boolean {
   if (row.is_active === false) return false
   return !isExpired(row, today)
+}
+
+/**
+ * True when every way this client had into a program is a purchase that has
+ * run out. No rows at all is not "ended": coached clients open old sessions
+ * from programs their coach has since removed.
+ */
+export function programEnded(rows: EntitlementRow[], today: string = todayISO()): boolean {
+  return rows.some((r) => isExpired(r, today)) && !rows.some((r) => isEntitled(r, today))
+}
+
+export type EndedProgram = { name: string; end_date: string }
+
+/**
+ * The last program they bought that has run out, for the "finished" screens.
+ * Only worth asking when they have nothing live.
+ */
+export async function lastEndedProgram(supabase: SupabaseClient, clientId: string): Promise<EndedProgram | null> {
+  const { data } = await supabase
+    .from('client_programs')
+    .select('end_date, programs (name)')
+    .eq('client_id', clientId)
+    .eq('source', 'purchased')
+    .lt('end_date', todayISO())
+    .order('end_date', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (!data?.end_date) return null
+  const program = (Array.isArray(data.programs) ? data.programs[0] : data.programs) as { name?: string } | null
+  return { name: program?.name ?? 'Your program', end_date: data.end_date as string }
 }

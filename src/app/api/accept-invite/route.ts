@@ -32,7 +32,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ valid: false, reason: 'used' }, { status: 410 })
   }
   if (new Date(row.expires_at) < new Date()) {
-    return NextResponse.json({ valid: false, reason: 'expired' }, { status: 410 })
+    // The address goes back so the page can send a new link to it. Whoever
+    // holds this token got it from that inbox.
+    return NextResponse.json({ valid: false, reason: 'expired', email: row.email }, { status: 410 })
   }
 
   return NextResponse.json({ valid: true, email: row.email })
@@ -65,7 +67,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'This invite link has already been used' }, { status: 410 })
     }
     if (new Date(row.expires_at) < new Date()) {
-      return NextResponse.json({ error: 'This invite link has expired. Ask your trainer to send a new one.' }, { status: 410 })
+      return NextResponse.json({ error: 'This link has expired. Open it again to get a new one.' }, { status: 410 })
     }
 
     // Set the password, and confirm the email: the token arrived in that inbox,

@@ -1,7 +1,7 @@
 import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '../../lib/supabase/server'
 import { NextResponse } from 'next/server'
-import { entitlementOrFilter } from '@/app/lib/entitlements'
+import { entitlementOrFilter, lastEndedProgram } from '@/app/lib/entitlements'
 
 export async function GET() {
   const supabase = await createClient()
@@ -63,6 +63,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
+    ended: clientPrograms.length === 0 ? await lastEndedProgram(supabase, user.id) : null,
     clientPrograms: clientPrograms.map(cp => ({
       ...cp,
       program: Array.isArray(cp.program) ? cp.program[0] : cp.program

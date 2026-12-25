@@ -8,6 +8,7 @@ import WorkoutHeader from './WorkoutHeader'
 import { SessionReveal, WorkoutProgressProvider } from './WorkoutProgress'
 import { estimateOneRm } from '../../lib/tonnage'
 import { todayInTz } from '@/app/lib/dateUtils'
+import { programEnded } from '@/app/lib/entitlements'
 
 // Cache for 30 seconds
 export const revalidate = 30
@@ -130,6 +131,7 @@ export default async function WorkoutDetailPage({
     finishersResult,
     customSetsResult,
     urlDateCompletionResult,
+    myProgramsResult,
   ] = await Promise.all([
     scheduledDate
       ? Promise.resolve({ data: null })
@@ -207,6 +209,12 @@ export default async function WorkoutDetailPage({
     // When the URL already names the date, the completion check can join
     // this round too.
     scheduledDate ? completionFor(scheduledDate) : Promise.resolve(null),
+
+    // A bought program closes when it runs out, saved links included.
+    supabase
+      .from('client_programs')
+      .select('program_id, source, end_date, is_active')
+      .eq('client_id', user.id),
   ])
 
   // "Today" has to be resolved in the CLIENT's timezone, not the server's.
@@ -227,6 +235,10 @@ export default async function WorkoutDetailPage({
   if (!workout) {
     console.error('404 - Workout not found for ID:', workoutId, 'User:', user.id)
     notFound()
+  }
+
+  if (programEnded((myProgramsResult.data || []).filter((p) => p.program_id === workout.program_id))) {
+    redirect('/programs')
   }
 
   // Personal bests, from the sets fetched in the parallel round above.

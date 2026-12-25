@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       // 'paid'.
       case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as Stripe.Checkout.Session;
-        await handleCheckoutComplete(session);
+        await handleCheckoutComplete(session, event.created);
         break;
       }
 
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
   }
 }
 
-async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
+async function handleCheckoutComplete(session: Stripe.Checkout.Session, eventCreated: number) {
   // A one-time program purchase from the website. Handled first and returned,
   // because everything below this point is about trainer subscriptions and
   // would reject it for having no organization_id.
@@ -107,7 +107,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       });
       return;
     }
-    await handleProgramPurchase(session, programSlug);
+    await handleProgramPurchase(session, programSlug, eventCreated);
     return;
   }
 
@@ -294,7 +294,26 @@ async function handlePaymentFailed(invoice: Stripe.Invoice) {
  * been granted — so fulfilment is written to be safe to run twice and the
  * email failure inside it is swallowed rather than raised.
  */
-async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: string) {
+/**
+ * Tells CMPD about a paid order that needs a person. Never throws: the order
+ * matters more than the alert.
+ */
+async function alertPurchase(session: Stripe.Checkout.Session, program: string, problem: string) {
+  try {
+    const { sendPurchaseAlertEmail } = await import('@/app/lib/email');
+    await sendPurchaseAlertEmail({
+      buyer: session.customer_details?.name ?? null,
+      email: session.customer_details?.email ?? session.customer_email ?? null,
+      program,
+      problem,
+      sessionId: session.id,
+    });
+  } catch (e) {
+    console.error('[webhook] purchase alert email failed:', e);
+  }
+}
+
+async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: string, eventCreated: number) {
   const email =
     session.customer_details?.email ?? session.customer_email ?? null;
 
@@ -303,6 +322,7 @@ async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: str
       sessionId: session.id,
       slug,
     });
+    await alertPurchase(session, slug, 'They paid, but Stripe has no email address for them, so there is no account. Find the payment in Stripe and set them up by hand.');
     return;
   }
 
@@ -318,6 +338,7 @@ async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: str
     fullName: session.customer_details?.name ?? null,
     slug,
     purchaseDate,
+    checkoutOpenedAt: session.created ? new Date(session.created * 1000) : undefined,
   });
 
   if (!result.ok) {
@@ -329,6 +350,10 @@ async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: str
       slug,
       error: result.error,
     });
+    // Stripe retries for up to three days. One email, on the first try.
+    if (Date.now() / 1000 - eventCreated < 300) {
+      await alertPurchase(session, slug, `They paid, but setting up their access failed: ${result.error}. Stripe keeps trying for three days. If they can't get in by tomorrow, set them up by hand.`);
+    }
     throw new Error(`Fulfilment failed: ${result.error}`);
   }
 
@@ -340,4 +365,10 @@ async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: str
     access: `${result.start_date} to ${result.end_date}`,
     alreadyHad: result.alreadyHad ?? false,
   });
+  const problems = [
+    result.paidTwice && 'They already have this program, so this second payment got them nothing new. Refund it in Stripe, or talk to them about running it again.',
+    result.unpaused && 'Their access was paused. Buying this turned it back on, along with any program you had set for them. If something is still owed, sort it out with them directly.',
+    result.emailFailed && "The program is on their account, but the email telling them didn't send. Open them under Clients and resend it, or message them.",
+  ].filter(Boolean);
+  if (problems.length) await alertPurchase(session, result.programName, problems.join('\n\n'));
 }

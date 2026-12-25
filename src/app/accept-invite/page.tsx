@@ -18,6 +18,9 @@ function AcceptInviteForm() {
   const [validating, setValidating] = useState(true)
   const [validityError, setValidityError] = useState<string | null>(null)
   const [email, setEmail] = useState<string | null>(null)
+  // An expired link: the address it was for, and how sending a new one went.
+  const [expiredEmail, setExpiredEmail] = useState<string | null>(null)
+  const [resend, setResend] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
 
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -41,7 +44,8 @@ function AcceptInviteForm() {
         const data = await r.json()
         if (!r.ok || !data.valid) {
           if (data.reason === 'expired') {
-            setValidityError('This invite link has expired. Ask your trainer to send a new one.')
+            setValidityError('This link has expired. We can email you a new one.')
+            setExpiredEmail(data.email ?? null)
           } else if (data.reason === 'used') {
             setValidityError('This invite link has already been used. Try signing in instead.')
           } else {
@@ -54,6 +58,20 @@ function AcceptInviteForm() {
       .catch(() => setValidityError('Could not verify your invite link. Please try again.'))
       .finally(() => setValidating(false))
   }, [token])
+
+  const sendNewLink = async () => {
+    setResend('sending')
+    try {
+      const r = await fetch('/api/auth/send-password-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: expiredEmail }),
+      })
+      setResend(r.ok ? 'sent' : 'failed')
+    } catch {
+      setResend('failed')
+    }
+  }
 
   // Full page load, so nothing cached from a previous account shows.
   const goHome = () => window.location.replace('/dashboard')
@@ -124,12 +142,29 @@ function AcceptInviteForm() {
       <div className="plain-black min-h-screen flex items-center justify-center px-6">
         <div className="w-full max-w-sm">
           <CmpdWordmark width={132} className="mb-9" />
-          <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-5">
-            <AlertCircle className="w-7 h-7 text-red-400" />
-          </div>
-          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">Invite unavailable</h1>
-          <p className="text-zinc-400 text-[15px] mt-1.5 mb-8">{validityError}</p>
-          <button onClick={() => router.push('/login')} className="w-full h-14 flex items-center justify-center gap-2 bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform">
+          {resend === 'sent' ? (
+            <div className="w-14 h-14 rounded-full bg-yellow-400 flex items-center justify-center mb-5">
+              <Check className="w-7 h-7 text-black" strokeWidth={3} />
+            </div>
+          ) : (
+            <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-5">
+              <AlertCircle className="w-7 h-7 text-red-400" />
+            </div>
+          )}
+          <h1 className="text-[30px] font-bold tracking-tight text-white leading-tight">
+            {resend === 'sent' ? 'Check your email' : expiredEmail ? 'Link expired' : 'Invite unavailable'}
+          </h1>
+          <p className="text-zinc-400 text-[15px] mt-1.5 mb-8" role="status">
+            {resend === 'sent'
+              ? `We sent a new link to ${expiredEmail}. It works for one hour. Set your password from there.`
+              : resend === 'failed' ? 'That did not send. Check your connection and try again.' : validityError}
+          </p>
+          {expiredEmail && resend !== 'sent' && (
+            <button onClick={sendNewLink} disabled={resend === 'sending'} className="w-full h-14 mb-3 flex items-center justify-center bg-yellow-400 disabled:opacity-60 text-black font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform">
+              {resend === 'sending' ? 'Sending...' : 'Email me a new link'}
+            </button>
+          )}
+          <button onClick={() => router.push('/login')} className={`w-full h-14 flex items-center justify-center font-semibold text-[17px] rounded-full active:scale-[0.98] transition-transform ${expiredEmail ? 'bg-white/10 text-white' : 'bg-yellow-400 text-black'}`}>
             Go to sign in
           </button>
         </div>
