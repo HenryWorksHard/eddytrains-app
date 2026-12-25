@@ -251,9 +251,9 @@ export function renderGuideEmail(step: number, lead: GuideEmailLead): Rendered {
 
   const html = emailHtml(
     blocks,
-    `${step > 1 ? `Your guide is always here: <a href="${l.guide}" style="color:#a1a1aa;">${escapeHtml(lower(g.title))}</a>.<br>` : ''}
+    `${step > 1 ? `Your guide is always here: <a href="${l.guide}" style="color:inherit; text-decoration:underline;">${escapeHtml(lower(g.title))}</a>.<br>` : ''}
                     ${escapeHtml(footer)}<br>
-                    <a href="${l.unsubscribePage}" style="color:#a1a1aa;">Unsubscribe</a> in one click.<br>
+                    <a href="${l.unsubscribePage}" style="color:inherit; text-decoration:underline;">Unsubscribe</a> in one click.<br>
                     CMPD Collective, contact@cmpdcollective.com`,
   )
 

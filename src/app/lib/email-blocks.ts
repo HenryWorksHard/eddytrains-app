@@ -1,16 +1,21 @@
-// The look every CMPD email shares: black all the way to the edges, the logo,
-// and the app's rounded cards nearly the full width of a phone (Louis picked
-// it on 25 Dec 2026, because the old single box left no room for the words).
+// The look every CMPD email shares: black words on white, with the app's black
+// boxes only around the parts worth stopping at, and yellow for the one thing
+// to remember and the button (Louis picked it on 25 Dec 2026: Gmail puts a
+// white frame round every email, so an all-black one sat in it as a heavy
+// block). Where a mail app lets us see that the phone is in dark mode, the
+// page turns black and the logo turns white.
 //
 // An email is a list of blocks, and both the HTML and the plain text are made
-// from that one list, so they can never say different things. Blocks next to
-// each other share a card. `tiles`, `stats`, `points` and `note` are cards of
-// their own, and `gap` starts a new one.
+// from that one list, so they can never say different things. `tiles`, `stats`,
+// `points` and `note` are boxes; everything else sits straight on the page.
 //
 // Mail apps are not browsers: only tables and inline styles, no flex or grid,
-// no SVG or WebP. Pictures live on cmpdcollective.com (cmpd-landing/public).
+// no SVG or WebP. Every colour is right for white first, because Gmail reads
+// none of the dark rules in DARK. Exercise pictures live on cmpdcollective.com
+// (cmpd-landing/public), the two logos in this repo's public/email. Emails
+// already in inboxes load them from there, so don't move or delete them.
 
-const SITE = process.env.LANDING_URL || 'https://cmpdcollective.com'
+const APP = process.env.NEXT_PUBLIC_APP_URL || 'https://app.cmpdcollective.com'
 
 export type Block =
   | { kind: 'title'; text: string }
@@ -22,18 +27,19 @@ export type Block =
   | { kind: 'link'; label: string; href: string; left?: boolean }
   /** The button's address written out, for when a mail app will not open it. */
   | { kind: 'copylink'; href: string }
-  /** Something to act on, in a tinted box inside the card. */
+  /** Something to act on, in a tinted box. */
   | { kind: 'alert'; text: string; tone: 'red' | 'yellow' }
   /** Question and answer rows. */
   | { kind: 'fields'; rows: { label: string; value: string }[] }
-  /** The yellow card, for the one thing to remember. */
+  /** The yellow box, for the one thing to remember. */
   | { kind: 'note'; text: string }
   /** Pictures with a name and a line, two to a row. */
   | { kind: 'tiles'; href: string; items: { src: string; name: string; line: string }[] }
   /** Up to three big numbers in a row. */
   | { kind: 'stats'; items: { value: string; label: string }[] }
-  /** Numbered points, a card each. */
+  /** Numbered points, a box each. */
   | { kind: 'points'; items: { title: string; body: string }[] }
+  /** A thin line between two parts. */
   | { kind: 'gap' }
 
 /**
@@ -52,14 +58,16 @@ export function escapeHtml(value: string): string {
 }
 
 const YELLOW = '#facc15'
-const CARD = '#1a1a1a'
+const BOX = '#18181b'
+const INK = '#18181b'
 const FONT = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`
 
-/** Escaped, with links and email addresses made clickable. */
-function words(text: string, color = YELLOW): string {
+/** Escaped, with links and email addresses made clickable in the colour around them. */
+function words(text: string): string {
+  const a = 'color:inherit; text-decoration:underline; word-break:break-word;'
   return escapeHtml(text)
-    .replace(/(https:\/\/[^\s<]+[^\s<.,)])/g, `<a href="$1" style="color:${color}; text-decoration:none; word-break:break-word;">$1</a>`)
-    .replace(/(^|[\s(])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g, `$1<a href="mailto:$2" style="color:${color}; text-decoration:underline;">$2</a>`)
+    .replace(/(https:\/\/[^\s<]+[^\s<.,)])/g, `<a href="$1" style="${a}">$1</a>`)
+    .replace(/(^|[\s(])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g, `$1<a href="mailto:$2" style="${a}">$2</a>`)
     .replace(/\n/g, '<br>')
 }
 
@@ -69,31 +77,49 @@ const table = (rows: string, style = '') =>
 const row = (inner: string, padding: string, style = '', attrs = '') =>
   `<tr><td${attrs} style="padding:${padding};${style}">${inner}</td></tr>`
 
-/** Rows that sit inside a grey card, together with the ones around them. */
-function cardRow(b: Block): string {
+const box = (inner: string, padding: string, bg = BOX, attrs = '', style = '') =>
+  `<td${attrs} valign="top" bgcolor="${bg}" style="background:${bg}; border-radius:20px; padding:${padding};${style}">${inner}</td>`
+
+/** Boxes side by side with an 8px gap, all as tall as the tallest. */
+const sideBySide = (cells: string[], padding: string) =>
+  row(
+    table(
+      `<tr>${cells
+        .map((c) => box(c, padding, BOX, ` width="${Math.floor(100 / cells.length)}%"`))
+        .join('<td width="8" style="width:8px; font-size:0; line-height:0;">&nbsp;</td>')}</tr>`,
+      ' table-layout:fixed;',
+    ),
+    '0 0 8px',
+  )
+
+const space = (px: number) => row('&nbsp;', '0', ` height:${px}px; font-size:0; line-height:${px}px;`, ` height="${px}"`)
+
+function draw(b: Block): string {
   switch (b.kind) {
     case 'title':
-      return row(escapeHtml(b.text), '0 18px 14px', 'color:#ffffff; font-size:28px; line-height:1.15; font-weight:800; letter-spacing:-0.5px;')
+      return row(escapeHtml(b.text), '0 0 16px', ` color:${INK}; font-size:30px; line-height:1.12; font-weight:800; letter-spacing:-0.6px;`, ' class="ink"')
     case 'p':
-      return row(words(b.text), '0 18px 16px', `color:${b.strong ? '#ffffff' : '#e4e4e7'}; font-size:17px; line-height:1.55;${b.strong ? ' font-weight:700;' : ''}`)
+      return row(words(b.text), '0 0 16px', ` color:#27272a; font-size:17px; line-height:1.55;${b.strong ? ' font-weight:700;' : ''}`, ' class="ink"')
     case 'small':
-      return row(words(b.text), '0 18px 16px', 'color:#a1a1aa; font-size:14px; line-height:1.55;')
-    case 'button':
+      return row(words(b.text), '0 0 16px', ' color:#71717a; font-size:14px; line-height:1.55;', ' class="sub"')
+    case 'button': {
+      const [bg, ink] = b.quiet ? [BOX, '#ffffff'] : [YELLOW, '#000000']
       return row(
         table(
-          `<tr><td align="center" bgcolor="${b.quiet ? '#333333' : YELLOW}" style="background:${b.quiet ? '#333333' : YELLOW}; border-radius:999px;"><a href="${escapeHtml(b.href)}" style="display:block; padding:17px 20px; color:${b.quiet ? '#ffffff' : '#000000'}; font-size:17px; line-height:1.2; font-weight:700; text-decoration:none;">${escapeHtml(b.label)}</a></td></tr>`,
+          `<tr><td align="center"${b.quiet ? ' class="quiet"' : ''} bgcolor="${bg}" style="background:${bg}; border-radius:999px;"><a href="${escapeHtml(b.href)}" style="display:block; padding:18px 20px; color:${ink}; font-size:17px; line-height:1.2; font-weight:700; text-decoration:none;">${escapeHtml(b.label)}</a></td></tr>`,
         ),
-        '6px 18px 18px',
+        '8px 0 20px',
       )
+    }
     case 'link':
-      return row(`<a href="${escapeHtml(b.href)}" style="color:${YELLOW}; text-decoration:none;">${escapeHtml(b.label)}</a>`, '0 18px 18px', 'font-size:15px; line-height:1.45;', b.left ? '' : ' align="center"')
+      return row(`<a class="ink" href="${escapeHtml(b.href)}" style="color:${INK}; text-decoration:underline;">${escapeHtml(b.label)}</a>`, '0 0 24px', ' font-size:15px; line-height:1.45;', b.left ? '' : ' align="center"')
     case 'copylink':
-      return row(`Or copy this link into your browser:<br><span style="color:#d4d4d8; word-break:break-all;">${escapeHtml(b.href)}</span>`, '0 18px 16px', 'color:#a1a1aa; font-size:14px; line-height:1.55;')
+      return row(`Or copy this link into your browser:<br><span style="word-break:break-all;">${escapeHtml(b.href)}</span>`, '0 0 16px', ' color:#71717a; font-size:14px; line-height:1.55;', ' class="sub"')
     case 'alert': {
       const [bg, edge, ink] = b.tone === 'red' ? ['#3f1d1d', '#ef4444', '#fecaca'] : ['#2a2205', YELLOW, '#fde68a']
       return row(
-        table(`<tr><td bgcolor="${bg}" style="background:${bg}; border:1px solid ${edge}; border-radius:16px; padding:14px 16px; color:${ink}; font-size:15px; line-height:1.5;">${words(b.text, ink)}</td></tr>`),
-        '2px 18px 18px',
+        table(`<tr>${box(words(b.text), '16px 18px', bg, '', ` border:1px solid ${edge}; color:${ink}; font-size:15px; line-height:1.5;`)}</tr>`),
+        '4px 0 20px',
       )
     }
     case 'fields':
@@ -102,67 +128,75 @@ function cardRow(b: Block): string {
           b.rows
             .map(
               (f) =>
-                `<tr><td style="padding:12px 0; border-top:1px solid #333333;"><div style="color:#a1a1aa; font-size:13px; line-height:1.4; padding-bottom:3px;">${escapeHtml(f.label)}</div><div style="color:#ffffff; font-size:16px; line-height:1.5; white-space:pre-wrap;">${escapeHtml(f.value)}</div></td></tr>`,
+                `<tr><td class="line" style="padding:12px 0; border-top:1px solid #e4e4e7;"><div class="sub" style="color:#71717a; font-size:13px; line-height:1.4; padding-bottom:3px;">${escapeHtml(f.label)}</div><div class="ink" style="color:${INK}; font-size:16px; line-height:1.5; white-space:pre-wrap;">${escapeHtml(f.value)}</div></td></tr>`,
             )
             .join(''),
         ),
-        '0 18px 8px',
+        '0 0 12px',
       )
-    default:
-      return ''
-  }
-}
-
-const card = (rows: string, bg = CARD) =>
-  row(table(`<tr><td bgcolor="${bg}" style="background:${bg}; border-radius:24px; padding:22px 0 8px;">${table(rows)}</td></tr>`), '0 8px 8px')
-
-/** Cells side by side with an 8px gap, all as tall as the tallest. */
-const sideBySide = (cells: string[], style: string) =>
-  row(
-    table(
-      `<tr>${cells
-        .map((c) => `<td width="${Math.floor(100 / cells.length)}%" valign="top" bgcolor="${CARD}" style="background:${CARD}; border-radius:24px;${style}">${c}</td>`)
-        .join('<td width="8" style="width:8px; font-size:0; line-height:0;">&nbsp;</td>')}</tr>`,
-      ' table-layout:fixed;',
-    ),
-    '0 8px 8px',
-  )
-
-function ownCards(b: Block): string {
-  switch (b.kind) {
     case 'note':
-      return card(row(words(b.text, '#000000'), '0 18px 14px', 'color:#000000; font-size:17px; line-height:1.5; font-weight:500;'), YELLOW)
+      return row(table(`<tr>${box(words(b.text), '20px', YELLOW, '', ' color:#000000; font-size:17px; line-height:1.5; font-weight:500;')}</tr>`), '6px 0 24px')
     case 'tiles': {
       const cells = b.items.map(
         (t) =>
-          `<a href="${escapeHtml(b.href)}" style="display:block; text-decoration:none;"><img src="${escapeHtml(t.src)}" alt="${escapeHtml(t.name)}" width="308" style="display:block; width:100%; height:auto; border:0; border-radius:24px 24px 0 0; color:#a1a1aa; font-size:13px;"><span style="display:block; padding:12px 14px 16px;"><span style="display:block; color:#ffffff; font-size:16px; line-height:1.25; font-weight:700;">${escapeHtml(t.name)}</span><span style="display:block; padding-top:4px; color:#a1a1aa; font-size:14px; line-height:1.4;">${escapeHtml(t.line)}</span></span></a>`,
+          `<a href="${escapeHtml(b.href)}" style="display:block; text-decoration:none;"><img src="${escapeHtml(t.src)}" alt="${escapeHtml(t.name)}" width="308" style="display:block; width:100%; height:auto; border:0; border-radius:20px 20px 0 0; color:#a1a1aa; font-size:13px;"><span style="display:block; padding:12px 14px 16px;"><span style="display:block; color:#ffffff; font-size:16px; line-height:1.25; font-weight:700;">${escapeHtml(t.name)}</span><span style="display:block; padding-top:4px; color:#a1a1aa; font-size:14px; line-height:1.4;">${escapeHtml(t.line)}</span></span></a>`,
       )
       const rows: string[] = []
-      for (let i = 0; i < cells.length; i += 2) rows.push(sideBySide(cells.slice(i, i + 2), ''))
-      return rows.join('')
+      for (let i = 0; i < cells.length; i += 2) rows.push(sideBySide(cells.slice(i, i + 2), '0'))
+      return space(4) + rows.join('') + space(6)
     }
     case 'stats':
-      return sideBySide(
-        b.items.map(
-          (s) =>
-            `<div style="color:${YELLOW}; font-size:25px; line-height:1.15; font-weight:800; letter-spacing:-0.5px;">${escapeHtml(s.value)}</div><div style="color:#a1a1aa; font-size:14px; line-height:1.4; padding-top:3px;">${escapeHtml(s.label)}</div>`,
-        ),
-        ' padding:16px 14px;',
+      return (
+        space(4) +
+        sideBySide(
+          b.items.map(
+            (s) =>
+              `<div style="color:${YELLOW}; font-size:25px; line-height:1.15; font-weight:800; letter-spacing:-0.5px;">${escapeHtml(s.value)}</div><div style="color:#a1a1aa; font-size:14px; line-height:1.4; padding-top:3px;">${escapeHtml(s.label)}</div>`,
+          ),
+          '16px 12px',
+        ) +
+        space(12)
       )
     case 'points':
-      return b.items
-        .map((p, i) =>
-          card(
-            `<tr><td width="34" valign="top" style="width:34px; padding:0 0 14px 18px;"><div style="width:34px; height:34px; border-radius:11px; background:${YELLOW}; color:#000000; font-size:17px; line-height:34px; font-weight:800; text-align:center;">${i + 1}</div></td><td valign="top" style="padding:0 18px 14px 14px;"><div style="color:#ffffff; font-size:18px; line-height:1.3; font-weight:700; padding-top:5px;">${escapeHtml(p.title)}</div><div style="color:#e4e4e7; font-size:16px; line-height:1.55; padding-top:6px;">${words(p.body)}</div></td></tr>`,
-          ),
-        )
-        .join('')
-    default:
-      return ''
+      return (
+        b.items
+          .map((p, i) =>
+            row(
+              table(
+                `<tr>${box(
+                  table(
+                    `<tr><td width="34" valign="top" style="width:34px;"><div style="width:34px; height:34px; border-radius:11px; background:${YELLOW}; color:#000000; font-size:17px; line-height:34px; font-weight:800; text-align:center;">${i + 1}</div></td><td valign="top" style="padding-left:14px;"><div style="color:#ffffff; font-size:18px; line-height:1.3; font-weight:700; padding-top:5px;">${escapeHtml(p.title)}</div><div style="color:#d4d4d8; font-size:16px; line-height:1.5; padding-top:6px;">${words(p.body)}</div></td></tr>`,
+                  ),
+                  '18px',
+                )}</tr>`,
+              ),
+              '0 0 8px',
+            ),
+          )
+          .join('') + space(12)
+      )
+    case 'gap':
+      return row('<div class="line" style="border-top:1px solid #e4e4e7; font-size:0; line-height:0;">&nbsp;</div>', '4px 0 20px')
   }
 }
 
-const OWN_CARD = new Set<Block['kind']>(['note', 'tiles', 'stats', 'points', 'gap'])
+// Gmail already leaves room at the sides, so the words run to the edge of what
+// it gives us; every other app gets 18px. `u + .page` only ever matches there.
+const GMAIL = 'u + .page .side { padding-left:0 !important; padding-right:0 !important; }'
+
+// Its own <style>, so a mail app that throws out what it can't read loses only this.
+const DARK = `@media (prefers-color-scheme: dark) {
+      .page { background:#000000 !important; }
+      .ink { color:#f4f4f5 !important; }
+      .sub { color:#a1a1aa !important; }
+      .line { border-color:#2e2e33 !important; }
+      .quiet { background:#333338 !important; }
+      .logo-black { display:none !important; }
+      .logo-white { display:block !important; }
+    }`
+
+const logo = (name: 'black' | 'white', style: string) =>
+  `<img class="logo-${name}" src="${APP}/email/cmpd-${name}.png" alt="CMPD" width="120" style="${style} width:120px; height:auto; border:0; font-size:22px; font-weight:700;">`
 
 /** The grey line of text next to the subject in an inbox: the first real sentence. */
 function preview(blocks: Block[]): string {
@@ -173,41 +207,30 @@ function preview(blocks: Block[]): string {
 
 /** The whole email. `footerHtml` must already be safe: escape anything typed by a person. */
 export function emailHtml(blocks: Block[], footerHtml: string): string {
-  const out: string[] = []
-  let open = ''
-  const close = () => {
-    if (open) out.push(card(open))
-    open = ''
-  }
-  for (const b of blocks) {
-    if (OWN_CARD.has(b.kind)) {
-      close()
-      out.push(ownCards(b))
-    } else open += cardRow(b)
-  }
-  close()
-
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="dark">
-    <meta name="supported-color-schemes" content="dark">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <style>${GMAIL}</style>
+    <style>:root { color-scheme: light dark; }
+    ${DARK}</style>
   </head>
-  <body style="margin:0; padding:0; background:#000000; -webkit-text-size-adjust:100%;">
+  <body class="page" style="margin:0; padding:0; background:#ffffff; -webkit-text-size-adjust:100%;">
     <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">${escapeHtml(preview(blocks))}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="background:#000000; font-family:${FONT};">
+    <table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff; font-family:${FONT};">
       <tr>
-        <td align="center">
-          <!--[if mso]><table role="presentation" width="640" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+        <td class="side" align="center" style="padding:0 18px;">
+          <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
           ${table(
             [
-              row(`<img src="${SITE}/email/cmpd.png" alt="CMPD" width="108" height="33" style="display:block; width:108px; height:auto; border:0; color:#ffffff; font-size:22px; font-weight:700;">`, '24px 20px 22px', '', ' align="center"'),
-              ...out,
-              row(footerHtml, '14px 26px 32px', 'color:#8b8b94; font-size:13px; line-height:1.6;'),
+              row(`${logo('black', 'display:block;')}<!--[if !mso]><!-->${logo('white', 'display:none;')}<!--<![endif]-->`, '20px 0 22px', ` color:${INK};`, ' class="ink"'),
+              ...blocks.map(draw),
+              row(`<div class="line" style="border-top:1px solid #e4e4e7; padding-top:18px;">${footerHtml}</div>`, '12px 0 32px', ' color:#71717a; font-size:13px; line-height:1.6;', ' class="sub"'),
             ].join('\n'),
-            ` max-width:640px; margin:0 auto; font-family:${FONT}; text-align:left;`,
+            ` max-width:600px; margin:0 auto; font-family:${FONT}; text-align:left;`,
           )}
           <!--[if mso]></td></tr></table><![endif]-->
         </td>

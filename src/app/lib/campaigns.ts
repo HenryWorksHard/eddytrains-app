@@ -101,7 +101,7 @@ export function renderCampaign(c: CampaignInput, to: { firstName: string | null;
     html: emailHtml(
       blocks,
       `${why}<br>
-                    <a href="${page}&amp;off=1" style="color:#a1a1aa;">Unsubscribe</a> in one click, or <a href="${page}" style="color:#a1a1aa;">choose what you get</a>.<br>
+                    <a href="${page}&amp;off=1" style="color:inherit; text-decoration:underline;">Unsubscribe</a> in one click, or <a href="${page}" style="color:inherit; text-decoration:underline;">choose what you get</a>.<br>
                     CMPD Collective, contact@cmpdcollective.com`,
     ),
     text: emailText(blocks, [why, `Unsubscribe: ${page}&off=1`, `Choose what you get: ${page}`, 'CMPD Collective, contact@cmpdcollective.com']),
