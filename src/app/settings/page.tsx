@@ -1,12 +1,15 @@
 import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '@/app/lib/supabase/server'
-import { Settings, User, Bell, Database, Shield, Image as ImageIcon, Building2 } from 'lucide-react'
+import { Image as ImageIcon } from 'lucide-react'
 import DangerZone from '@/components/DangerZone'
 import LogoUpload from '@/components/LogoUpload'
 import TrainerVisibilityToggle from '@/components/TrainerVisibilityToggle'
 import AdminHeader from '@/components/AdminHeader'
+import { List, Row, Section, Stats, Tag } from '@/components/admin/ui'
 
 export const dynamic = 'force-dynamic'
+
+const ROLE: Record<string, string> = { super_admin: 'Admin', company_admin: 'Company admin' }
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -59,45 +62,28 @@ export default async function SettingsPage() {
     <div className="max-w-4xl">
       <AdminHeader title="Settings" />
 
-      <div className="space-y-6">
-        {/* Admin Profile */}
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <User className="w-5 h-5 text-zinc-400" />
-            <h2 className="text-lg font-semibold text-white">Admin Profile</h2>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm text-zinc-500 mb-1">Email</label>
-              <p className="text-white font-medium">{profile?.email || user?.email}</p>
-            </div>
-            <div>
-              <label className="block text-sm text-zinc-500 mb-1">Name</label>
-              <p className="text-white font-medium">{profile?.full_name || 'Not set'}</p>
-            </div>
-            <div>
-              <label className="block text-sm text-zinc-500 mb-1">Role</label>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-400/10 text-yellow-400 capitalize">
-                {profile?.role}
-              </span>
-            </div>
-            <div>
-              <label className="block text-sm text-zinc-500 mb-1">Account Status</label>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-400/10 text-yellow-400">
-                Active
-              </span>
-            </div>
-          </div>
-        </section>
+      <div>
+        <Section title="You" className="mt-1">
+          <List>
+            <Row title={profile?.full_name || 'No name set'} subtitle={profile?.email || user?.email} right={<Tag tone="yellow">{ROLE[profile?.role ?? ''] ?? 'Trainer'}</Tag>} />
+            <Row title="Change password" subtitle="Signs you out on your other devices" href="/update-password" />
+          </List>
+        </Section>
+
+        <Section title="So far">
+          <Stats
+            items={[
+              { value: usersCount.count || 0, label: 'Clients' },
+              { value: programsCount.count || 0, label: 'Programs' },
+              { value: completionsCount.count || 0, label: 'Workouts done' },
+            ]}
+          />
+        </Section>
 
         {/* Branding - Logo Upload or Display */}
         {organization && (profile?.role === 'trainer' || profile?.role === 'company_admin') && (
-          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <ImageIcon className="w-5 h-5 text-zinc-400" />
-              <h2 className="text-lg font-semibold text-white">Branding</h2>
-            </div>
+          <Section title="Your logo">
+            <div className="rounded-3xl bg-white/[0.075] p-5">
             
             {canEditLogo ? (
               <LogoUpload 
@@ -126,121 +112,47 @@ export default async function SettingsPage() {
                 </div>
               </div>
             )}
-          </section>
+            </div>
+          </Section>
         )}
 
         {/* Company Settings - Only for company admins */}
         {organization?.organization_type === 'company' && profile?.role === 'company_admin' && (
-          <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <Building2 className="w-5 h-5 text-zinc-400" />
-              <h2 className="text-lg font-semibold text-white">Company Settings</h2>
-            </div>
+          <Section title="Your company">
+            <div className="rounded-3xl bg-white/[0.075] p-5">
             
             <TrainerVisibilityToggle 
               organizationId={organization.id}
               currentVisibility={organization.trainer_visibility || 'team'}
             />
-          </section>
+            </div>
+          </Section>
         )}
 
-        {/* Notification Settings */}
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <Bell className="w-5 h-5 text-zinc-400" />
-            <h2 className="text-lg font-semibold text-white">Notifications</h2>
-          </div>
-          
-          <div className="space-y-4">
-            <div className="flex items-center justify-between py-3 border-b border-zinc-800">
-              <div>
-                <p className="text-white font-medium">Missed Workout Alerts</p>
-                <p className="text-sm text-zinc-500">Get notified when clients miss scheduled workouts</p>
+        {/* Not connected to anything yet: always on, nothing to save. */}
+        <Section title="Notifications">
+          <List>
+            {[
+              ['Missed workouts', 'When a client misses a workout they had planned'],
+              ['New records', 'When a client lifts a personal best'],
+              ['Streaks', 'When a client reaches a streak milestone'],
+            ].map(([title, detail]) => (
+              <div key={title} className="flex items-center gap-4 px-5 py-4">
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-medium text-white">{title}</p>
+                  <p className="text-[13px] text-zinc-400 mt-0.5">{detail}</p>
+                </div>
+                <span className="relative w-[50px] h-[30px] shrink-0 rounded-full bg-yellow-400" aria-hidden="true">
+                  <span className="absolute top-[3px] right-[3px] w-6 h-6 rounded-full bg-white" />
+                </span>
               </div>
-              <div className="w-12 h-7 shrink-0 bg-yellow-400 rounded-full relative cursor-pointer">
-                <div className="absolute right-1 top-1 w-5 h-5 bg-white rounded-full shadow" />
-              </div>
-            </div>
-            
-            <div className="flex items-center justify-between py-3 border-b border-zinc-800">
-              <div>
-                <p className="text-white font-medium">New PR Notifications</p>
-                <p className="text-sm text-zinc-500">Get notified when clients hit personal records</p>
-              </div>
-              <div className="w-12 h-7 shrink-0 bg-yellow-400 rounded-full relative cursor-pointer">
-                <div className="absolute right-1 top-1 w-5 h-5 bg-white rounded-full shadow" />
-              </div>
-            </div>
-            
-            <div className="flex items-center justify-between py-3">
-              <div>
-                <p className="text-white font-medium">Streak Milestones</p>
-                <p className="text-sm text-zinc-500">Get notified when clients reach streak milestones</p>
-              </div>
-              <div className="w-12 h-7 shrink-0 bg-yellow-400 rounded-full relative cursor-pointer">
-                <div className="absolute right-1 top-1 w-5 h-5 bg-white rounded-full shadow" />
-              </div>
-            </div>
-          </div>
-        </section>
+            ))}
+          </List>
+        </Section>
 
-        {/* Data Overview */}
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <Database className="w-5 h-5 text-zinc-400" />
-            <h2 className="text-lg font-semibold text-white">Data Overview</h2>
-          </div>
-          
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-              <p className="text-3xl font-bold text-white">{usersCount.count || 0}</p>
-              <p className="text-sm text-zinc-500">Total Users</p>
-            </div>
-            <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-              <p className="text-3xl font-bold text-white">{programsCount.count || 0}</p>
-              <p className="text-sm text-zinc-500">Programs</p>
-            </div>
-            <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-              <p className="text-3xl font-bold text-white">{completionsCount.count || 0}</p>
-              <p className="text-sm text-zinc-500">Workouts Logged</p>
-            </div>
-          </div>
-        </section>
-
-        {/* Security */}
-        <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <Shield className="w-5 h-5 text-zinc-400" />
-            <h2 className="text-lg font-semibold text-white">Security</h2>
-          </div>
-          
-          <div className="space-y-4">
-            <button className="w-full flex items-center justify-between p-4 bg-zinc-800/50 hover:bg-zinc-800 rounded-xl transition-colors text-left">
-              <div>
-                <p className="text-white font-medium">Change Password</p>
-                <p className="text-sm text-zinc-500">Update your admin password</p>
-              </div>
-              <span className="text-zinc-500">→</span>
-            </button>
-            
-            <button className="w-full flex items-center justify-between p-4 bg-zinc-800/50 hover:bg-zinc-800 rounded-xl transition-colors text-left">
-              <div>
-                <p className="text-white font-medium">Active Sessions</p>
-                <p className="text-sm text-zinc-500">Manage your logged-in devices</p>
-              </div>
-              <span className="text-zinc-500">→</span>
-            </button>
-          </div>
-        </section>
-
-        {/* Danger Zone */}
-        <DangerZone />
-
-        {/* App Info */}
-        <section className="text-center py-6 text-zinc-600 text-sm">
-          <p>CMPD Fitness Admin Portal</p>
-          <p>Version 1.0.0</p>
-        </section>
+        <div className="mt-7">
+          <DangerZone />
+        </div>
       </div>
     </div>
   )

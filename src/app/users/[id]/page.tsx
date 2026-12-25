@@ -17,9 +17,6 @@ import {
   Heart, 
   Zap,
   Mail,
-  Calendar,
-  Clock,
-  Shield,
   Edit2,
   User as UserIcon,
   Plus,
@@ -38,7 +35,7 @@ import UserSchedule from './UserSchedule'
 import UserProgressGallery from './UserProgressGallery'
 import AppLoading from '@/components/AppLoading'
 import { apiFetch } from '@/app/lib/api'
-import { Empty, Field, INPUT, PILL, PILL_DANGER, PILL_QUIET, Toggle } from '@/components/admin/ui'
+import { Empty, Field, IconBubble, INPUT, List, PILL, PILL_DANGER, PILL_QUIET, Section, Stats, Tag, Toggle } from '@/components/admin/ui'
 import ClientTabs, { TabType } from './components/ClientTabs'
 import ProfileTab from './components/ProfileTab'
 import BMRCalculator from '@/components/BMRCalculator'
@@ -168,6 +165,30 @@ const COMMON_LIFTS = [
   'Romanian Deadlift',
   'Incline Bench Press'
 ]
+
+/** Daily targets on one card, the client's own or the ones given to them. */
+function Targets({ from, name, notes, plan, children }: { from: string; name?: string; notes?: string | null; plan: { calories: number; protein: number; carbs: number; fats: number }; children?: React.ReactNode }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 px-1 mb-3 min-h-10">
+        <div className="min-w-0">
+          <h2 className="text-[17px] font-semibold text-white break-words">{name || 'Daily targets'}</h2>
+          <p className="text-[13px] text-zinc-400">{from}</p>
+        </div>
+        {children}
+      </div>
+      <Stats
+        items={[
+          { value: plan.calories, label: 'Calories' },
+          { value: `${plan.protein}g`, label: 'Protein' },
+          { value: `${plan.carbs}g`, label: 'Carbs' },
+          { value: `${plan.fats}g`, label: 'Fats' },
+        ]}
+      />
+      {notes && <p className="text-[15px] text-zinc-300 mt-3 px-1 whitespace-pre-wrap">{notes}</p>}
+    </div>
+  )
+}
 
 export default function UserProfilePage() {
   const router = useRouter()
@@ -1144,9 +1165,10 @@ export default function UserProfilePage() {
     }
   }
 
-  const permissionOptions = [
-    { key: 'programs', name: 'Programs', icon: Dumbbell, color: 'text-yellow-400', bg: 'bg-yellow-500/10' },
-  ]
+  const openNutritionModal = () => {
+    fetchAvailableNutritionPlans()
+    setShowNutritionModal(true)
+  }
 
   const auDay = (d: string) => new Date(d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -1186,8 +1208,8 @@ export default function UserProfilePage() {
           <div className="bg-zinc-900 rounded-2xl border border-zinc-800 w-full max-w-md">
             <div className="flex items-center justify-between p-6 border-b border-zinc-800">
               <div>
-                <h3 className="text-xl font-semibold text-white">Clone from User</h3>
-                <p className="text-sm text-zinc-500">Copy programs and nutrition from another user</p>
+                <h3 className="text-xl font-semibold text-white">Copy a client</h3>
+                <p className="text-sm text-zinc-500">Give them another client&apos;s programs and nutrition</p>
               </div>
               <button onClick={() => setShowCloneModal(false)} className="p-2 hover:bg-zinc-800 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-zinc-400" />
@@ -1197,7 +1219,7 @@ export default function UserProfilePage() {
             <div className="p-6 space-y-4">
               {/* User Selection */}
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-2">Select Source User</label>
+                <label className="block text-sm font-medium text-zinc-400 mb-2">Copy from</label>
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {availableUsers.map(u => (
                     <div
@@ -1222,7 +1244,7 @@ export default function UserProfilePage() {
                     </div>
                   ))}
                   {availableUsers.length === 0 && (
-                    <p className="text-zinc-500 text-center py-4">No other users available</p>
+                    <p className="text-zinc-500 text-center py-4">No other clients yet</p>
                   )}
                 </div>
               </div>
@@ -1230,7 +1252,7 @@ export default function UserProfilePage() {
               {/* Clone Options */}
               {selectedCloneUser && (
                 <div className="space-y-3">
-                  <p className="text-sm font-medium text-zinc-400">What to clone:</p>
+                  <p className="text-sm font-medium text-zinc-400">What to copy</p>
                   <label className="flex items-center gap-3 p-3 bg-zinc-800/50 rounded-xl cursor-pointer">
                     <input
                       type="checkbox"
@@ -1239,8 +1261,8 @@ export default function UserProfilePage() {
                       className="w-5 h-5 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-700"
                     />
                     <div>
-                      <p className="font-medium text-white">Programs & Custom Sets</p>
-                      <p className="text-xs text-zinc-500">Copy all active programs with their customizations</p>
+                      <p className="font-medium text-white">Programs and their sets</p>
+                      <p className="text-xs text-zinc-500">Every active program, with any changes made for them</p>
                     </div>
                   </label>
                   <label className="flex items-center gap-3 p-3 bg-zinc-800/50 rounded-xl cursor-pointer">
@@ -1251,8 +1273,8 @@ export default function UserProfilePage() {
                       className="w-5 h-5 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-700"
                     />
                     <div>
-                      <p className="font-medium text-white">Nutrition Plan</p>
-                      <p className="text-xs text-zinc-500">Copy their assigned nutrition plan</p>
+                      <p className="font-medium text-white">Nutrition plan</p>
+                      <p className="text-xs text-zinc-500">The plan you gave them</p>
                     </div>
                   </label>
                 </div>
@@ -1272,7 +1294,7 @@ export default function UserProfilePage() {
                 className="flex items-center gap-2 px-6 py-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
               >
                 {cloning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                Clone Setup
+                Copy
               </button>
             </div>
           </div>
@@ -1296,11 +1318,11 @@ export default function UserProfilePage() {
                 )}
                 <div>
                   <h3 className="text-xl font-semibold text-white">
-                    {wizardStep === 'select' ? 'Assign Program' : 'Customize Sets'}
+                    {wizardStep === 'select' ? 'Give a program' : 'Adjust the sets'}
                   </h3>
                   <p className="text-sm text-zinc-500">
                     {wizardStep === 'select' 
-                      ? `for @${user.slug || user.full_name?.toLowerCase().replace(/\s/g, '') || 'user'}`
+                      ? `For ${user.full_name || user.email}`
                       : selectedProgram?.name
                     }
                   </p>
@@ -1443,7 +1465,7 @@ export default function UserProfilePage() {
                     className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
                   >
                     <Settings2 className="w-4 h-4" />
-                    Customize Sets
+                    Adjust the sets
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -1758,7 +1780,7 @@ export default function UserProfilePage() {
                     className="flex items-center gap-2 px-6 py-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
                   >
                     {assigning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                    Assign Program
+                    Give program
                   </button>
                 </div>
               </>
@@ -1857,309 +1879,141 @@ export default function UserProfilePage() {
       {/* OVERVIEW TAB */}
       {activeTab === 'overview' && (
         <>
-          {/* Quick Stats Card */}
-          <div className="card p-6 mb-6">
-            <div className="flex items-center gap-3 mb-4">
-              <Calendar className="w-5 h-5 text-yellow-400" />
-              <h2 className="text-lg font-semibold text-white">Quick Stats</h2>
-            </div>
-        
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-white">{clientPrograms.length}</p>
-            <p className="text-sm text-zinc-400">Total Programs</p>
-          </div>
-          <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-yellow-400">{clientPrograms.filter(p => p.is_active).length}</p>
-            <p className="text-sm text-zinc-400">Active</p>
-          </div>
-          <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-white">
-              {Math.floor((Date.now() - new Date(user.created_at).getTime()) / (1000 * 60 * 60 * 24))}
-            </p>
-            <p className="text-sm text-zinc-400">Days as Client</p>
-          </div>
-          <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-white">{Object.values(permissions).filter(Boolean).length}</p>
-            <p className="text-sm text-zinc-400">Access Types</p>
-          </div>
-        </div>
-      </div>
+          <Stats
+            items={[
+              { value: clientPrograms.length, label: clientPrograms.length === 1 ? 'Program' : 'Programs' },
+              { value: clientPrograms.filter((p) => p.is_active).length, label: 'Active now' },
+              { value: Math.floor((Date.now() - new Date(user.created_at).getTime()) / (1000 * 60 * 60 * 24)), label: 'Days with you' },
+            ]}
+          />
 
-      {/* Program Access */}
-      <div className="card p-6 mb-6">
-        <div className="flex items-center gap-3 mb-4">
-          <Shield className="w-5 h-5 text-yellow-400" />
-          <h2 className="text-lg font-semibold text-white">Program Access</h2>
-        </div>
-        
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {permissionOptions.map((opt) => {
-            const Icon = opt.icon
-            const isEnabled = permissions[opt.key as keyof typeof permissions]
-            return (
-              <button
-                key={opt.key}
-                onClick={async () => {
-                  const newPermissions = { ...permissions, [opt.key]: !isEnabled }
-                  setPermissions(newPermissions)
-                  // Save immediately
-                  try {
-                    const response = await fetch(`/api/users/${user.id}`, {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ permissions: { [opt.key]: !isEnabled } })
-                    })
-                    if (!response.ok) throw new Error('Failed to update')
-                    setSuccess(true)
-                    setTimeout(() => setSuccess(false), 2000)
-                  } catch (err) {
-                    console.error('Failed to update permissions:', err)
-                    setPermissions(permissions) // Revert on error
-                    setError('Failed to update permissions')
-                  }
-                }}
-                className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                  isEnabled
-                    ? `${opt.bg} border-current ${opt.color}`
-                    : 'bg-zinc-800/30 border-zinc-800 text-zinc-500 hover:border-zinc-700'
-                }`}
-              >
-                <Icon className="w-5 h-5" />
-                <div className="text-left flex-1">
-                  <p className={`text-sm font-medium ${isEnabled ? 'text-white' : 'text-zinc-400'}`}>
-                    {opt.name}
-                  </p>
+          <Section
+            title="About them"
+            right={
+              editingClientInfo ? undefined : (
+                <button type="button" onClick={() => setEditingClientInfo(true)} className={PILL_QUIET}>
+                  <Edit2 className="w-4 h-4" />
+                  Edit
+                </button>
+              )
+            }
+          >
+            {editingClientInfo ? (
+              <div className="rounded-3xl bg-white/[0.075] p-5 space-y-4">
+                <Field label="Goals">
+                  <textarea value={clientGoals} onChange={(e) => setClientGoals(e.target.value)} placeholder="What do they want from training?" rows={3} className={`${INPUT} resize-none`} />
+                </Field>
+                <Field label="Presenting condition">
+                  <textarea value={clientPresentingCondition} onChange={(e) => setClientPresentingCondition(e.target.value)} placeholder="Injuries, limits, how they are now" rows={3} className={`${INPUT} resize-none`} />
+                </Field>
+                <Field label="Medical history">
+                  <textarea value={clientMedicalHistory} onChange={(e) => setClientMedicalHistory(e.target.value)} placeholder="Surgeries, conditions, medication" rows={3} className={`${INPUT} resize-none`} />
+                </Field>
+                <div className="flex gap-2">
+                  <button type="button" onClick={saveClientInfo} disabled={savingClientInfo} className={PILL}>{savingClientInfo ? 'Saving' : 'Save'}</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingClientInfo(false)
+                      setClientGoals(user?.goals || '')
+                      setClientPresentingCondition(user?.presenting_condition || '')
+                      setClientMedicalHistory(user?.medical_history || '')
+                    }}
+                    className={PILL_QUIET}
+                  >
+                    Cancel
+                  </button>
                 </div>
-                <div className={`w-10 h-6 rounded-full transition-colors flex items-center ${
-                  isEnabled ? 'bg-yellow-400 justify-end' : 'bg-zinc-700 justify-start'
-                }`}>
-                  <div className="w-5 h-5 bg-white rounded-full mx-0.5 shadow" />
-                </div>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Client Info - Goals, Presenting Condition, Medical History */}
-      <div className="card p-6 mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <UserIcon className="w-5 h-5 text-yellow-400" />
-            <h2 className="text-lg font-semibold text-white">Client Information</h2>
-          </div>
-          {editingClientInfo ? (
-            <div className="flex gap-2">
-              <button
-                onClick={saveClientInfo}
-                disabled={savingClientInfo}
-                className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl transition-colors disabled:opacity-50"
-              >
-                {savingClientInfo ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Save
-              </button>
-              <button
-                onClick={() => {
-                  setEditingClientInfo(false)
-                  setClientGoals(user?.goals || '')
-                  setClientPresentingCondition(user?.presenting_condition || '')
-                  setClientMedicalHistory(user?.medical_history || '')
-                }}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setEditingClientInfo(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-            >
-              <Edit2 className="w-4 h-4" />
-              Edit
-            </button>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          {/* Goals */}
-          <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-2">Goals</label>
-            {editingClientInfo ? (
-              <textarea
-                value={clientGoals}
-                onChange={(e) => setClientGoals(e.target.value)}
-                placeholder="What are the client's fitness goals?"
-                rows={3}
-                className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none"
-              />
+              </div>
             ) : (
-              <p className="text-white bg-zinc-800/50 rounded-xl p-4 min-h-[60px]">
-                {user?.goals || <span className="text-zinc-500">No goals set</span>}
-              </p>
+              <List>
+                {[
+                  ['Goals', user.goals],
+                  ['Presenting condition', user.presenting_condition],
+                  ['Medical history', user.medical_history],
+                ].map(([label, text]) => (
+                  <div key={label} className="px-5 py-4">
+                    <p className="text-[13px] text-zinc-400">{label}</p>
+                    <p className={`text-[15px] mt-1 whitespace-pre-wrap break-words ${text ? 'text-white' : 'text-zinc-500'}`}>{text || 'Nothing noted yet'}</p>
+                  </div>
+                ))}
+              </List>
             )}
-          </div>
-
-          {/* Presenting Condition */}
-          <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-2">Presenting Condition</label>
-            {editingClientInfo ? (
-              <textarea
-                value={clientPresentingCondition}
-                onChange={(e) => setClientPresentingCondition(e.target.value)}
-                placeholder="Current physical condition, injuries, limitations..."
-                rows={3}
-                className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none"
-              />
-            ) : (
-              <p className="text-white bg-zinc-800/50 rounded-xl p-4 min-h-[60px]">
-                {user?.presenting_condition || <span className="text-zinc-500">No presenting condition recorded</span>}
-              </p>
-            )}
-          </div>
-
-          {/* Medical History */}
-          <div>
-            <label className="block text-sm font-medium text-zinc-400 mb-2">Medical History</label>
-            {editingClientInfo ? (
-              <textarea
-                value={clientMedicalHistory}
-                onChange={(e) => setClientMedicalHistory(e.target.value)}
-                placeholder="Relevant medical history, surgeries, conditions..."
-                rows={3}
-                className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none"
-              />
-            ) : (
-              <p className="text-white bg-zinc-800/50 rounded-xl p-4 min-h-[60px]">
-                {user?.medical_history || <span className="text-zinc-500">No medical history recorded</span>}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+          </Section>
         </>
       )}
 
       {/* PROGRAMS TAB */}
       {activeTab === 'programs' && (
         <>
-          {/* Assigned Programs */}
-      <div className="card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-3">
-            <Dumbbell className="w-5 h-5 text-yellow-400" />
-            <h2 className="text-lg font-semibold text-white">Programs</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={openCloneModal}
-              className={PILL_QUIET}
-            >
-              <UserIcon className="w-4 h-4" />
-              Copy a client
-            </button>
-            <button
-              onClick={openAssignModal}
-              className={PILL}
-            >
+          <div className="flex gap-2 mb-5">
+            <button type="button" onClick={openAssignModal} className={PILL}>
               <Plus className="w-4 h-4" />
               Give a program
             </button>
-          </div>
-        </div>
-        
-        {clientPrograms.length > 0 ? (
-          <div className="space-y-3">
-            {clientPrograms.map((cp) => {
-              const Icon = getCategoryIcon(cp.program?.category)
-              return (
-                <div
-                  key={cp.id}
-                  className={`flex items-center gap-4 p-4 rounded-xl border transition-all ${
-                    cp.is_active ? 'bg-yellow-400/5 border-yellow-400/20' : 'bg-zinc-800/30 border-zinc-800'
-                  }`}
-                >
-                  {/* Clickable area - links to program edit (trainers edit programs) */}
-                  <Link 
-                    href={`/programs/${cp.program_id}/edit`}
-                    className="flex items-center gap-4 flex-1 min-w-0 hover:opacity-80 transition-opacity"
-                  >
-                    <div className="w-10 h-10 shrink-0 rounded-full bg-white/10 text-yellow-400 flex items-center justify-center">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                        <p className="font-medium text-white">{cp.program?.name || 'Unknown Program'}</p>
-                        {cp.is_active && (
-                          <span className="px-2 py-0.5 text-xs font-medium bg-yellow-400/20 text-yellow-400 rounded-full">Active</span>
-                        )}
-                        {/* Purchased programs expire on their end_date by
-                            themselves; assigned ones don't. Worth seeing. */}
-                        {cp.source === 'purchased' && (
-                          <span className="px-2 py-0.5 text-xs font-medium bg-yellow-400/15 text-yellow-400 rounded-full">
-                            Purchased
-                          </span>
-                        )}
-                      </div>
-                      {cp.phase_name && (
-                        <p className="text-sm text-yellow-400/80 mb-1">{cp.phase_name}</p>
-                      )}
-                      <p className="text-[13px] text-zinc-400">
-                        {[
-                          `${cp.duration_weeks} weeks`,
-                          `${auDay(cp.start_date)}${cp.end_date && cp.source !== 'purchased' ? ` to ${auDay(cp.end_date)}` : ''}`,
-                          cp.source === 'purchased' && cp.end_date
-                            ? `${cp.end_date < new Date().toISOString().split('T')[0] ? 'lapsed' : 'access until'} ${auDay(cp.end_date)}`
-                            : null,
-                        ].filter(Boolean).join(', ')}
-                      </p>
-                    </div>
-                  </Link>
-
-                  {/* Unassign button */}
-                  <button
-                    onClick={async () => {
-                      if (!confirm('Unassign this program from the user?')) return
-                      try {
-                        await supabase.from('client_programs').delete().eq('id', cp.id)
-                        // Also delete any custom sets
-                        await supabase.from('client_exercise_sets').delete().eq('client_program_id', cp.id)
-                        fetchClientPrograms(user.id)
-                        setSuccess(true)
-                        setTimeout(() => setSuccess(false), 3000)
-                      } catch (err) {
-                        console.error('Failed to unassign program:', err)
-                        setError('Failed to unassign program')
-                      }
-                    }}
-                    className="p-2 rounded-lg hover:bg-red-500/20 text-zinc-500 hover:text-red-400 transition-colors"
-                    title="Unassign program"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="text-center py-8">
-            <div className="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-              <Dumbbell className="w-7 h-7 text-zinc-600" />
-            </div>
-            <p className="text-zinc-400 mb-4">No programs assigned yet</p>
-            <button
-              onClick={openAssignModal}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Assign First Program
+            <button type="button" onClick={openCloneModal} className={PILL_QUIET}>
+              <UserIcon className="w-4 h-4" />
+              Copy a client
             </button>
           </div>
-        )}
 
-      </div>
+          {clientPrograms.length > 0 ? (
+            <List>
+              {clientPrograms.map((cp) => {
+                const Icon = getCategoryIcon(cp.program?.category)
+                return (
+                  <div key={cp.id} className="flex items-center gap-1 pr-2">
+                    {/* Opens the program to edit (trainers edit programs) */}
+                    <Link href={`/programs/${cp.program_id}/edit`} className="flex items-center gap-3 flex-1 min-w-0 pl-4 py-4 active:opacity-70 transition-opacity">
+                      <IconBubble><Icon className="w-5 h-5" /></IconBubble>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <p className="text-[15px] font-medium text-white break-words">{cp.program?.name || 'Unknown program'}</p>
+                          {cp.is_active && <Tag tone="yellow">Active</Tag>}
+                          {/* Purchased programs expire on their end_date by
+                              themselves; assigned ones don't. Worth seeing. */}
+                          {cp.source === 'purchased' && <Tag>Purchased</Tag>}
+                        </div>
+                        {cp.phase_name && <p className="text-[13px] text-zinc-300 mt-0.5">{cp.phase_name}</p>}
+                        <p className="text-[13px] text-zinc-400 mt-0.5">
+                          {[
+                            `${cp.duration_weeks} weeks`,
+                            `${auDay(cp.start_date)}${cp.end_date && cp.source !== 'purchased' ? ` to ${auDay(cp.end_date)}` : ''}`,
+                            cp.source === 'purchased' && cp.end_date
+                              ? `${cp.end_date < new Date().toISOString().split('T')[0] ? 'lapsed' : 'access until'} ${auDay(cp.end_date)}`
+                              : null,
+                          ].filter(Boolean).join(', ')}
+                        </p>
+                      </div>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm('Unassign this program from the user?')) return
+                        try {
+                          await supabase.from('client_programs').delete().eq('id', cp.id)
+                          // Also delete any custom sets
+                          await supabase.from('client_exercise_sets').delete().eq('client_program_id', cp.id)
+                          fetchClientPrograms(user.id)
+                          setSuccess(true)
+                          setTimeout(() => setSuccess(false), 3000)
+                        } catch (err) {
+                          console.error('Failed to unassign program:', err)
+                          setError('Failed to unassign program')
+                        }
+                      }}
+                      aria-label={`Take ${cp.program?.name || 'this program'} off them`}
+                      className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-zinc-500 hover:text-red-300 active:scale-95 transition"
+                    >
+                      <Trash2 className="w-[18px] h-[18px]" />
+                    </button>
+                  </div>
+                )
+              })}
+            </List>
+          ) : (
+            <Empty icon={<Dumbbell className="w-6 h-6" />} title="No program yet" detail="Give them one of yours, or copy another client's setup." />
+          )}
         </>
       )}
 
@@ -2177,120 +2031,36 @@ export default function UserProfilePage() {
       {activeTab === 'nutrition' && (
         <>
           {/* Nutrition Plan */}
-      <div className="card p-6 mt-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <Apple className="w-5 h-5 text-yellow-400" />
-            <h2 className="text-lg font-semibold text-white">Nutrition Plan</h2>
-          </div>
-          {!clientNutrition && (
-            <button
-              onClick={() => {
-                fetchAvailableNutritionPlans()
-                setShowNutritionModal(true)
-              }}
-              className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-xl transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Assign Plan
-            </button>
-          )}
-        </div>
-        
-        {/* Client Self-Created Plan */}
-        {clientSelfNutrition && (
-          <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-4 mb-4">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 bg-yellow-400/20 text-yellow-400 text-xs rounded-full">Created by client</span>
-                </div>
-                <p className="text-2xl font-bold text-yellow-400">{clientSelfNutrition.calories} cal</p>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-yellow-400 font-bold">{clientSelfNutrition.protein}g</p>
-                <p className="text-zinc-500 text-xs">Protein</p>
-              </div>
-              <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-yellow-400 font-bold">{clientSelfNutrition.carbs}g</p>
-                <p className="text-zinc-500 text-xs">Carbs</p>
-              </div>
-              <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-red-400 font-bold">{clientSelfNutrition.fats}g</p>
-                <p className="text-zinc-500 text-xs">Fats</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Trainer-Assigned Plan */}
-        {clientNutrition ? (
-          <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-4">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 bg-yellow-400/20 text-yellow-400 text-xs rounded-full">Assigned by trainer</span>
-                  <span className="text-zinc-400 text-sm">{clientNutrition.plan_name}</span>
-                </div>
-                <p className="text-2xl font-bold text-yellow-400">{clientNutrition.calories} cal</p>
-              </div>
-              <button
-                onClick={removeNutritionPlan}
-                className="p-2 text-zinc-500 hover:text-red-400 transition-colors"
-                title="Remove plan"
-              >
-                <X className="w-5 h-5" />
+          {!clientNutrition && !clientSelfNutrition ? (
+            <Empty icon={<Apple className="w-6 h-6" />} title="No targets yet" detail="Give them a plan here, or they can work out their own from the Nutrition page.">
+              <button type="button" onClick={openNutritionModal} className={PILL}>
+                <Plus className="w-4 h-4" />
+                Give a plan
               </button>
+            </Empty>
+          ) : (
+            <div className="space-y-5">
+              {clientSelfNutrition && <Targets from="Set by the client" plan={clientSelfNutrition} />}
+              {clientNutrition && (
+                <Targets from="Given by you" name={clientNutrition.plan_name} notes={clientNutrition.notes} plan={clientNutrition}>
+                  <button type="button" onClick={removeNutritionPlan} className={PILL_QUIET}>Remove</button>
+                </Targets>
+              )}
+              {!clientNutrition && (
+                <button type="button" onClick={openNutritionModal} className={PILL}>
+                  <Plus className="w-4 h-4" />
+                  Give a plan
+                </button>
+              )}
             </div>
-            
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-yellow-400 font-bold">{clientNutrition.protein}g</p>
-                <p className="text-zinc-500 text-xs">Protein</p>
-              </div>
-              <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-yellow-400 font-bold">{clientNutrition.carbs}g</p>
-                <p className="text-zinc-500 text-xs">Carbs</p>
-              </div>
-              <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-red-400 font-bold">{clientNutrition.fats}g</p>
-                <p className="text-zinc-500 text-xs">Fats</p>
-              </div>
-            </div>
-            
-            {clientNutrition.notes && (
-              <p className="text-zinc-400 text-sm mt-3">{clientNutrition.notes}</p>
-            )}
-          </div>
-        ) : !clientSelfNutrition ? (
-          <div className="text-center py-8">
-            <div className="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center mx-auto mb-3">
-              <Apple className="w-7 h-7 text-zinc-600" />
-            </div>
-            <p className="text-zinc-400 mb-4">No nutrition plan assigned</p>
-            <button
-              onClick={() => {
-                fetchAvailableNutritionPlans()
-                setShowNutritionModal(true)
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-xl transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Assign Nutrition Plan
-            </button>
-          </div>
-        ) : null}
-      </div>
+          )}
 
       {/* Nutrition Assignment Modal */}
       {showNutritionModal && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
           <div className="bg-zinc-900 rounded-2xl border border-zinc-800 w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
             <div className="flex items-center justify-between p-6 border-b border-zinc-800">
-              <h3 className="text-xl font-semibold text-white">Assign Nutrition Plan</h3>
+              <h3 className="text-xl font-semibold text-white">Give a nutrition plan</h3>
               <button onClick={() => { setShowNutritionModal(false); setCustomNutritionMode(false) }} className="p-2 hover:bg-zinc-800 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-zinc-400" />
               </button>
@@ -2435,7 +2205,7 @@ export default function UserProfilePage() {
                 className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
               >
                 {assigningNutrition ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                Assign Plan
+                Give plan
               </button>
             </div>
           </div>

@@ -1020,6 +1020,31 @@ tr:hover td {
   :where(html:not(.light-mode):has(.portal-page)) button.text-left:is(.bg-zinc-800, .bg-zinc-900, .bg-zinc-800\/50) { border-radius: 18px; }
   :where(html:not(.light-mode):has(.portal-page)) button.text-left.bg-yellow-400 { border-radius: 22px; }
 
+  /* A tint is its own edge: no outline on a yellow, orange or red box. A full
+     yellow outline still means "picked". */
+  :where(html:not(.light-mode):has(.portal-page)) :is([class*='border-yellow-400/'], [class*='border-yellow-500/'], [class*='border-orange-500/'], [class*='border-red-500/'], [class*='border-green-500/']):not(input, select, textarea, .animate-spin) { border-color: transparent; }
+  :where(html:not(.light-mode):has(.portal-page)) :is([class*='bg-yellow-'], [class*='bg-orange-'], [class*='bg-red-']):is(.rounded-lg, .rounded-xl):not(button, a, span, input) { border-radius: 18px; }
+
+  :where(html:not(.light-mode):has(.portal-page)) :is(input[type='date'], input[type='time']) { color-scheme: dark; }
+
+  /* Labels are written, not shouted. */
+  :where(html:not(.light-mode):has(.portal-page)) .uppercase { text-transform: none; letter-spacing: 0; }
+
+  /* Icons sit in circles. */
+  :where(html:not(.light-mode):has(.portal-page)) :is(.w-8.h-8, .w-9.h-9, .w-10.h-10, .w-12.h-12, .w-14.h-14):is(.rounded-lg, .rounded-xl, .rounded-2xl):not(img, input, button) { border-radius: 9999px; }
+
+  /* Day / Week / Month switches: one soft pill with the picked part in yellow. */
+  :where(html:not(.light-mode):has(.portal-page)) .flex.rounded-lg.overflow-hidden.border { border-color: transparent; border-radius: 9999px; background-color: rgba(255, 255, 255, 0.08); }
+  :where(html:not(.light-mode):has(.portal-page)) .flex.rounded-lg.overflow-hidden.border > button.bg-zinc-800 { background-color: transparent; }
+
+  /* Pop-ups open the way the app's do: a sheet from the bottom, over a blurred
+     page and above the tab bar. */
+  :where(html:not(.light-mode):has(.portal-page)) .fixed.inset-0.items-center.justify-center:has(> .bg-zinc-900) { align-items: flex-end; margin: 0; padding: 0; z-index: 71; background-color: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  :where(html:not(.light-mode):has(.portal-page)) .fixed.inset-0.items-center.justify-center > .bg-zinc-900 { border-radius: 34px 34px 0 0; border-color: transparent; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); background-color: rgba(24, 24, 24, 0.94); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); animation: sheet-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @media (prefers-reduced-motion: reduce) {
+    :where(html:not(.light-mode):has(.portal-page)) .fixed.inset-0.items-center.justify-center > .bg-zinc-900 { animation: none; }
+  }
+
   /* Hover and focus states, mapped the same way (later, so they still win). */
   :where(html:not(.light-mode):has(.portal-page)) .hover\:bg-zinc-900:hover { background-color: rgba(255, 255, 255, 0.075); }
   :where(html:not(.light-mode):has(.portal-page)) .hover\:bg-zinc-800:hover { background-color: rgba(255, 255, 255, 0.10); }

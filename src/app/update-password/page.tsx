@@ -249,7 +249,7 @@ function UpdatePasswordForm() {
         {!isRequired && (
           <p className="text-center mt-6">
             <button
-              onClick={() => router.push('/profile')}
+              onClick={() => router.back()}
               className="text-[14px] text-zinc-400 hover:text-yellow-400 transition-colors"
             >
               Back to profile
