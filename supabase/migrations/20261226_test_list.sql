@@ -1,4 +1,4 @@
--- PENDING - NOT APPLIED. Goes in before the code that reads it.
+-- APPLIED to production 26 Dec 2026.
 --
 -- Contacts: marks our own addresses as the test list, so an email can be tried
 -- on ourselves through the real sending route. Who is on it is data, set in the
