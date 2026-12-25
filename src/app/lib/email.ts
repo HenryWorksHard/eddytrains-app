@@ -9,7 +9,7 @@ import { APP_STORE_URL } from './app-store'
  * table (managed via /platform/emails). Defaults to TRUE on any error so a
  * config glitch never silently kills all transactional email.
  */
-async function isEmailEnabled(name: string): Promise<boolean> {
+export async function isEmailEnabled(name: string): Promise<boolean> {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -27,7 +27,7 @@ async function isEmailEnabled(name: string): Promise<boolean> {
   }
 }
 
-function getResend() {
+export function getResend() {
   const key = process.env.RESEND_API_KEY
   if (!key) {
     throw new Error('RESEND_API_KEY not set')
@@ -35,11 +35,11 @@ function getResend() {
   return new Resend(key)
 }
 
-function getAppUrl() {
+export function getAppUrl() {
   return process.env.NEXT_PUBLIC_APP_URL || 'https://app.cmpdcollective.com'
 }
 
-function getFromAddress() {
+export function getFromAddress() {
   return (
     process.env.RESEND_FROM_ADDRESS ||
     process.env.RESEND_FROM_INVITE ||
@@ -54,7 +54,7 @@ function getFromAddress() {
  * RESEND_REPLY_TO env var, then to the hardcoded support inbox — that
  * way a config glitch never breaks the send pipeline.
  */
-async function getReplyTo(): Promise<string> {
+export async function getReplyTo(): Promise<string> {
   try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -89,7 +89,7 @@ type SendInviteArgs = {
  * could sign up a victim's address with markup in their org name and send
  * them a phishing email from app@cmpdcollective.com.
  */
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

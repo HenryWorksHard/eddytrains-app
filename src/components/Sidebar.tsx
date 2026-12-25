@@ -20,6 +20,7 @@ import {
   UserCheck,
   Mail,
   Inbox,
+  BookOpen,
   Menu,
   X,
 } from 'lucide-react'
@@ -34,6 +35,7 @@ const superAdminNavItems = [
   { name: 'Companies', href: '/platform/companies', icon: Building2 },
   { name: 'Trainers', href: '/platform/trainers', icon: UserCheck },
   { name: 'Emails', href: '/platform/emails', icon: Mail },
+  { name: 'Free guides', href: '/platform/guides', icon: BookOpen },
   { name: 'Settings', href: '/settings', icon: Settings },
 ]
 
