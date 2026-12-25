@@ -1,5 +1,8 @@
 import { Resend } from 'resend'
 import { APP_STORE_URL } from './app-store'
+import { emailHtml, emailText, escapeHtml, type Block } from './email-blocks'
+
+export { escapeHtml }
 
 // Transactional email via Resend.
 // Replaces the previous Klaviyo integration (removed 2026-04-20).
@@ -83,51 +86,53 @@ type SendInviteArgs = {
 }
 
 
+type Sent = { id: string | null | undefined; skipped?: boolean }
+
 /**
- * Escape a value before it goes into an email's HTML. Names and org names
- * come from people (the public /signup form included); unescaped, someone
- * could sign up a victim's address with markup in their org name and send
- * them a phishing email from app@cmpdcollective.com.
+ * Sends one account email in the shared CMPD look (email-blocks.ts), HTML and
+ * plain text both. `footer` is plain text.
  */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+async function deliver({ to, subject, blocks, footer = 'CMPD Fitness', template, replyTo }: {
+  to: string
+  subject: string
+  blocks: Block[]
+  footer?: string
+  template: string
+  replyTo?: string
+}): Promise<Sent> {
+  const result = await getResend().emails.send({
+    from: getFromAddress(),
+    to,
+    replyTo: replyTo || (await getReplyTo()),
+    subject,
+    html: emailHtml(blocks, escapeHtml(footer)),
+    text: emailText(blocks, [footer]),
+    tags: [{ name: 'template', value: template }],
+  })
+  if (result.error) {
+    throw new Error(`Resend error: ${result.error.message}`)
+  }
+  return { id: result.data?.id }
 }
+
+const hello = (fullName?: string | null): Block => ({
+  kind: 'p',
+  text: fullName?.trim() ? `Hi ${fullName.trim().split(' ')[0]},` : 'Hi,',
+})
 
 /**
  * "Get the iPhone app" for client emails. The button in an email opens in
  * Safari, so before 20 Dec 2026 a new client set their password on the
  * website and was never told the App Store app existed.
  */
-function appStoreButtonRows(lead: string): string {
-  return `
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:16px;">
-                    ${lead}
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${APP_STORE_URL}" style="display:inline-block; background:#27272a; color:#fff; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Get the iPhone app
-                    </a>
-                  </td>
-                </tr>`
-}
+const appStoreCard = (lead: Block[]): Block[] => [
+  { kind: 'gap' },
+  ...lead,
+  { kind: 'button', label: 'Get the iPhone app', href: APP_STORE_URL, quiet: true },
+]
 
 /** The short version, for emails to clients who likely have the app already. */
-function appStoreLineRow(): string {
-  return `
-                <tr>
-                  <td style="color:#a1a1aa; font-size:14px; line-height:1.6; padding-bottom:24px;">
-                    On iPhone? <a href="${APP_STORE_URL}" style="color:#facc15; text-decoration:none; font-weight:600;">Get CMPD Fitness on the App Store</a>
-                  </td>
-                </tr>`
-}
+const appStoreLine: Block = { kind: 'link', label: 'On iPhone? Get CMPD Fitness on the App Store', href: APP_STORE_URL }
 
 export async function sendInviteEmail({
   email,
@@ -140,88 +145,27 @@ export async function sendInviteEmail({
   if (!(await isEmailEnabled('invite'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
   const link = `${getAppUrl()}/accept-invite?token=${token}`
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-  const fromLine = trainerName
-    ? `${escapeHtml(trainerName)} has set up your CMPD Fitness account.`
-    : orgName
-    ? `${escapeHtml(orgName)} has set up your CMPD Fitness account.`
-    : 'Your CMPD Fitness account is ready.'
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    You're in.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    ${fromLine} Click the button below to set your password and start training.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${link}" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Set your password
-                    </a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#71717a; font-size:13px; line-height:1.5; padding-bottom:16px;">
-                    Or copy this link into your browser:<br>
-                    <span style="color:#a1a1aa; word-break:break-all;">${link}</span>
-                  </td>
-                </tr>${forClient ? appStoreButtonRows(
-                  '<strong style="color:#fff;">Then get the app.</strong> On iPhone, download CMPD Fitness from the App Store and sign in with this email and your new password. On Android or a computer, use it in your browser at app.cmpdcollective.com.',
-                ) : ''}
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    This link expires in 7 days. If you didn't expect this invite, you can ignore it.
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const subject = trainerName
-    ? `${trainerName} invited you to CMPD Fitness`
-    : 'Your CMPD Fitness account is ready'
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  const by = trainerName || orgName
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
-    subject,
-    html,
-    tags: [{ name: 'template', value: 'invite' }],
+    template: 'invite',
+    subject: trainerName ? `${trainerName} invited you to CMPD Fitness` : 'Your CMPD Fitness account is ready',
+    blocks: [
+      { kind: 'title', text: "You're in" },
+      hello(fullName),
+      { kind: 'p', text: `${by ? `${by} has set up your CMPD Fitness account.` : 'Your CMPD Fitness account is ready.'} Click the button below to set your password and start training.` },
+      { kind: 'button', label: 'Set your password', href: link },
+      { kind: 'copylink', href: link },
+      ...(forClient
+        ? appStoreCard([
+            { kind: 'p', text: 'Then get the app', strong: true },
+            { kind: 'p', text: 'On iPhone, download CMPD Fitness from the App Store and sign in with this email and your new password. On Android or a computer, use it in your browser at app.cmpdcollective.com.' },
+          ])
+        : []),
+    ],
+    footer: "This link expires in 7 days. If you didn't expect this invite, you can ignore it.",
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -240,74 +184,18 @@ export async function sendAccessRestoredEmail({
   if (!(await isEmailEnabled('access_restored'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-  const fromLine = trainerName
-    ? `Your trainer ${escapeHtml(trainerName)} has restored your CMPD Fitness app access.`
-    : 'Your CMPD Fitness app access has been restored.'
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    You're back in.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    ${fromLine} You can open the app and pick up where you left off.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${appUrl}/dashboard" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Open CMPD Fitness
-                    </a>
-                  </td>
-                </tr>${appStoreLineRow()}
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    CMPD Fitness
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
+    template: 'access_restored',
     subject: 'Your CMPD Fitness app access has been restored',
-    html,
-    tags: [{ name: 'template', value: 'access_restored' }],
+    blocks: [
+      { kind: 'title', text: "You're back in" },
+      hello(fullName),
+      { kind: 'p', text: `${trainerName ? `Your trainer ${trainerName} has restored your CMPD Fitness app access.` : 'Your CMPD Fitness app access has been restored.'} You can open the app and pick up where you left off.` },
+      { kind: 'button', label: 'Open CMPD Fitness', href: `${getAppUrl()}/dashboard` },
+      appStoreLine,
+    ],
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -327,76 +215,18 @@ export async function sendAccessPausedEmail({
   if (!(await isEmailEnabled('access_paused'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-  const fromLine = trainerName
-    ? `Your trainer ${escapeHtml(trainerName)} has paused your CMPD Fitness app access.`
-    : 'Your trainer has paused your CMPD Fitness app access.'
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    Your app access has been paused.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    ${fromLine} This is usually due to an outstanding payment.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    To restore access, please review the most recent payment email from Stripe and complete payment. Once your trainer confirms receipt, your access will be restored automatically.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#71717a; font-size:13px; line-height:1.5; padding-bottom:16px;">
-                    If you believe this is a mistake, reply to this email and we'll get it sorted.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    CMPD Fitness
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
+    template: 'access_paused',
     subject: 'Your CMPD Fitness app access has been paused',
-    html,
-    tags: [{ name: 'template', value: 'access_paused' }],
+    blocks: [
+      { kind: 'title', text: 'Your app access has been paused' },
+      hello(fullName),
+      { kind: 'p', text: `${trainerName ? `Your trainer ${trainerName}` : 'Your trainer'} has paused your CMPD Fitness app access. This is usually due to an outstanding payment.` },
+      { kind: 'p', text: 'To restore access, please review the most recent payment email from Stripe and complete payment. Once your trainer confirms receipt, your access will be restored automatically.' },
+      { kind: 'small', text: "If you believe this is a mistake, reply to this email and we'll get it sorted." },
+    ],
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -414,11 +244,6 @@ export async function sendPasswordChangedEmail({
   if (!(await isEmailEnabled('password_changed'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-
   // Format timestamp in Adelaide time when Intl supports it; otherwise UTC.
   let when: string
   try {
@@ -431,82 +256,19 @@ export async function sendPasswordChangedEmail({
     when = new Date().toUTCString()
   }
 
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    Your password was changed.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    Your CMPD Fitness password was changed on ${when}.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:16px; font-weight:700; line-height:1.6; padding-bottom:20px;">
-                    If this was you, no further action needed.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:20px;">
-                    <table cellpadding="0" cellspacing="0" style="background:#3f1d1d; border-left:3px solid #ef4444; border-radius:8px;">
-                      <tr>
-                        <td style="padding:14px 16px; color:#fecaca; font-size:14px; line-height:1.5;">
-                          If you didn't make this change, please reset your password immediately and email <a href="mailto:contact@cmpdcollective.com" style="color:#fecaca; text-decoration:underline;">contact@cmpdcollective.com</a>.
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${appUrl}/reset-password" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Reset password
-                    </a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    CMPD Fitness
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
+    template: 'password_changed',
     subject: 'Your CMPD Fitness password was changed',
-    html,
-    tags: [{ name: 'template', value: 'password_changed' }],
+    blocks: [
+      { kind: 'title', text: 'Your password was changed' },
+      hello(fullName),
+      { kind: 'p', text: `Your CMPD Fitness password was changed on ${when}.` },
+      { kind: 'p', text: 'If this was you, no further action needed.', strong: true },
+      { kind: 'alert', tone: 'red', text: "If you didn't make this change, please reset your password immediately and email contact@cmpdcollective.com" },
+      { kind: 'button', label: 'Reset password', href: `${getAppUrl()}/reset-password` },
+    ],
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -527,76 +289,19 @@ export async function sendPasswordResetEmail({
   if (!(await isEmailEnabled('password_reset'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    Reset your password.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    We got a request to reset your CMPD Fitness password. Click the button below to set a new one.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${resetLink}" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Set new password
-                    </a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#71717a; font-size:13px; line-height:1.5; padding-bottom:16px;">
-                    Or copy this link into your browser:<br>
-                    <span style="color:#a1a1aa; word-break:break-all;">${resetLink}</span>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email — your password won't change.
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
+    template: 'password_reset',
     subject: 'Reset your CMPD Fitness password',
-    html,
-    tags: [{ name: 'template', value: 'password_reset' }],
+    blocks: [
+      { kind: 'title', text: 'Reset your password' },
+      hello(fullName),
+      { kind: 'p', text: 'We got a request to reset your CMPD Fitness password. Click the button below to set a new one.' },
+      { kind: 'button', label: 'Set new password', href: resetLink },
+      { kind: 'copylink', href: resetLink },
+    ],
+    footer: "This link expires in 1 hour. If you didn't request a reset, you can safely ignore this email. Your password won't change.",
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -617,83 +322,20 @@ export async function sendProgramAssignedEmail({
   if (!(await isEmailEnabled('program_assigned'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-  const assignerLine = trainerName
-    ? `<strong>${escapeHtml(trainerName)}</strong> has assigned you a new program: <strong>${escapeHtml(programName)}</strong>`
-    : `You've been assigned a new program: <strong>${escapeHtml(programName)}</strong>`
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    New program ready.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    ${assignerLine}.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    Open the app to see your schedule, exercises, and start your first session.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${appUrl}/dashboard" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Open CMPD Fitness
-                    </a>
-                  </td>
-                </tr>${appStoreLineRow()}
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    CMPD Fitness
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const subject = trainerName
-    ? `${trainerName} just set up a new program for you`
-    : 'A new program is ready for you'
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
-    subject,
-    html,
-    tags: [{ name: 'template', value: 'program_assigned' }],
+    template: 'program_assigned',
+    subject: trainerName ? `${trainerName} just set up a new program for you` : 'A new program is ready for you',
+    blocks: [
+      { kind: 'title', text: 'New program ready' },
+      hello(fullName),
+      { kind: 'p', text: trainerName ? `${trainerName} has assigned you a new program:` : "You've been assigned a new program:" },
+      { kind: 'p', text: programName, strong: true },
+      { kind: 'p', text: 'Open the app to see your schedule, exercises, and start your first session.' },
+      { kind: 'button', label: 'Open CMPD Fitness', href: `${getAppUrl()}/dashboard` },
+      appStoreLine,
+    ],
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -717,81 +359,24 @@ export async function sendWelcomeAfterSignupEmail({
   if (!(await isEmailEnabled('welcome_after_signup'))) {
     return { id: null, skipped: true }
   }
-  const resend = getResend()
-  const logoUrl = `${getAppUrl()}/logo.svg`
-  const appUrl = getAppUrl()
-  const greeting = fullName ? `Hi ${escapeHtml(fullName.split(' ')[0])},` : 'Hi,'
-  const trainerLine = trainerName
-    ? `<br><br>${escapeHtml(trainerName)} will be checking in on your progress.`
-    : ''
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <div style="width:56px; height:56px; border-radius:14px; background:#000; display:inline-block; overflow:hidden; text-align:center;">
-                      <img src="${logoUrl}" alt="CMPD" width="56" height="56" style="display:block; width:56px; height:56px; border-radius:14px;" />
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:16px;">
-                    Welcome aboard.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    ${greeting}<br><br>
-                    Your account is set up and you're ready to start training.${trainerLine}
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    Open the app to see your first program and schedule.
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${appUrl}/dashboard" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Open CMPD Fitness
-                    </a>
-                  </td>
-                </tr>${forClient ? appStoreButtonRows(
-                  'On iPhone, get the CMPD Fitness app and sign in with this email and the password you just set.',
-                ) : ''}
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; border-top:1px solid #27272a; padding-top:16px;">
-                    CMPD Fitness
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
+  return deliver({
     to: email,
-    replyTo: await getReplyTo(),
+    template: 'welcome_after_signup',
     subject: 'Welcome to CMPD Fitness, your account is ready',
-    html,
-    tags: [{ name: 'template', value: 'welcome_after_signup' }],
+    blocks: [
+      { kind: 'title', text: 'Welcome aboard' },
+      hello(fullName),
+      { kind: 'p', text: "Your account is set up and you're ready to start training." },
+      ...(trainerName ? [{ kind: 'p', text: `${trainerName} will be checking in on your progress.` } as Block] : []),
+      { kind: 'p', text: 'Open the app to see your first program and schedule.' },
+      { kind: 'button', label: 'Open CMPD Fitness', href: `${getAppUrl()}/dashboard` },
+      ...(forClient
+        ? appStoreCard([
+            { kind: 'p', text: 'On iPhone, get the CMPD Fitness app and sign in with this email and the password you just set.' },
+          ])
+        : []),
+    ],
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }
 
 /**
@@ -823,99 +408,25 @@ export async function sendIntakeNotificationEmail({
   redFlags: string[]
   fields: { label: string; value: string }[]
 }): Promise<{ id: string | null | undefined }> {
-  const resend = getResend()
-  const to = process.env.INTAKE_NOTIFY_TO || 'cmpdcollective@gmail.com'
-  const appUrl = getAppUrl()
-  const link = `${appUrl}/enquiries/${id}`
-
-  // Quotes too: some values sit inside href="mailto:..." and href="tel:...".
-  const esc = escapeHtml
-
-  const flagBlock = redFlags.length
-    ? `<tr><td style="padding-bottom:24px;">
-         <div style="background:#2a1a00; border:1px solid #facc15; border-radius:12px; padding:16px; color:#facc15; font-size:14px; line-height:1.6;">
-           <strong>Screening flag.</strong> Answered yes to:<br>${redFlags.map((f) => esc(f)).join('<br>')}
-           <br><br>Read this one before you book anything.
-         </div>
-       </td></tr>`
-    : ''
-
-  const rows = fields
-    .map(
-      (f) => `
-        <tr>
-          <td style="padding:12px 0; border-bottom:1px solid #27272a;">
-            <div style="color:#71717a; font-size:12px; padding-bottom:4px;">${esc(f.label)}</div>
-            <div style="color:#e4e4e7; font-size:15px; line-height:1.5; white-space:pre-wrap;">${esc(f.value || '(blank)')}</div>
-          </td>
-        </tr>`,
-    )
-    .join('')
-
-  const html = `
-    <!doctype html>
-    <html>
-      <body style="margin:0; padding:0; background:#0a0a0a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a; padding:48px 24px;">
-          <tr>
-            <td align="center">
-              <table width="620" cellpadding="0" cellspacing="0" style="max-width:620px; background:#18181b; border-radius:16px; padding:40px;">
-                <tr>
-                  <td style="color:#fff; font-size:24px; font-weight:700; padding-bottom:8px;">
-                    New injury enquiry
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#d4d4d8; font-size:16px; line-height:1.6; padding-bottom:24px;">
-                    <strong>${esc(name)}</strong>${areas.length ? ` &middot; ${esc(areas.join(', '))}` : ''}<br>
-                    ${email ? `<a href="mailto:${esc(email)}" style="color:#facc15; text-decoration:none;">${esc(email)}</a><br>` : ''}
-                    ${phone ? `<a href="tel:${esc(phone)}" style="color:#facc15; text-decoration:none;">${esc(phone)}</a>` : ''}
-                  </td>
-                </tr>
-                ${flagBlock}
-                <tr>
-                  <td style="padding-bottom:24px;">
-                    <a href="${link}" style="display:inline-block; background:#facc15; color:#000; padding:14px 28px; border-radius:12px; font-weight:700; text-decoration:none; font-size:16px;">
-                      Open it in the app
-                    </a>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#71717a; font-size:12px; padding-bottom:8px; text-transform:uppercase; letter-spacing:0.05em;">
-                    What they said
-                  </td>
-                </tr>
-                <tr>
-                  <td>
-                    <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="color:#52525b; font-size:12px; line-height:1.5; padding-top:20px;">
-                    Sent from the injury form on cmpdcollective.com. Reply to this email and it goes to them.
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </body>
-    </html>
-  `
-
-  const result = await resend.emails.send({
-    from: getFromAddress(),
-    to,
+  return deliver({
+    to: process.env.INTAKE_NOTIFY_TO || 'cmpdcollective@gmail.com',
+    template: 'intake_notification',
     // Straight back to the person who filled it in.
-    replyTo: email || (await getReplyTo()),
+    replyTo: email || undefined,
     subject: `New injury enquiry: ${name}${redFlags.length ? ' [screening flag]' : ''}`,
-    html,
-    tags: [{ name: 'template', value: 'intake_notification' }],
+    blocks: [
+      { kind: 'title', text: 'New injury enquiry' },
+      { kind: 'p', text: areas.length ? `${name}: ${areas.join(', ')}` : name, strong: true },
+      ...(email ? [{ kind: 'link', label: email, href: `mailto:${email}`, left: true } as Block] : []),
+      ...(phone ? [{ kind: 'link', label: phone, href: `tel:${phone}`, left: true } as Block] : []),
+      ...(redFlags.length
+        ? [{ kind: 'alert', tone: 'yellow', text: `Screening flag. Answered yes to:\n${redFlags.join('\n')}\n\nRead this one before you book anything.` } as Block]
+        : []),
+      { kind: 'button', label: 'Open it in the app', href: `${getAppUrl()}/enquiries/${id}` },
+      { kind: 'gap' },
+      { kind: 'p', text: 'What they said', strong: true },
+      { kind: 'fields', rows: fields.map((f) => ({ label: f.label, value: f.value || '(blank)' })) },
+    ],
+    footer: 'Sent from the injury form on cmpdcollective.com. Reply to this email and it goes to them.',
   })
-
-  if (result.error) {
-    throw new Error(`Resend error: ${result.error.message}`)
-  }
-
-  return { id: result.data?.id }
 }

@@ -92,10 +92,12 @@ export function renderCampaign(c: CampaignInput, to: { firstName: string | null;
     const signOff = blocks.length > 1 && last.kind === 'p' && last.text.length <= 40
     blocks.splice(signOff ? -1 : blocks.length, 0, { kind: 'button', label: c.button_label, href: c.button_url })
   }
+  const subject = merge(c.subject, to.firstName)
+  blocks.unshift({ kind: 'title', text: subject })
   const page = `${getAppUrl()}/email-preferences?t=${to.token}`
   const why = 'You are getting this because you have trained with CMPD or asked for a free guide at cmpdcollective.com.'
   return {
-    subject: merge(c.subject, to.firstName),
+    subject,
     html: emailHtml(
       blocks,
       `${why}<br>
