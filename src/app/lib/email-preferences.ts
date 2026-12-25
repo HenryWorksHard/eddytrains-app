@@ -45,6 +45,27 @@ export async function ensurePreferences(emails: string[]): Promise<Map<string, P
   return found
 }
 
+/**
+ * Which of these addresses have turned off tips or offers. The guide
+ * follow-ups are both (they teach, and they sell the program), so a no to
+ * either one means none of them.
+ */
+export async function optedOutOfFollowUps(emails: string[]): Promise<Set<string>> {
+  const all = [...new Set(emails.map((e) => e.trim().toLowerCase()))]
+  const out = new Set<string>()
+  for (let i = 0; i < all.length; i += 100) {
+    const { data, error } = await getSupabaseAdmin()
+      .from('email_preferences')
+      .select('email')
+      .in('email', all.slice(i, i + 100))
+      .or('tips.eq.false,offers.eq.false')
+    // Not knowing is not a yes: the run stops and tries again next time.
+    if (error) throw new Error(`email_preferences read failed: ${error.message}`)
+    for (const row of data ?? []) out.add(row.email)
+  }
+  return out
+}
+
 export async function setPreferences(email: string, change: Partial<Preferences>, by: 'person' | 'admin'): Promise<PreferenceRow> {
   const address = email.trim().toLowerCase()
   await ensurePreferences([address])
@@ -56,8 +77,8 @@ export async function setPreferences(email: string, change: Partial<Preferences>
     .single()
   if (error) throw new Error(`email_preferences write failed: ${error.message}`)
   const row = data as PreferenceRow
-  // The guide follow-ups are tips and offers, so with both off they stop too.
-  if (!row.tips && !row.offers) await stopGuideEmails(address)
+  // The guide follow-ups are tips and offers, so a no to either stops them.
+  if (!row.tips || !row.offers) await stopGuideEmails(address)
   return row
 }
 

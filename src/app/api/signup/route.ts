@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getStripe } from '@/lib/stripe'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { sendInviteEmail } from '@/app/lib/email'
+import { isEmailAddress, nameHasLink, unlinkName } from '@/app/lib/public-form'
 import { rateLimit, getClientIp } from '@/app/lib/rate-limit'
 
 // Trainer self-serve signup. Public endpoint — no auth required.
@@ -77,11 +78,16 @@ export async function POST(request: NextRequest) {
     const orgName = typeof body.orgName === 'string' ? body.orgName.trim().slice(0, 80) : ''
     const fullName = typeof body.fullName === 'string' ? body.fullName.trim().slice(0, 80) : ''
 
-    if (!email || !email.includes('@')) {
+    if (!isEmailAddress(email)) {
       return NextResponse.json({ error: 'A valid email is required.' }, { status: 400 })
     }
     if (!orgName) {
       return NextResponse.json({ error: 'A business / studio name is required.' }, { status: 400 })
+    }
+
+    // Both names go into the welcome email, so neither may carry a link.
+    if (nameHasLink(orgName) || nameHasLink(fullName)) {
+      return NextResponse.json({ error: 'Names cannot include a link or an email address.' }, { status: 400 })
     }
 
     const emailGate = rateLimit({ key: `signup:email:${email}`, limit: 3, windowMs: 60 * 60 * 1000 })
@@ -116,7 +122,7 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await admin.auth.admin.createUser({
       email,
       email_confirm: false,
-      user_metadata: { full_name: fullName || null, signup_source: 'self-serve' },
+      user_metadata: { full_name: unlinkName(fullName) || null, signup_source: 'self-serve' },
     })
     if (authError || !authData?.user) {
       console.error('[signup] auth user create failed:', authError)
@@ -161,7 +167,7 @@ export async function POST(request: NextRequest) {
       .upsert({
         id: userId,
         email,
-        full_name: fullName || null,
+        full_name: unlinkName(fullName) || null,
         role: 'company_admin',
         organization_id: org.id,
         is_active: true,
@@ -204,7 +210,7 @@ export async function POST(request: NextRequest) {
     try {
       await sendInviteEmail({
         email,
-        fullName: fullName || null,
+        fullName: unlinkName(fullName) || null,
         token: tokenRow.token,
         orgName,
         // A trainer signing up for their own org: no App Store step.

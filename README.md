@@ -1,36 +1,38 @@
-# EddyTrains - Client App
+# CMPD Fitness
 
-Mobile-first fitness app for EddyTrains clients.
+The CMPD coaching app: https://app.cmpdcollective.com and CMPD Fitness on the
+App Store. Clients log workouts, meals and progress; coaches build programs and
+follow their clients; people who buy a rehab program on
+https://cmpdcollective.com train here too.
 
-## Features
+Next.js 16 (App Router), React 19, Tailwind v4, Supabase, Vercel. The iPhone app
+is a Capacitor shell that loads the live site, so **merging to `main` updates the
+website and the iPhone app at the same time.**
 
-- **Login** - Email/password authentication via Supabase
-- **Dashboard** - Today's workout + assigned programs overview
-- **Programs** - View all assigned programs with details
-- **Schedule** - Weekly training schedule at a glance
-- **Profile** - Account info and logout
+## Where things are
 
-## Tech Stack
+| What | Where |
+| --- | --- |
+| Pages | `src/app/` (one folder per page; `users/`, `programs/`, `schedules/` are the coach's side, `platform/` is CMPD's own) |
+| API routes | `src/app/api/` |
+| Who gets in where | `src/middleware.ts` |
+| Emails, one design for all of them | `src/app/lib/email-blocks.ts`, `email.ts`, `guide-emails.ts`, `campaigns.ts` |
+| Meal estimates | `src/app/lib/meal-ai.ts` |
+| Program purchases | `src/app/api/checkout/program`, `src/app/lib/fulfil-purchase.ts` |
+| Database changes | `supabase/migrations/` (see `supabase/MIGRATIONS_STATUS.md`) |
+| iPhone app | `ios/`, `docs/APP-STORE-SUBMISSION.md` |
+| App Store pictures | `marketing/appstore/` |
 
-- Next.js 15 (App Router)
-- Tailwind CSS
-- Supabase Auth & Database
-- PWA-ready (add to home screen)
-
-## Environment Variables
-
-```
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-```
-
-## Development
+## Working on it
 
 ```bash
 npm install
 npm run dev
+npx tsc --noEmit
+npx next build
 ```
 
-## Deployment
+After importing exercises: `npm run check:filters`. After changing how programs
+are saved: `node --experimental-strip-types --no-warnings scripts/test-program-save.mjs`.
 
-Deployed via Vercel with GitHub integration.
+Settings live in `.env.local` and on Vercel, never in this repo.

@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { isEmailEnabled } from './email'
-import { stopMarketing } from './email-preferences'
+import { optedOutOfFollowUps, stopMarketing } from './email-preferences'
 import { sendGuideEmail, GUIDE_SLUGS, type GuideSlug } from './guide-emails'
 
 // Free guide sign-ups and their follow-up emails. Table: guide_leads
@@ -9,7 +9,8 @@ import { sendGuideEmail, GUIDE_SLUGS, type GuideSlug } from './guide-emails'
 // Email 1 (the guide) goes out the moment someone signs up. Emails 2 to 5 go
 // out from the daily cron on days 2, 4, 7 and 10, and the sequence stops early
 // when they buy, turn out to be training with CMPD already, unsubscribe, or
-// ask for a different guide.
+// ask for a different guide. Someone who turned these emails off before and
+// then asks for a guide gets the guide and nothing after it.
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
@@ -27,6 +28,13 @@ export const EXPIRE_AFTER_DAYS = 16
 
 /** Resend allows a couple of requests a second; stay under it. */
 const SEND_GAP_MS = 600
+
+/**
+ * Stop starting new emails after this long. The route is cut off at 60s, and
+ * being cut off mid-send leaves an email marked as sent that never went. What
+ * is left is still due, so the next run picks it up first.
+ */
+const RUN_BUDGET_MS = 40_000
 
 const LEAD_COLUMNS = 'id, email, first_name, guide, created_at, emails_sent, next_email_at, unsubscribe_token'
 
@@ -186,6 +194,8 @@ export type FollowUpRun = {
   sent: number
   stopped: number
   failed: number
+  /** Still due when the time ran out; the next run sends these first. */
+  left: number
   /** The follow-ups are switched off on /platform/emails. Guide emails still send. */
   followUpsOff: boolean
 }
@@ -209,16 +219,29 @@ export async function runDueGuideEmails(limit = 80): Promise<FollowUpRun> {
   if (error) throw new Error(`guide_leads read failed: ${error.message}`)
 
   const due = (data ?? []) as GuideLeadRow[]
-  const run: FollowUpRun = { due: due.length, sent: 0, stopped: 0, failed: 0, followUpsOff: !followUpsOn }
+  const run: FollowUpRun = { due: due.length, sent: 0, stopped: 0, failed: 0, left: 0, followUpsOff: !followUpsOn }
+  const optedOut = await optedOutOfFollowUps(due.filter((l) => l.emails_sent > 0).map((l) => l.email))
 
-  for (const lead of due) {
+  for (const [i, lead] of due.entries()) {
+    if (Date.now() - now > RUN_BUDGET_MS) {
+      run.left = due.length - i
+      console.warn(`[guides] out of time with ${run.left} emails still due`)
+      break
+    }
     const step = lead.emails_sent + 1
 
+    // Also ends the retries for an address that can never be delivered to.
+    if (now - new Date(lead.created_at).getTime() > EXPIRE_AFTER_DAYS * DAY) {
+      await stop(lead.id, 'expired')
+      run.stopped++
+      continue
+    }
+
     // Step 1 is the guide itself, retried after a failed send at sign-up.
-    // It always goes: they asked for it.
+    // It goes whatever else they have turned off: they asked for it.
     if (step > 1) {
-      if (now - new Date(lead.created_at).getTime() > EXPIRE_AFTER_DAYS * DAY) {
-        await stop(lead.id, 'expired')
+      if (optedOut.has(lead.email)) {
+        await stop(lead.id, 'unsubscribed')
         run.stopped++
         continue
       }

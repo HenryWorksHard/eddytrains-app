@@ -268,7 +268,11 @@ export async function sendNext(id: string): Promise<Progress> {
       if (go.length) {
         const res = await getResend().batch.send(
           go.map((m) => message(c, id, { email: m.email, firstName: m.first_name, token: prefs.get(m.email)!.token }, replyTo)),
-          { idempotencyKey: `campaign-${id}-${createHash('sha256').update(go.map((m) => m.email).join()).digest('hex').slice(0, 32)}` },
+          {
+            idempotencyKey: `campaign-${id}-${createHash('sha256').update(go.map((m) => m.email).join()).digest('hex').slice(0, 32)}`,
+            // One address Resend refuses must not hold up the other 49.
+            batchValidation: 'permissive',
+          },
         )
         if (res.error) {
           // A 4xx means Resend said no and none of the batch went: safe to try
@@ -278,11 +282,20 @@ export async function sendNext(id: string): Promise<Progress> {
           if (code >= 400 && code < 500) await mark(go.map((m) => m.email), { status: 'failed', error: res.error.message.slice(0, 300) })
           else console.error('[campaigns] no clear answer from Resend for', id, res.error.message)
         } else {
-          const ids = res.data?.data ?? []
-          await mark(go.map((m) => m.email), { status: 'sent', error: null })
-          await Promise.all(go.map((m, i) => ids[i]?.id
-            ? admin.from('email_campaign_recipients').update({ resend_id: ids[i].id }).eq('campaign_id', id).eq('email', m.email)
+          const refused = new Map((res.data?.errors ?? []).map((e) => [e.index, e.message]))
+          const went = go.filter((_, i) => !refused.has(i))
+          await mark(went.map((m) => m.email), { status: 'sent', error: null })
+          await Promise.all([...refused].map(([i, why]) => go[i]
+            ? mark([go[i].email], { status: 'failed', error: why.slice(0, 300) })
             : null))
+          // Resend's ids are only for the ones that went. If the counts do not
+          // match, leave them out rather than file one under the wrong person.
+          const ids = res.data?.data ?? []
+          if (ids.length === went.length) {
+            await Promise.all(went.map((m, i) => ids[i]?.id
+              ? admin.from('email_campaign_recipients').update({ resend_id: ids[i].id }).eq('campaign_id', id).eq('email', m.email)
+              : null))
+          }
         }
       }
     }

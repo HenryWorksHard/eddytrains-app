@@ -306,10 +306,11 @@ async function handleProgramPurchase(session: Stripe.Checkout.Session, slug: str
     return;
   }
 
-  // Stripe reports the paid date in seconds.
-  const purchaseDate = new Date((session.created ?? Date.now() / 1000) * 1000)
-    .toISOString()
-    .slice(0, 10);
+  // Stripe reports the paid date in seconds. The day is Adelaide's, where CMPD
+  // is: in UTC, someone buying early on a Tuesday morning still counted as
+  // Monday, and week one started the day before they paid.
+  const purchaseDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Adelaide' })
+    .format(new Date((session.created ?? Date.now() / 1000) * 1000));
 
   const { fulfilProgramPurchase } = await import('@/app/lib/fulfil-purchase');
   const result = await fulfilProgramPurchase(getSupabaseAdmin(), {
