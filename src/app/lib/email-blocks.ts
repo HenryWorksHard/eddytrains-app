@@ -70,6 +70,9 @@ function words(text: string): string {
     .replace(/\n/g, '<br>')
 }
 
+/** Escaped, and never split at a hyphen: "push-up" stays on one line. */
+const unbroken = (text: string) => escapeHtml(text).replace(/-/g, '&#8209;')
+
 const table = (rows: string, style = '') =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;${style}">${rows}</table>`
 
@@ -138,7 +141,7 @@ function draw(b: Block): string {
     case 'tiles': {
       const cells = b.items.map(
         (t) =>
-          `<a href="${escapeHtml(b.href)}" style="display:block; text-decoration:none;"><img src="${escapeHtml(t.src)}" alt="${escapeHtml(t.name)}" width="308" style="display:block; width:100%; height:auto; border:0; border-radius:20px 20px 0 0; color:#a1a1aa; font-size:13px;"><span style="display:block; padding:12px 14px 16px;"><span style="display:block; color:#ffffff; font-size:16px; line-height:1.25; font-weight:700;">${escapeHtml(t.name)}</span><span style="display:block; padding-top:4px; color:#a1a1aa; font-size:14px; line-height:1.4;">${escapeHtml(t.line)}</span></span></a>`,
+          `<a href="${escapeHtml(b.href)}" style="display:block; text-decoration:none;"><img src="${escapeHtml(t.src)}" alt="${escapeHtml(t.name)}" width="308" style="display:block; width:100%; height:auto; border:0; border-radius:20px 20px 0 0; color:#a1a1aa; font-size:13px;"><span style="display:block; padding:12px 14px 16px;"><span style="display:block; color:#ffffff; font-size:16px; line-height:1.25; font-weight:700;">${unbroken(t.name)}</span><span style="display:block; padding-top:4px; color:#a1a1aa; font-size:14px; line-height:1.4;">${escapeHtml(t.line)}</span></span></a>`,
       )
       const rows: string[] = []
       for (let i = 0; i < cells.length; i += 2) rows.push(sideBySide(cells.slice(i, i + 2), '0'))
@@ -179,9 +182,13 @@ function draw(b: Block): string {
   }
 }
 
-// Gmail already leaves room at the sides, so the words run to the edge of what
-// it gives us; every other app gets 18px. `u + .page` only ever matches there.
-const GMAIL = 'u + .page .side { padding-left:0 !important; padding-right:0 !important; }'
+// Gmail already leaves room at the sides, so ours is smaller there; every other
+// app gets 18px. With the phone in dark mode Gmail puts our white page on its
+// own near-black, so the page is a rounded card (the corners don't show on
+// white). `u + .page` only ever matches in Gmail.
+const GMAIL = `u + .page { background:transparent !important; }
+    u + .page .page { border-radius:20px !important; }
+    u + .page .side { padding-left:12px !important; padding-right:12px !important; }`
 
 // Dark mode. The Gmail app never reads these rules; left alone it recolours the
 // whole email itself (the yellow went brown and the page grey, seen on a phone
