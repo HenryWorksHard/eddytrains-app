@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Save, Loader2, ChevronDown, Trash2 } from 'lucide-react'
 import WorkoutBuilder, { Workout } from '@/components/WorkoutBuilder'
-import Sidebar from '@/components/Sidebar'
+import AdminShell from '@/components/AdminShell'
 import AppLoading from '@/components/AppLoading'
 
 const categories = [
@@ -268,9 +268,7 @@ export default function EditProgramPage({ params }: PageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="lg:ml-64 p-4 lg:p-8 pt-20 lg:pt-8">
+    <AdminShell>
         <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-8">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -494,7 +492,6 @@ export default function EditProgramPage({ params }: PageProps) {
             <WorkoutBuilder workouts={workouts} onChange={setWorkouts} programType={category} />
           </div>
         </form>
-      </main>
-    </div>
+    </AdminShell>
   )
 }

@@ -3,7 +3,7 @@ import { getEffectiveOrgId } from '@/app/lib/org-context'
 import Link from 'next/link'
 import { Plus, Dumbbell, ChevronRight, AlertTriangle, Link2, Folder } from 'lucide-react'
 import ProgramCard from '@/components/ProgramCard'
-import Sidebar from '@/components/Sidebar'
+import AdminShell from '@/components/AdminShell'
 
 interface Program {
   id: string
@@ -81,9 +81,7 @@ export default async function AdminPrograms({ kind }: { kind?: string }) {
   const categoryRowStyle = 'bg-white/[0.06] border-white/[0.08] text-yellow-400'
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="lg:ml-64 p-4 lg:p-8 pt-20 lg:pt-8">
+    <AdminShell>
         <div className="space-y-8">
           {/* Header */}
           <div className="flex items-center justify-between">
@@ -250,7 +248,6 @@ export default async function AdminPrograms({ kind }: { kind?: string }) {
             </div>
           )}
         </div>
-      </main>
-    </div>
+    </AdminShell>
   )
 }

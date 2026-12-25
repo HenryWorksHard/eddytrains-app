@@ -4,7 +4,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/client';
-import Sidebar from '@/components/Sidebar';
+import AdminShell from '@/components/AdminShell';
 import { Crown, Sparkles, Clock, X, Loader2, CreditCard, FileText, Calendar, AlertTriangle, RefreshCw, ExternalLink, Globe } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout, Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
@@ -992,13 +992,10 @@ function UpdateCardForm({
 
 export default function BillingPage() {
   return (
-    <div className="flex min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="flex-1 p-4 lg:p-8 pt-20 lg:pt-8 lg:ml-64">
+    <AdminShell>
         <Suspense fallback={<div className="animate-pulse">Loading billing...</div>}>
           <BillingContent />
         </Suspense>
-      </main>
-    </div>
+    </AdminShell>
   );
 }

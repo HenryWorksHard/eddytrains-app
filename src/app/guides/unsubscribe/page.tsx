@@ -31,7 +31,7 @@ function Unsubscribe() {
           <>
             <h1 className="text-2xl font-bold text-white">You are unsubscribed</h1>
             <p className="mt-3 text-zinc-400 leading-relaxed">
-              No more guide emails from CMPD. Your guide still works, and if you ever buy a program, the emails about your account still come through.
+              No more guide emails, tips or offers from CMPD. Your guide still works, and if you ever buy a program, the emails about your account still come through.
             </p>
           </>
         )}

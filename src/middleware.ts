@@ -152,7 +152,7 @@ export async function middleware(request: NextRequest) {
   // list until 11 Dec 2026, so every Stripe event got a 307 to /login and
   // nothing Stripe sent (program purchases, subscription changes, failed
   // payments) ever reached the app.
-  const publicRoutes = ['/login', '/signup', '/api/signup', '/reset-password', '/update-password', '/auth/callback', '/join', '/api/exercises', '/accept-invite', '/api/accept-invite', '/api/auth/send-password-reset', '/api/auth/sign-out-cleanup', '/api/log/client-diagnostic', '/api/intake', '/api/checkout/program', '/api/stripe/webhook', '/api/guides', '/guides/unsubscribe', '/api/cron', '/privacy', '/support', '/.well-known', '/access-paused']
+  const publicRoutes = ['/login', '/signup', '/api/signup', '/reset-password', '/update-password', '/auth/callback', '/join', '/api/exercises', '/accept-invite', '/api/accept-invite', '/api/auth/send-password-reset', '/api/auth/sign-out-cleanup', '/api/log/client-diagnostic', '/api/intake', '/api/checkout/program', '/api/stripe/webhook', '/api/guides', '/guides/unsubscribe', '/email-preferences', '/api/email-preferences', '/api/cron', '/privacy', '/support', '/.well-known', '/access-paused']
   const isPublicRoute = publicRoutes.some(route => pathname.startsWith(route))
 
   if (!user && !isPublicRoute) {

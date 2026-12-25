@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/app/lib/supabase/client'
 import { useRouter } from 'next/navigation'
-import Sidebar from '@/components/Sidebar'
+import AdminShell from '@/components/AdminShell'
 import { Building2, Upload, Save, X, Loader2, Lock } from 'lucide-react'
 import AppLoading from '@/components/AppLoading'
 import { useMe } from '@/hooks/useMe'
@@ -188,9 +188,7 @@ export default function OrganisationPage() {
   const canEdit = !isCompanyTrainer // Company trainers cannot edit
 
   return (
-    <div className="flex min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="flex-1 p-4 lg:p-8 pt-20 lg:pt-8 lg:ml-64">
+    <AdminShell>
         <div className="max-w-2xl">
           <div className="flex items-center gap-3 mb-8">
             <Building2 className="w-8 h-8 text-yellow-400" />
@@ -345,7 +343,6 @@ export default function OrganisationPage() {
             </button>
           )}
         </div>
-      </main>
-    </div>
+    </AdminShell>
   )
 }

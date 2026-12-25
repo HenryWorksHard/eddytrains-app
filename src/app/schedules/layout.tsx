@@ -1,16 +1,5 @@
-import Sidebar from '@/components/Sidebar'
+import AdminShell from '@/components/AdminShell'
 
-export default function SchedulesLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
-  return (
-    <div className="min-h-screen">
-      <Sidebar />
-      <main className="lg:ml-64 p-4 lg:p-8 lg:pt-8">
-        {children}
-      </main>
-    </div>
-  )
+export default function SchedulesLayout({ children }: { children: React.ReactNode }) {
+  return <AdminShell>{children}</AdminShell>
 }
