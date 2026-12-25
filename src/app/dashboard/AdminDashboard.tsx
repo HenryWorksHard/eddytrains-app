@@ -1,10 +1,12 @@
 import { createClient } from '@/app/lib/supabase/server'
 import { getEffectiveOrgId } from '@/app/lib/org-context'
 import Link from 'next/link'
-import { Users, Dumbbell, Calendar, Activity, TrendingUp, UserPlus, AlertTriangle, CheckCircle, Clock } from 'lucide-react'
+import { Activity, Calendar, CircleCheck, Dumbbell, UserPlus, Users } from 'lucide-react'
+import { getVerifiedUser } from '@/app/lib/auth-claims'
 import OnboardingBanner from '@/components/OnboardingBanner'
 import TrialExpiryBanner from '@/components/TrialExpiryBanner'
-import Sidebar from '@/components/Sidebar'
+import AdminShell from '@/components/AdminShell'
+import { Avatar, CalmCard, Empty, HeroButton, HeroCard, HomeGreeting, List, PILL, Row, Section, Tile } from '@/components/admin/ui'
 import NativeAppHidden from '@/components/NativeAppHidden'
 
 // Force dynamic rendering - no caching
@@ -279,6 +281,26 @@ async function getTopPerformers(orgId: string | null) {
   })
 }
 
+async function getFirstName(): Promise<string | null> {
+  const supabase = await createClient()
+  const user = await getVerifiedUser(supabase)
+  if (!user) return null
+  const { data } = await supabase.from('profiles').select('full_name').eq('id', user.id).single()
+  return data?.full_name?.trim().split(/\s+/)[0] || null
+}
+
+const nameOf = (u: { full_name: string | null; email: string }) => u.full_name || u.email.split('@')[0]
+
+/** A line of account news above the hero: trial, or a cancelled subscription. */
+function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="rounded-3xl bg-white/[0.075] p-4 pl-5 mb-3 flex items-center justify-between gap-3">
+      <p className="text-[15px] text-zinc-300">{children}</p>
+      {action && <NativeAppHidden>{action}</NativeAppHidden>}
+    </div>
+  )
+}
+
 export default async function AdminDashboard({
   searchParams,
 }: {
@@ -289,11 +311,12 @@ export default async function AdminDashboard({
   const orgInfo = await getOrgInfo()
   const orgId = orgInfo?.organizationId || null
   
-  const [stats, recentUsers, usersNeedingAttention, topPerformers] = await Promise.all([
+  const [stats, recentUsers, usersNeedingAttention, topPerformers, firstName] = await Promise.all([
     getStats(orgId),
     getRecentUsers(orgId),
     getUsersNeedingAttention(orgId),
     getTopPerformers(orgId),
+    getFirstName(),
   ])
   
   const onboarding = orgId 
@@ -303,13 +326,6 @@ export default async function AdminDashboard({
   const onboardingComplete = orgInfo?.hasLogo && onboarding.hasProgram && onboarding.hasClient
   const showChecklist = orgInfo?.status === 'trialing' && !onboardingComplete
   const showSetupComplete = orgInfo?.status === 'trialing' && onboardingComplete
-
-  const statCards = [
-    { name: 'Total Clients', value: stats.totalUsers, icon: Users, color: 'from-blue-500 to-cyan-500', href: '/users' },
-    { name: 'Programs', value: stats.totalPrograms, icon: Dumbbell, color: 'from-yellow-400 to-yellow-500', href: '/programs' },
-    { name: 'Active Today', value: stats.activeToday, icon: Activity, color: 'from-green-500 to-emerald-500', href: '/users' },
-    { name: 'Weekly Completions', value: stats.weeklyCompletions, icon: CheckCircle, color: 'from-purple-500 to-pink-500', href: '/users' },
-  ]
 
   const checklistItems = [
     { 
@@ -329,35 +345,27 @@ export default async function AdminDashboard({
     },
   ]
 
+  // The hero is the one thing to do next, like the client's workout of the day.
+  const next = usersNeedingAttention[0]
+  const others = usersNeedingAttention.length - 1
+
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="lg:ml-64 p-4 lg:p-8 pt-20 lg:pt-8">
-        <div className="space-y-8">
-          {/* Subscription Canceled Banner */}
-          {orgInfo?.status === 'canceled' && (
-            <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <AlertTriangle className="w-5 h-5 text-red-400" />
-                <span className="text-zinc-300">
-                  <span className="font-semibold text-red-400">Subscription Canceled</span> — Resubscribe to regain full access
-                </span>
-              </div>
-              <NativeAppHidden>
-                <Link href="/billing" className="px-4 py-2 bg-red-500 hover:bg-red-400 text-white font-medium rounded-lg transition-colors text-sm">
-                  Resubscribe
-                </Link>
-              </NativeAppHidden>
-            </div>
-          )}
+    <AdminShell>
+      <HomeGreeting name={firstName} />
 
-          {/* Trial Expiry Warning */}
-          {orgInfo?.status === 'trialing' && orgInfo.trialDaysRemaining <= 3 && (
+      <div className="mt-5">
+        {orgInfo?.status === 'canceled' && (
+          <Notice action={<Link href="/billing" className={PILL}>Resubscribe</Link>}>
+            <span className="font-semibold text-red-300">Subscription cancelled.</span> Resubscribe to get full access back.
+          </Notice>
+        )}
+        {orgInfo?.status === 'trialing' && orgInfo.trialDaysRemaining <= 3 && (
+          <div className="mb-3">
             <TrialExpiryBanner daysRemaining={orgInfo.trialDaysRemaining} />
-          )}
-
-          {/* Onboarding Banner */}
-          {(isWelcome || showChecklist || showSetupComplete) && orgInfo && (
+          </div>
+        )}
+        {(isWelcome || showChecklist || showSetupComplete) && orgInfo && (
+          <div className="mb-3">
             <OnboardingBanner
               checklistItems={checklistItems}
               trialDaysRemaining={orgInfo.trialDaysRemaining}
@@ -365,224 +373,82 @@ export default async function AdminDashboard({
               hasClient={onboarding.hasClient}
               hasProgram={onboarding.hasProgram}
             />
+          </div>
+        )}
+        {orgInfo?.status === 'trialing' && !showChecklist && !showSetupComplete && !isWelcome && (
+          <Notice action={<Link href="/billing" className={PILL}>Choose plan</Link>}>
+            <span className="font-semibold text-white">{orgInfo.trialDaysRemaining} days</span> left on your trial, with everything unlocked.
+          </Notice>
+        )}
+
+        {stats.totalUsers === 0 ? (
+          <HeroCard label="Get started" title="Add your first client" detail="They get an email to set a password, then see their program in the app.">
+            <HeroButton href="/users/new" icon={<UserPlus className="w-[18px] h-[18px]" strokeWidth={2.4} />}>Add a client</HeroButton>
+          </HeroCard>
+        ) : next ? (
+          <HeroCard
+            label="Check in"
+            title={nameOf(next)}
+            detail={`${next.lastWorkout ? `${next.missedDays} days` : '14 days or more'} since the last session${others > 0 ? `, and ${others} more to check on` : ''}`}
+          >
+            <HeroButton href={`/users/${next.id}`}>Open client</HeroButton>
+          </HeroCard>
+        ) : (
+          <CalmCard icon={<CircleCheck className="w-6 h-6" />} title="Everyone is on track" detail="Every client has trained in the last five days." />
+        )}
+      </div>
+
+      <section className="mt-7 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Tile href="/users" title={String(stats.activeToday)} subtitle="trained today" icon={<Activity className="w-[22px] h-[22px]" />} />
+        <Tile href="/users" title={String(stats.weeklyCompletions)} subtitle="sessions this week" icon={<CircleCheck className="w-[22px] h-[22px]" />} />
+        <Tile href="/users" title={String(stats.totalUsers)} subtitle={stats.totalUsers === 1 ? 'client' : 'clients'} icon={<Users className="w-[22px] h-[22px]" />} />
+        <Tile href="/programs" title={String(stats.totalPrograms)} subtitle={stats.totalPrograms === 1 ? 'program' : 'programs'} icon={<Dumbbell className="w-[22px] h-[22px]" />} />
+      </section>
+
+      <div className="grid lg:grid-cols-2 lg:gap-x-6">
+        {others > 0 && (
+          <Section title="Check in with" right={`${usersNeedingAttention.length}`}>
+            <List>
+              {usersNeedingAttention.map((u) => (
+                <Row key={u.id} href={`/users/${u.id}`} leading={<Avatar name={nameOf(u)} />} title={nameOf(u)} subtitle={u.email} right={u.lastWorkout ? `${u.missedDays} days` : '14+ days'} />
+              ))}
+            </List>
+          </Section>
+        )}
+        {topPerformers.length > 0 && (
+          <Section title="Most sessions this week">
+            <List>
+              {topPerformers.map((u, i) => (
+                <Row key={u.id} href={`/users/${u.id}`} leading={<Avatar name={nameOf(u)} highlight={i === 0} />} title={nameOf(u)} subtitle={u.email} right={`${u.completions} ${u.completions === 1 ? 'session' : 'sessions'}`} />
+              ))}
+            </List>
+          </Section>
+        )}
+        <Section title="Newest clients" right={<Link href="/users" className="text-yellow-400">See all</Link>}>
+          {recentUsers.length > 0 ? (
+            <List>
+              {recentUsers.map((u) => (
+                <Row
+                  key={u.id}
+                  href={`/users/${u.id}`}
+                  leading={<Avatar name={nameOf(u)} />}
+                  title={nameOf(u)}
+                  subtitle={u.is_active ? u.email : `${u.email}, inactive`}
+                  right={new Date(u.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Adelaide' })}
+                />
+              ))}
+            </List>
+          ) : (
+            <Empty icon={<Users className="w-7 h-7" />} title="No clients yet" detail="They show up here as you add them." />
           )}
+        </Section>
+      </div>
 
-          {/* Trial Status Banner */}
-          {orgInfo?.status === 'trialing' && !showChecklist && !showSetupComplete && !isWelcome && (
-            <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Clock className="w-5 h-5 text-blue-400" />
-                <span className="text-zinc-300">
-                  <span className="font-semibold text-blue-400">{orgInfo.trialDaysRemaining} days</span> left — full access to all features
-                </span>
-              </div>
-              <NativeAppHidden>
-                <Link href="/billing" className="px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-full transition-colors text-sm">
-                  Choose Plan
-                </Link>
-              </NativeAppHidden>
-            </div>
-          )}
-
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-white">Dashboard</h1>
-              <p className="text-zinc-400 mt-1 text-sm sm:text-base">Welcome back! Here&apos;s what&apos;s happening.</p>
-            </div>
-            <Link
-              href="/users/new"
-              className="self-start sm:self-auto inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-black px-4 py-2 rounded-xl font-medium transition-colors whitespace-nowrap"
-            >
-              <UserPlus className="w-5 h-5" />
-              Add Client
-            </Link>
-          </div>
-
-          {/* Stats Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {statCards.map((stat) => (
-              <Link
-                key={stat.name}
-                href={stat.href}
-                className="card p-6 group"
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
-                    <stat.icon className="w-6 h-6 text-yellow-400" />
-                  </div>
-                  <TrendingUp className="w-5 h-5 text-yellow-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-                <p className="text-3xl font-bold text-white mb-1">{stat.value}</p>
-                <p className="text-zinc-400">{stat.name}</p>
-              </Link>
-            ))}
-          </div>
-
-          {/* Recent Clients */}
-          <div className="card">
-            <div className="p-6 border-b border-zinc-800 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-white">Recent Clients</h2>
-              <Link
-                href="/users"
-                className="text-sm text-yellow-400 hover:text-yellow-300 font-medium"
-              >
-                View all →
-              </Link>
-            </div>
-            {recentUsers.length > 0 ? (
-              <div className="table-container">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>User</th>
-                      <th>Email</th>
-                      <th>Status</th>
-                      <th>Joined</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recentUsers.map((user) => (
-                      <tr key={user.id}>
-                        <td>
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-zinc-700 flex items-center justify-center text-white font-medium text-sm">
-                              {user.full_name?.[0]?.toUpperCase() || user.email[0].toUpperCase()}
-                            </div>
-                            <span className="font-medium text-white">{user.full_name || 'No name'}</span>
-                          </div>
-                        </td>
-                        <td>{user.email}</td>
-                        <td>
-                          <span className={`badge ${user.is_active ? 'badge-success' : 'badge-error'}`}>
-                            {user.is_active ? 'Active' : 'Inactive'}
-                          </span>
-                        </td>
-                        <td className="text-zinc-500">
-                          {new Date(user.created_at).toLocaleDateString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-12 text-center">
-                <Users className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
-                <p className="text-zinc-400">No clients yet. Add your first client to get started.</p>
-                <Link
-                  href="/users/new"
-                  className="inline-flex items-center gap-2 mt-4 text-yellow-400 hover:text-yellow-300 font-medium"
-                >
-                  <UserPlus className="w-5 h-5" />
-                  Add Client
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Analytics Row */}
-          <div className="grid md:grid-cols-2 gap-6">
-            {/* Users Needing Attention */}
-            <div className="card">
-              <div className="p-4 border-b border-zinc-800 flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-orange-400" />
-                <h2 className="text-lg font-semibold text-white">Needs Attention</h2>
-              </div>
-              {usersNeedingAttention.length > 0 ? (
-                <div className="divide-y divide-zinc-800">
-                  {usersNeedingAttention.map((user) => (
-                    <Link
-                      key={user.id}
-                      href={`/users/${user.id}`}
-                      className="flex items-center justify-between p-4 hover:bg-zinc-800/50 transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-orange-500/20 flex items-center justify-center text-orange-400 font-medium text-sm">
-                          {user.full_name?.[0]?.toUpperCase() || user.email[0].toUpperCase()}
-                        </div>
-                        <div>
-                          <span className="font-medium text-white block">{user.full_name || user.email.split('@')[0]}</span>
-                          <span className="text-xs text-zinc-500">{user.email}</span>
-                        </div>
-                      </div>
-                      <span className="text-orange-400 text-sm font-medium">
-                        {user.missedDays}+ days inactive
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-8 text-center">
-                  <CheckCircle className="w-10 h-10 text-green-500 mx-auto mb-3" />
-                  <p className="text-zinc-400 text-sm">All clients are on track.</p>
-                </div>
-              )}
-            </div>
-
-            {/* Top Performers */}
-            <div className="card">
-              <div className="p-4 border-b border-zinc-800 flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-green-400" />
-                <h2 className="text-lg font-semibold text-white">Top Performers (This Week)</h2>
-              </div>
-              {topPerformers.length > 0 ? (
-                <div className="divide-y divide-zinc-800">
-                  {topPerformers.map((user, index) => (
-                    <Link
-                      key={user.id}
-                      href={`/users/${user.id}`}
-                      className="flex items-center justify-between p-4 hover:bg-zinc-800/50 transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                          index === 0 ? 'bg-yellow-400 text-black' :
-                          index === 1 ? 'bg-zinc-400 text-black' :
-                          index === 2 ? 'bg-orange-600 text-white' :
-                          'bg-zinc-700 text-white'
-                        }`}>
-                          {index + 1}
-                        </div>
-                        <div>
-                          <span className="font-medium text-white block">{user.full_name || user.email.split('@')[0]}</span>
-                          <span className="text-xs text-zinc-500">{user.email}</span>
-                        </div>
-                      </div>
-                      <span className="text-green-400 text-sm font-medium">
-                        {user.completions} workouts
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-8 text-center">
-                  <Dumbbell className="w-10 h-10 text-zinc-600 mx-auto mb-3" />
-                  <p className="text-zinc-400 text-sm">No workout completions this week yet</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Quick Actions */}
-          <div className="grid md:grid-cols-3 gap-6">
-            <Link href="/users/new" className="card p-6 group hover:border-yellow-400/50">
-              <UserPlus className="w-8 h-8 text-yellow-400 mb-4" />
-              <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-yellow-400 transition-colors">Add New Client</h3>
-              <p className="text-zinc-400 text-sm">Invite a new client and assign them programs</p>
-            </Link>
-            <Link href="/programs/new" className="card p-6 group hover:border-yellow-400/50">
-              <Dumbbell className="w-8 h-8 text-yellow-400 mb-4" />
-              <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-yellow-400 transition-colors">Create Program</h3>
-              <p className="text-zinc-400 text-sm">Build a new workout program for your clients</p>
-            </Link>
-            <Link href="/schedules" className="card p-6 group hover:border-yellow-400/50">
-              <Calendar className="w-8 h-8 text-yellow-400 mb-4" />
-              <h3 className="text-lg font-semibold text-white mb-2 group-hover:text-yellow-400 transition-colors">View Schedules</h3>
-              <p className="text-zinc-400 text-sm">Manage client workout schedules</p>
-            </Link>
-          </div>
-        </div>
-      </main>
-    </div>
+      <section className="mt-7 grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <Tile href="/users/new" title="Add a client" subtitle="Send their invite" icon={<UserPlus className="w-[22px] h-[22px]" />} />
+        <Tile href="/programs/new" title="New program" subtitle="Build it from scratch" icon={<Dumbbell className="w-[22px] h-[22px]" />} />
+        <Tile href="/schedules" title="Schedules" subtitle="Who trains when" icon={<Calendar className="w-[22px] h-[22px]" />} />
+      </section>
+    </AdminShell>
   )
 }

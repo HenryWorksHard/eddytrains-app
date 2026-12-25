@@ -416,7 +416,7 @@ export default function ExportProgressModal({ isOpen, onClose, clientId, clientN
                   <label
                     className={`flex items-center gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
                       allSelected
-                        ? 'bg-indigo-400/10 border-indigo-400/30'
+                        ? 'bg-yellow-400/10 border-yellow-400/30'
                         : 'bg-zinc-800/50 border-zinc-700 hover:border-zinc-600'
                     }`}
                   >
@@ -424,7 +424,7 @@ export default function ExportProgressModal({ isOpen, onClose, clientId, clientN
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAllExercises}
-                      className="w-4 h-4 rounded border-zinc-600 text-indigo-400 focus:ring-indigo-400 focus:ring-offset-0 bg-zinc-700"
+                      className="w-4 h-4 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-700"
                     />
                     <div className="flex-1">
                       <p className="text-white font-medium text-sm">Select All</p>
@@ -439,7 +439,7 @@ export default function ExportProgressModal({ isOpen, onClose, clientId, clientN
                         key={exercise}
                         className={`flex items-center gap-3 p-2.5 rounded-lg border transition-colors cursor-pointer ${
                           selectedExercises.includes(exercise)
-                            ? 'bg-indigo-400/10 border-indigo-400/30'
+                            ? 'bg-yellow-400/10 border-yellow-400/30'
                             : 'bg-zinc-800/50 border-zinc-700 hover:border-zinc-600'
                         }`}
                       >
@@ -447,7 +447,7 @@ export default function ExportProgressModal({ isOpen, onClose, clientId, clientN
                           type="checkbox"
                           checked={selectedExercises.includes(exercise)}
                           onChange={() => toggleExercise(exercise)}
-                          className="w-4 h-4 rounded border-zinc-600 text-indigo-400 focus:ring-indigo-400 focus:ring-offset-0 bg-zinc-700"
+                          className="w-4 h-4 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-700"
                         />
                         <span className="text-white text-sm">{exercise}</span>
                       </label>

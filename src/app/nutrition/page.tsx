@@ -6,7 +6,8 @@ import BottomNav from '../components/BottomNav'
 import PageHeader from '../components/PageHeader'
 import Link from 'next/link'
 import { Calculator, CalendarDays, Users, Utensils } from 'lucide-react'
-import Sidebar from '@/components/Sidebar'
+import AdminHeader from '@/components/AdminHeader'
+import AdminShell from '@/components/AdminShell'
 import TrainerNutritionView from './TrainerNutritionView'
 import MealTracker from './MealTracker'
 
@@ -105,26 +106,10 @@ export default async function NutritionPage() {
     }
 
     return (
-      <>
-        {/* Sidebar handles both desktop (full sidebar) and mobile (hamburger menu) */}
-        <Sidebar />
-        
-        <main className="lg:ml-64 p-4 lg:p-8 pt-20 lg:pt-8 pb-8">
-          {/* Mobile title - shown below mobile header */}
-          <div className="lg:hidden mb-4">
-            <h1 className="text-xl font-bold text-white">Nutrition</h1>
-            <p className="text-zinc-400 text-sm">View and manage client nutrition plans</p>
-          </div>
-          
-          {/* Desktop header */}
-          <div className="hidden lg:block mb-6">
-            <h1 className="text-2xl lg:text-3xl font-bold text-white">Nutrition</h1>
-            <p className="text-zinc-400 mt-1">View and manage client nutrition plans</p>
-          </div>
-          
-          <TrainerNutritionView clients={clients || []} />
-        </main>
-      </>
+      <AdminShell>
+        <AdminHeader title="Nutrition" subtitle="Client nutrition plans" />
+        <TrainerNutritionView clients={clients || []} />
+      </AdminShell>
     )
   }
 

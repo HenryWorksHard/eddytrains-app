@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Save, Loader2, ChevronDown, Trash2 } from 'lucide-react'
 import WorkoutBuilder, { Workout } from '@/components/WorkoutBuilder'
-import Sidebar from '@/components/Sidebar'
+import AdminShell from '@/components/AdminShell'
+import AdminHeader from '@/components/AdminHeader'
+import { PILL } from '@/components/admin/ui'
 import AppLoading from '@/components/AppLoading'
 
 const categories = [
@@ -268,56 +270,23 @@ export default function EditProgramPage({ params }: PageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="lg:ml-64 p-4 lg:p-8 pt-20 lg:pt-8">
+    <AdminShell>
         <form onSubmit={handleSubmit} className="max-w-5xl mx-auto space-y-8">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <Link
-                href="/programs"
-                className="p-2 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Link>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{selectedCategory?.icon}</span>
-                  <h1 className="text-2xl lg:text-3xl font-bold text-white">Edit Program</h1>
-                </div>
-                <p className="text-zinc-400 mt-1">Update program details and workouts</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={deleting}
-                className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 px-4 py-2.5 rounded-xl font-medium transition-colors"
-              >
-                {deleting ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <Trash2 className="w-5 h-5" />
-                )}
-                <span className="hidden sm:inline">Delete</span>
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black px-6 py-2.5 rounded-xl font-medium transition-colors"
-              >
-                {saving ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <Save className="w-5 h-5" />
-                )}
-                {saving ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          </div>
+          <AdminHeader
+            title={name || 'Edit program'}
+            subtitle={selectedCategory?.label}
+            action={
+              <>
+                <button type="button" onClick={handleDelete} disabled={deleting} aria-label="Delete program" className="w-10 h-10 rounded-full bg-red-500/15 text-red-300 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50">
+                  {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                </button>
+                <button type="submit" disabled={saving} className={PILL}>
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  {saving ? 'Saving' : 'Save'}
+                </button>
+              </>
+            }
+          />
 
           {/* Error Message */}
           {error && (
@@ -494,7 +463,6 @@ export default function EditProgramPage({ params }: PageProps) {
             <WorkoutBuilder workouts={workouts} onChange={setWorkouts} programType={category} />
           </div>
         </form>
-      </main>
-    </div>
+    </AdminShell>
   )
 }

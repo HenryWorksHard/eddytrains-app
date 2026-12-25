@@ -4,13 +4,14 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/client';
-import Sidebar from '@/components/Sidebar';
+import AdminShell from '@/components/AdminShell';
 import { Crown, Sparkles, Clock, X, Loader2, CreditCard, FileText, Calendar, AlertTriangle, RefreshCw, ExternalLink, Globe } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { EmbeddedCheckoutProvider, EmbeddedCheckout, Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { useIsNativeApp } from '@/hooks/useIsNativeApp';
 import { useMe } from '@/hooks/useMe';
 import AppLoading from '@/components/AppLoading';
+import AdminHeader from '@/components/AdminHeader'
 
 // Initialize Stripe
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
@@ -361,20 +362,16 @@ function BillingContent() {
 
   return (
     <div className="max-w-5xl">
-      <h1 className="text-2xl font-bold text-white mb-2">
-        {isTrialing ? 'Choose Your Plan' : 'Billing'}
-      </h1>
-      <p className="text-zinc-400 mb-8">
-        {isTrialing 
-          ? 'You have full access to all features during your trial. Pick a plan to continue after your trial ends.'
-          : 'Manage your subscription and billing details'}
-      </p>
+      <AdminHeader
+        title={isTrialing ? 'Choose your plan' : 'Billing'}
+        subtitle={isTrialing ? 'Everything is included in your trial. Pick a plan to keep going after it.' : 'Your plan and payment details'}
+      />
 
       {message && (
         <div
           className={`mb-6 p-4 rounded-lg ${
             message.type === 'success'
-              ? 'bg-green-500/20 text-green-400'
+              ? 'bg-yellow-400/20 text-yellow-400'
               : 'bg-red-500/20 text-red-400'
           }`}
         >
@@ -410,25 +407,25 @@ function BillingContent() {
       {isTrialing && organization && (
         <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-3xl p-6 mb-8">
           <div className="flex items-start gap-4">
-            <div className="p-3 bg-blue-500/20 rounded-xl">
-              <Sparkles className="w-6 h-6 text-blue-400" />
+            <div className="p-3 bg-yellow-400/20 rounded-xl">
+              <Sparkles className="w-6 h-6 text-yellow-400" />
             </div>
             <div className="flex-1">
               <h2 className="text-lg font-semibold text-white mb-1">
-                Full Access Trial — <span className="text-yellow-400 capitalize">{organization.subscription_tier}</span> Plan
+                Full access trial, <span className="text-yellow-400 capitalize">{organization.subscription_tier}</span> Plan
               </h2>
               <p className="text-zinc-300 text-sm mb-3">
                 You&apos;re on the <span className="text-yellow-400 font-medium capitalize">{organization.subscription_tier}</span> plan with full access to all features.
                 {!organization.stripe_subscription_id && ' Pick a plan before your trial ends to continue.'}
               </p>
               <div className="flex items-center gap-4 flex-wrap">
-                <div className="flex items-center gap-2 text-blue-400">
+                <div className="flex items-center gap-2 text-yellow-400">
                   <Clock className="w-4 h-4" />
                   <span className="font-medium">{trialDaysLeft} days remaining</span>
                 </div>
                 {organization.stripe_subscription_id && organization.trial_ends_at && (
-                  <div className="text-green-400 text-sm">
-                    ✓ <span className="capitalize font-medium">{organization.subscription_tier}</span> plan selected — billing starts {new Date(organization.trial_ends_at).toLocaleDateString()}
+                  <div className="text-yellow-400 text-sm">
+                    ✓ <span className="capitalize font-medium">{organization.subscription_tier}</span> plan selected, billing starts {new Date(organization.trial_ends_at).toLocaleDateString()}
                   </div>
                 )}
                 {!organization.stripe_subscription_id && (
@@ -520,7 +517,7 @@ function BillingContent() {
                   </span>
                   <span className={`px-2 py-1 rounded text-xs font-medium ${
                     organization.subscription_status === 'active' 
-                      ? 'bg-green-500/20 text-green-400'
+                      ? 'bg-yellow-400/20 text-yellow-400'
                       : organization.subscription_status === 'canceled'
                       ? 'bg-red-500/20 text-red-400'
                       : 'bg-yellow-500/20 text-yellow-400'
@@ -529,7 +526,7 @@ function BillingContent() {
                   </span>
                 </div>
                 <p className="text-zinc-400 mt-2">
-                  {clientCount} / {organization.client_limit === -1 ? '∞' : organization.client_limit} clients
+                  {clientCount}{organization.client_limit > 0 ? ` of ${organization.client_limit}` : ''} {clientCount === 1 && !(organization.client_limit > 0) ? 'client' : 'clients'}
                 </p>
               </div>
               <div className="text-right">
@@ -557,7 +554,7 @@ function BillingContent() {
                 <button
                   onClick={handleReactivateSubscription}
                   disabled={actionLoading}
-                  className="px-3 py-1 bg-green-500 hover:bg-green-600 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1"
+                  className="px-3 py-1 bg-yellow-400 hover:bg-yellow-300 text-black text-sm font-medium rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1"
                 >
                   {actionLoading && <Loader2 className="w-3 h-3 animate-spin" />}
                   Reactivate
@@ -574,7 +571,7 @@ function BillingContent() {
                         ? 'bg-red-500'
                         : clientCount / organization.client_limit > 0.7
                         ? 'bg-yellow-500'
-                        : 'bg-green-500'
+                        : 'bg-yellow-400'
                     }`}
                     style={{ width: `${Math.min((clientCount / organization.client_limit) * 100, 100)}%` }}
                   />
@@ -666,7 +663,7 @@ function BillingContent() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className={`text-sm font-medium ${
-                        invoice.status === 'paid' ? 'text-green-400' : 'text-yellow-400'
+                        invoice.status === 'paid' ? 'text-yellow-400' : 'text-yellow-400'
                       }`}>
                         ${(invoice.amount / 100).toFixed(2)}
                       </span>
@@ -729,30 +726,30 @@ function BillingContent() {
               key={tier.id}
               className={`bg-zinc-900 rounded-xl border p-6 relative ${
                 isSelectedForTrial
-                  ? 'border-green-500'
+                  ? 'border-yellow-400'
                   : isCurrentTier && !isTrialing
                   ? 'border-yellow-500' 
                   : isRecommended
-                  ? 'border-green-500'
+                  ? 'border-yellow-400'
                   : tier.popular
-                  ? 'border-blue-500'
+                  ? 'border-yellow-400'
                   : 'border-zinc-800'
               }`}
             >
               {/* Badges */}
               {isSelectedForTrial && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-green-500 text-black text-xs font-bold rounded-full flex items-center gap-1">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-yellow-400 text-black text-xs font-bold rounded-full flex items-center gap-1">
                   ✓ Selected
                 </div>
               )}
               {isRecommended && !isSelectedForTrial && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-green-500 text-black text-xs font-bold rounded-full flex items-center gap-1">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-yellow-400 text-black text-xs font-bold rounded-full flex items-center gap-1">
                   <Crown className="w-3 h-3" />
                   Recommended
                 </div>
               )}
               {tier.popular && !isRecommended && !isCurrentTier && !isSelectedForTrial && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-blue-500 text-white text-xs font-bold rounded-full">
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-yellow-400 text-black text-xs font-bold rounded-full">
                   Most Popular
                 </div>
               )}
@@ -767,7 +764,7 @@ function BillingContent() {
               <ul className="mt-4 space-y-2">
                 {tier.features.map((feature) => (
                   <li key={feature} className="flex items-center gap-2 text-sm text-zinc-300">
-                    <span className="text-green-400">✓</span>
+                    <span className="text-yellow-400">✓</span>
                     {feature}
                   </li>
                 ))}
@@ -778,13 +775,13 @@ function BillingContent() {
                 disabled={(isSelectedForTrial || (isCurrentTier && !isTrialing && !isCanceled)) || actionLoading}
                 className={`w-full mt-6 py-2 rounded-lg font-medium transition-colors flex items-center justify-center gap-2 ${
                   isSelectedForTrial
-                    ? 'bg-green-500/20 text-green-400 cursor-not-allowed border border-green-500/30'
+                    ? 'bg-yellow-400/20 text-yellow-400 cursor-not-allowed border border-yellow-400/30'
                     : isCanceled
                     ? 'bg-yellow-500 hover:bg-yellow-400 text-zinc-900'
                     : isCurrentTier && !isTrialing
                     ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
                     : isRecommended
-                    ? 'bg-green-500 hover:bg-green-400 text-black'
+                    ? 'bg-yellow-400 hover:bg-yellow-300 text-black'
                     : 'bg-yellow-500 hover:bg-yellow-400 text-zinc-900'
                 }`}
               >
@@ -992,13 +989,10 @@ function UpdateCardForm({
 
 export default function BillingPage() {
   return (
-    <div className="flex min-h-screen bg-zinc-950">
-      <Sidebar />
-      <main className="flex-1 p-4 lg:p-8 pt-20 lg:pt-8 lg:ml-64">
+    <AdminShell>
         <Suspense fallback={<div className="animate-pulse">Loading billing...</div>}>
           <BillingContent />
         </Suspense>
-      </main>
-    </div>
+    </AdminShell>
   );
 }

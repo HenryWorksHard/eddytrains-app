@@ -163,7 +163,7 @@ export default function TrainerNutritionView({ clients }: { clients: Client[] })
             <div className="space-y-4">
               {/* Plan name */}
               <div className="flex items-center gap-2">
-                <span className="px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded-full">
+                <span className="px-2 py-1 bg-yellow-400/20 text-yellow-400 text-xs rounded-full">
                   {getNutritionValues()?.planName}
                 </span>
               </div>
@@ -180,11 +180,11 @@ export default function TrainerNutritionView({ clients }: { clients: Client[] })
 
               {/* Macros */}
               <div className="grid grid-cols-3 gap-2 lg:gap-3">
-                <div className="bg-blue-500/10 rounded-xl p-3 text-center">
+                <div className="bg-yellow-400/10 rounded-xl p-3 text-center">
                   <div className="text-base lg:text-lg font-bold text-white">
                     {getNutritionValues()?.protein}g
                   </div>
-                  <p className="text-blue-400 text-xs">Protein</p>
+                  <p className="text-yellow-400 text-xs">Protein</p>
                 </div>
                 <div className="bg-yellow-500/10 rounded-xl p-3 text-center">
                   <div className="text-base lg:text-lg font-bold text-white">

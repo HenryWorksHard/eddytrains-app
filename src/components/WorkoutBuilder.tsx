@@ -1955,7 +1955,7 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                       <div className={`card overflow-hidden ${isDragging ? 'shadow-lg ring-2 ring-yellow-400' : ''}`}>
                         {/* Workout Header */}
                         <div 
-                          className="flex items-center gap-4 p-4 bg-zinc-800/50 cursor-pointer"
+                          className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 cursor-pointer"
                           onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleWorkoutExpanded(workout.id) }}
                         >
                           <div 
@@ -1966,16 +1966,16 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                             <GripVertical className="w-5 h-5" />
                           </div>
 
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <input
                 type="text"
                 value={workout.name}
                 onChange={(e) => updateWorkout(workout.id, { name: e.target.value })}
                 onClick={(e) => e.stopPropagation()}
-                className="bg-transparent text-lg font-semibold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400 rounded px-2 -ml-2"
+                className="w-full bg-transparent text-lg font-semibold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400 rounded px-2 -ml-2"
                 placeholder="Workout Name"
               />
-              <div className="flex items-center gap-4 mt-1">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
                 <select
                   value={workout.dayOfWeek ?? ''}
                   onChange={(e) => updateWorkout(workout.id, { 
@@ -2033,17 +2033,17 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">
               <button type="button"
                 onClick={(e) => { e.stopPropagation(); setTemplateModal({ mode: 'load', workoutId: workout.id }) }}
-                className="p-2 rounded-lg hover:bg-blue-500/20 text-zinc-400 hover:text-blue-400 transition-colors"
+                className="p-2 rounded-lg hover:bg-yellow-400/20 text-zinc-400 hover:text-yellow-400 transition-colors"
                 title="Load from template"
               >
                 <Layers className="w-4 h-4" />
               </button>
               <button type="button"
                 onClick={(e) => { e.stopPropagation(); setTemplateModal({ mode: 'save', workoutId: workout.id }) }}
-                className="p-2 rounded-lg hover:bg-green-500/20 text-zinc-400 hover:text-green-400 transition-colors"
+                className="p-2 rounded-lg hover:bg-yellow-400/20 text-zinc-400 hover:text-yellow-400 transition-colors"
                 title="Save as template"
                 disabled={workout.exercises.length === 0}
               >
@@ -2075,9 +2075,9 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
           {expandedWorkouts.has(workout.id) && (
             <div className="p-4 space-y-4">
               {/* Warmup Section (optional) */}
-              <div className="border border-green-500/20 bg-green-500/5 rounded-xl overflow-hidden">
+              <div className="border border-yellow-400/20 bg-yellow-400/5 rounded-xl overflow-hidden">
                 <div 
-                  className="flex items-center justify-between px-4 py-3 bg-green-500/10 cursor-pointer"
+                  className="flex items-center justify-between px-4 py-3 bg-yellow-400/10 cursor-pointer"
                   onClick={() => {
                     const warmupId = `warmup-${workout.id}`
                     setExpandedWorkouts(prev => {
@@ -2089,10 +2089,10 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                   }}
                 >
                   <div className="flex items-center gap-2">
-                    <svg className="w-4 h-4 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="w-4 h-4 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                     </svg>
-                    <span className="text-sm font-medium text-green-400">Warmup</span>
+                    <span className="text-sm font-medium text-yellow-400">Warmup</span>
                     <span className="text-xs text-zinc-500">
                       {(workout.warmupExercises?.length || 0)} exercise{(workout.warmupExercises?.length || 0) !== 1 ? 's' : ''}
                     </span>
@@ -2109,7 +2109,7 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                   <div className="p-3 space-y-2">
                     {(workout.warmupExercises || []).map((exercise, idx) => (
                       <div key={exercise.id} className="flex items-center gap-3 p-3 bg-zinc-800/50 rounded-lg">
-                        <span className="w-6 h-6 rounded bg-green-500/20 text-green-400 flex items-center justify-center text-xs font-bold">
+                        <span className="w-6 h-6 rounded bg-yellow-400/20 text-yellow-400 flex items-center justify-center text-xs font-bold">
                           {idx + 1}
                         </span>
                         <span className="flex-1 text-white text-sm">{exercise.exerciseName}</span>
@@ -2132,7 +2132,7 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                     <button
                       type="button"
                       onClick={() => setShowWarmupSelector(workout.id)}
-                      className="w-full py-2 border border-dashed border-green-500/30 hover:border-green-500 rounded-lg text-green-400 text-sm flex items-center justify-center gap-2"
+                      className="w-full py-2 border border-dashed border-yellow-400/30 hover:border-yellow-400 rounded-lg text-yellow-400 text-sm flex items-center justify-center gap-2"
                     >
                       <Plus className="w-4 h-4" />
                       Add Warmup Exercise
@@ -2248,10 +2248,10 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                     >
                       <div className="flex items-center gap-3">
                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                          workout.finisher.category === 'strength' ? 'bg-blue-500/20 text-blue-400' :
-                          workout.finisher.category === 'cardio' ? 'bg-green-500/20 text-green-400' :
+                          workout.finisher.category === 'strength' ? 'bg-yellow-400/20 text-yellow-400' :
+                          workout.finisher.category === 'cardio' ? 'bg-yellow-400/20 text-yellow-400' :
                           workout.finisher.category === 'hyrox' ? 'bg-orange-500/20 text-orange-400' :
-                          'bg-purple-500/20 text-purple-400'
+                          'bg-yellow-400/20 text-yellow-400'
                         }`}>
                           {workout.finisher.category === 'strength' ? 'S' :
                            workout.finisher.category === 'cardio' ? 'C' :
@@ -2308,7 +2308,7 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                                   })}
                                   className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-all ${
                                     workout.finisher.isSuperset 
-                                      ? 'bg-purple-500 text-white' 
+                                      ? 'bg-yellow-400 text-black' 
                                       : 'bg-zinc-700 text-zinc-400 hover:text-white'
                                   }`}
                                 >
@@ -2399,10 +2399,10 @@ export default function WorkoutBuilder({ workouts, onChange, programType }: Work
                             type="button"
                             onClick={(e) => { e.stopPropagation(); addFinisher(workout.id, cat.value as any) }}
                             className={`flex items-center gap-2 px-3 py-2 rounded-lg border transition-all text-sm ${
-                              cat.value === 'strength' ? 'border-blue-500/30 hover:bg-blue-500/10 text-blue-400' :
-                              cat.value === 'cardio' ? 'border-green-500/30 hover:bg-green-500/10 text-green-400' :
+                              cat.value === 'strength' ? 'border-yellow-400/30 hover:bg-yellow-400/10 text-yellow-400' :
+                              cat.value === 'cardio' ? 'border-yellow-400/30 hover:bg-yellow-400/10 text-yellow-400' :
                               cat.value === 'hyrox' ? 'border-orange-500/30 hover:bg-orange-500/10 text-orange-400' :
-                              'border-purple-500/30 hover:bg-purple-500/10 text-purple-400'
+                              'border-yellow-400/30 hover:bg-yellow-400/10 text-yellow-400'
                             }`}
                           >
                             <span>{cat.icon}</span>

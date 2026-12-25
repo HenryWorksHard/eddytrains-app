@@ -352,20 +352,20 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'completed': return 'bg-green-500/20 border-green-500/50 text-green-400'
+      case 'completed': return 'bg-yellow-400/20 border-yellow-400/50 text-yellow-400'
       case 'partial': return 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400'
       case 'skipped': return 'bg-red-500/20 border-red-500/50 text-red-400'
-      case 'upcoming': return 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400'
+      case 'upcoming': return 'bg-white/[0.08] border-transparent text-zinc-200'
       default: return 'bg-zinc-800/50 border-zinc-700 text-zinc-500'
     }
   }
 
   const getStatusDot = (status: string) => {
     switch (status) {
-      case 'completed': return 'bg-green-500'
+      case 'completed': return 'bg-yellow-400'
       case 'partial': return 'bg-yellow-500'
       case 'skipped': return 'bg-red-500'
-      case 'upcoming': return 'bg-yellow-500'
+      case 'upcoming': return 'bg-zinc-400'
       default: return 'bg-zinc-700'
     }
   }
@@ -555,7 +555,7 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
           {/* Legend */}
           <div className="flex items-center justify-center gap-4 mt-3 pt-3 border-t border-zinc-800">
             <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-green-500" />
+              <div className="w-2 h-2 rounded-full bg-yellow-400" />
               <span className="text-zinc-400 text-xs">Complete</span>
             </div>
             <div className="flex items-center gap-1">
@@ -563,7 +563,7 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
               <span className="text-zinc-400 text-xs">Missed</span>
             </div>
             <div className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full bg-yellow-500" />
+              <div className="w-2 h-2 rounded-full bg-zinc-400" />
               <span className="text-zinc-400 text-xs">Upcoming</span>
             </div>
             <div className="flex items-center gap-1">
@@ -603,7 +603,7 @@ export default function UserSchedule({ userId }: UserScheduleProps) {
                   {/* Meta info */}
                   <div className="flex flex-wrap gap-3 text-sm">
                     {workoutDetails.trainer_name && (
-                      <span className="px-2 py-1 bg-blue-500/20 text-blue-400 rounded">
+                      <span className="px-2 py-1 bg-yellow-400/20 text-yellow-400 rounded">
                         Coach: {workoutDetails.trainer_name}
                       </span>
                     )}

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/app/lib/supabase/client'
 import { ArrowLeft, Mail, User, Check, AlertCircle, Dumbbell, Heart, Zap, Loader2, Apple, CreditCard, Copy } from 'lucide-react'
 import { useMe } from '@/hooks/useMe'
+import AdminHeader from '@/components/AdminHeader'
 
 export default function NewUserPage() {
   const router = useRouter()
@@ -109,8 +110,8 @@ export default function NewUserPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center max-w-md">
-          <div className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-6">
-            <Check className="w-10 h-10 text-green-500" />
+          <div className="w-20 h-20 rounded-full bg-yellow-400/10 flex items-center justify-center mx-auto mb-6">
+            <Check className="w-10 h-10 text-yellow-400" />
           </div>
           <h2 className="text-2xl font-bold text-white mb-2">Client Created</h2>
 
@@ -172,18 +173,7 @@ export default function NewUserPage() {
 
   return (
     <div className="max-w-2xl">
-      {/* Header */}
-      <div className="mb-8">
-        <Link
-          href="/users"
-          className="inline-flex items-center gap-2 text-zinc-400 hover:text-white mb-4 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Clients
-        </Link>
-        <h1 className="text-3xl font-bold text-white">Add New Client</h1>
-        <p className="text-zinc-400 mt-1">Create a new client account and send them an invite</p>
-      </div>
+      <AdminHeader title="Add a client" subtitle="They get an email to set a password and sign in" />
 
       {/* Form */}
       <form onSubmit={handleSubmit} className="space-y-6">

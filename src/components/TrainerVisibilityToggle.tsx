@@ -40,7 +40,7 @@ export default function TrainerVisibilityToggle({ organizationId, currentVisibil
           {visibility === 'team' ? (
             <Users className="w-5 h-5 text-yellow-400" />
           ) : (
-            <UserCheck className="w-5 h-5 text-blue-400" />
+            <UserCheck className="w-5 h-5 text-yellow-400" />
           )}
           <div>
             <p className="text-white font-medium">Client Visibility</p>
@@ -57,7 +57,7 @@ export default function TrainerVisibilityToggle({ organizationId, currentVisibil
           onClick={handleToggle}
           disabled={saving}
           className={`relative w-14 h-8 rounded-full transition-colors ${
-            visibility === 'team' ? 'bg-yellow-400' : 'bg-blue-500'
+            visibility === 'team' ? 'bg-yellow-400' : 'bg-zinc-700'
           } ${saving ? 'opacity-50' : ''}`}
         >
           {saving ? (
@@ -76,20 +76,20 @@ export default function TrainerVisibilityToggle({ organizationId, currentVisibil
       <div className={`p-4 rounded-xl border ${
         visibility === 'team' 
           ? 'bg-yellow-400/5 border-yellow-400/20' 
-          : 'bg-blue-500/5 border-blue-500/20'
+          : 'bg-yellow-400/5 border-yellow-400/20'
       }`}>
         <div className="flex items-center gap-2 text-sm">
           {visibility === 'team' ? (
             <>
               <Users className="w-4 h-4 text-yellow-400" />
               <span className="text-yellow-400 font-medium">Team Mode</span>
-              <span className="text-zinc-400">— Trainers share access to all company clients</span>
+              <span className="text-zinc-400">Trainers share access to all company clients</span>
             </>
           ) : (
             <>
-              <UserCheck className="w-4 h-4 text-blue-400" />
-              <span className="text-blue-400 font-medium">Assigned Mode</span>
-              <span className="text-zinc-400">— Trainers only see their own assigned clients</span>
+              <UserCheck className="w-4 h-4 text-yellow-400" />
+              <span className="text-yellow-400 font-medium">Assigned Mode</span>
+              <span className="text-zinc-400">Trainers only see their own assigned clients</span>
             </>
           )}
         </div>

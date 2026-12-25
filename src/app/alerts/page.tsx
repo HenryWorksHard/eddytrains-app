@@ -2,6 +2,7 @@ import { createClient } from '@/app/lib/supabase/server'
 import Link from 'next/link'
 import { Bell, AlertTriangle, Trophy, Flame, CheckCircle, Clock, X, User } from 'lucide-react'
 import { DismissButton, MarkReadButton, DismissAllButton } from './AlertButtons'
+import AdminHeader from '@/components/AdminHeader'
 
 export const dynamic = 'force-dynamic'
 
@@ -121,11 +122,11 @@ function getTypeIcon(type: string) {
     case 'new_pr':
       return <Trophy className="w-5 h-5 text-yellow-400" />
     case 'streak_achieved':
-      return <Flame className="w-5 h-5 text-green-400" />
+      return <Flame className="w-5 h-5 text-yellow-400" />
     case 'streak_lost':
       return <X className="w-5 h-5 text-red-400" />
     default:
-      return <Bell className="w-5 h-5 text-blue-400" />
+      return <Bell className="w-5 h-5 text-yellow-400" />
   }
 }
 
@@ -136,11 +137,11 @@ function getTypeColor(type: string) {
     case 'new_pr':
       return 'bg-yellow-500/10 border-yellow-500/20'
     case 'streak_achieved':
-      return 'bg-green-500/10 border-green-500/20'
+      return 'bg-yellow-400/10 border-yellow-400/20'
     case 'streak_lost':
       return 'bg-red-500/10 border-red-500/20'
     default:
-      return 'bg-blue-500/10 border-blue-500/20'
+      return 'bg-yellow-400/10 border-yellow-400/20'
   }
 }
 
@@ -170,23 +171,7 @@ export default async function AlertsPage() {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-            <Bell className="w-8 h-8 text-yellow-400" />
-            Alerts & Notifications
-          </h1>
-          <p className="text-zinc-400 mt-1">
-            {unreadCount > 0 
-              ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}`
-              : 'All caught up!'}
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <DismissAllButton />
-        </div>
-      </div>
+      <AdminHeader title="Alerts" subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'} action={<DismissAllButton />} />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -208,9 +193,9 @@ export default async function AlertsPage() {
             </div>
           </div>
         </div>
-        <div className="card p-4 border-l-4 border-green-400">
+        <div className="card p-4 border-l-4 border-yellow-400">
           <div className="flex items-center gap-3">
-            <Flame className="w-8 h-8 text-green-400" />
+            <Flame className="w-8 h-8 text-yellow-400" />
             <div>
               <p className="text-2xl font-bold text-white">{stats.streakAchievements}</p>
               <p className="text-sm text-zinc-400">Streak Milestones (7d)</p>
@@ -284,7 +269,7 @@ export default async function AlertsPage() {
             </div>
           ) : (
             <div className="card p-12 text-center">
-              <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-4" />
+              <CheckCircle className="w-12 h-12 text-yellow-400 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-white mb-2">All Clear!</h3>
               <p className="text-zinc-400">No notifications at the moment. Your clients are doing great!</p>
             </div>

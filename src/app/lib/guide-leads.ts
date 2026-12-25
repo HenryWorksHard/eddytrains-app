@@ -1,9 +1,10 @@
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
 import { isEmailEnabled } from './email'
+import { stopMarketing } from './email-preferences'
 import { sendGuideEmail, GUIDE_SLUGS, type GuideSlug } from './guide-emails'
 
 // Free guide sign-ups and their follow-up emails. Table: guide_leads
-// (supabase/migrations/20261220_guide_leads.sql).
+// (supabase/migrations/20261225_guides_and_contacts.sql).
 //
 // Email 1 (the guide) goes out the moment someone signs up. Emails 2 to 5 go
 // out from the daily cron on days 2, 4, 7 and 10, and the sequence stops early
@@ -22,7 +23,7 @@ export const LAST_EMAIL = 5
  * /platform/emails was off, or the cron was down) are dropped rather than
  * sent late. A "day 2" email arriving on day 20 helps nobody.
  */
-const EXPIRE_AFTER_DAYS = 16
+export const EXPIRE_AFTER_DAYS = 16
 
 /** Resend allows a couple of requests a second; stay under it. */
 const SEND_GAP_MS = 600
@@ -243,25 +244,20 @@ export async function runDueGuideEmails(limit = 80): Promise<FollowUpRun> {
 }
 
 /**
- * One click from any guide email stops every guide email to that address.
- * Returns false for a token that matches nothing.
+ * One click from any guide email stops the guide emails and every other tips
+ * or offers email to that address. Returns false for a token that matches
+ * nothing.
  */
 export async function unsubscribeGuideEmails(token: string): Promise<boolean> {
   if (!UUID.test(token)) return false
-  const admin = getSupabaseAdmin()
-  const { data: row } = await admin
+  const { data: row, error } = await getSupabaseAdmin()
     .from('guide_leads')
     .select('email')
     .eq('unsubscribe_token', token)
     .maybeSingle()
-  if (!row) return false
-
-  const { error } = await admin
-    .from('guide_leads')
-    .update({ stopped_at: new Date().toISOString(), stop_reason: 'unsubscribed' })
-    .eq('email', row.email)
-    .is('stopped_at', null)
   if (error) throw new Error(`unsubscribe failed: ${error.message}`)
+  if (!row) return false
+  await stopMarketing(row.email)
   return true
 }
 

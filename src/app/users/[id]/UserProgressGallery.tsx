@@ -94,7 +94,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
       <div className="card p-6 mt-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <Camera className="w-5 h-5 text-purple-400" />
+            <Camera className="w-5 h-5 text-yellow-400" />
             <h2 className="text-lg font-semibold text-white">Progress Pictures</h2>
             {images.length > 0 && (
               <span className="text-sm text-zinc-500">({images.length} photos)</span>
@@ -106,7 +106,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
               onClick={() => compareMode ? exitCompareMode() : setCompareMode(true)}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors ${
                 compareMode 
-                  ? 'bg-purple-500 text-white' 
+                  ? 'bg-yellow-400 text-black' 
                   : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
               }`}
             >
@@ -118,8 +118,8 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
         
         {/* Compare Mode Instructions */}
         {compareMode && (
-          <div className="bg-purple-500/10 border border-purple-500/20 rounded-lg p-3 mb-4">
-            <p className="text-purple-300 text-sm">
+          <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-lg p-3 mb-4">
+            <p className="text-yellow-400 text-sm">
               {compareImages[0] === null 
                 ? 'Select the BEFORE image (first photo)'
                 : compareImages[1] === null 
@@ -132,7 +132,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
 
         {loading ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
+            <Loader2 className="w-6 h-6 animate-spin text-yellow-400" />
           </div>
         ) : images.length === 0 ? (
           <div className="text-center py-8">
@@ -163,15 +163,15 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
                   onClick={() => handleImageClick(idx)}
                   className={`aspect-square relative rounded-lg overflow-hidden bg-zinc-800 transition-all ${
                     compareMode && isSelectedForCompare(idx)
-                      ? 'ring-2 ring-purple-400'
-                      : 'hover:ring-2 hover:ring-purple-400'
+                      ? 'ring-2 ring-yellow-400'
+                      : 'hover:ring-2 hover:ring-yellow-400'
                   }`}
                 >
                   <SignedPhoto src={img.signed_url ?? null} alt={`Progress ${formatDate(img.created_at)}`} />
                   {/* Compare selection indicator */}
                   {compareMode && isSelectedForCompare(idx) && (
-                    <div className="absolute inset-0 bg-purple-500/30 flex items-center justify-center">
-                      <span className="bg-purple-500 text-white text-xs font-bold px-2 py-1 rounded">
+                    <div className="absolute inset-0 bg-yellow-400/30 flex items-center justify-center">
+                      <span className="bg-yellow-400 text-black text-xs font-bold px-2 py-1 rounded">
                         {compareImages[0] === idx ? 'BEFORE' : 'AFTER'}
                       </span>
                     </div>
@@ -242,7 +242,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
         >
           <div className="flex items-center justify-between p-4 border-b border-zinc-800">
             <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-              <Columns2 className="w-5 h-5 text-purple-400" />
+              <Columns2 className="w-5 h-5 text-yellow-400" />
               Before / After Comparison
             </h3>
             <button
@@ -276,7 +276,7 @@ export default function UserProgressGallery({ userId }: UserProgressGalleryProps
                 <SignedPhoto src={images[compareImages[1]].signed_url ?? null} alt="After" fit="contain" eager />
               </div>
               <div className="mt-3 text-center">
-                <span className="inline-block px-3 py-1 bg-purple-500 text-white text-sm font-medium rounded-full mb-1">
+                <span className="inline-block px-3 py-1 bg-yellow-400 text-black text-sm font-medium rounded-full mb-1">
                   AFTER
                 </span>
                 <p className="text-zinc-400 text-sm">{formatDate(images[compareImages[1]].created_at)}</p>

@@ -3,7 +3,9 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { UserPlus, Search, Mail, Edit2, Trash2, Clock, Copy, Check, RefreshCw, Dumbbell, Apple, X, Loader2 } from 'lucide-react'
+import { Apple, Check, Copy, Dumbbell, Loader2, Mail, RefreshCw, UserPlus, Users } from 'lucide-react'
+import AdminHeader from '@/components/AdminHeader'
+import { Avatar, BUTTON, Empty, Field, INPUT, List, PILL, PILL_QUIET, Pills, Row, SELECT, SearchField, Sheet, Tag } from '@/components/admin/ui'
 import { createClient } from '@/app/lib/supabase/client'
 import { apiFetch } from '@/app/lib/api'
 import AppLoading from '@/components/AppLoading'
@@ -78,10 +80,10 @@ function ResendInviteButton({ userId }: { userId: string }) {
     return (
       <button
         onClick={copyLink}
-        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-300 transition-colors"
-        title="Email failed — copy invite link instead"
+        className="h-8 px-3 rounded-full inline-flex items-center gap-1.5 bg-white/10 text-[13px] text-zinc-200 whitespace-nowrap"
+        title="The email failed. Copy the invite link instead"
       >
-        {linkCopied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
+        {linkCopied ? <Check className="w-3 h-3 text-yellow-400" /> : <Copy className="w-3 h-3" />}
         {linkCopied ? 'Copied' : 'Copy link'}
       </button>
     )
@@ -91,12 +93,12 @@ function ResendInviteButton({ userId }: { userId: string }) {
     <button
       onClick={handleResend}
       disabled={state === 'sending'}
-      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${
+      className={`h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap transition-colors disabled:opacity-50 ${
         state === 'sent'
-          ? 'bg-green-500/10 text-green-400'
+          ? 'bg-yellow-400/15 text-yellow-400'
           : state === 'error'
           ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
-          : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+          : 'bg-white/10 text-zinc-200'
       }`}
       title="Resend invite email"
     >
@@ -148,34 +150,9 @@ export default function UsersPage() {
   const [selectedNutrition, setSelectedNutrition] = useState<string | null>(null)
   const [bulkAssigning, setBulkAssigning] = useState(false)
   const [bulkDuration, setBulkDuration] = useState(4)
-  const [deletingUser, setDeletingUser] = useState<string | null>(null)
-
-  const handleDeleteUser = async (userId: string, userName: string) => {
-    if (!confirm(`Are you sure you want to delete ${userName}? This cannot be undone.`)) {
-      return
-    }
-    
-    setDeletingUser(userId)
-    try {
-      const response = await apiFetch(`/api/users?id=${userId}`, {
-        method: 'DELETE'
-      })
-      
-      if (!response.ok) {
-        const data = await response.json()
-        alert(data.error || 'Failed to delete client')
-        return
-      }
-      
-      // Remove from local state
-      setUsers(prev => prev.filter(u => u.id !== userId))
-    } catch (error) {
-      console.error('Delete error:', error)
-      alert('Failed to delete client')
-    } finally {
-      setDeletingUser(null)
-    }
-  }
+  const [bulkError, setBulkError] = useState<string | null>(null)
+  /** Picking several clients at once, to give them all a program or plan. */
+  const [selecting, setSelecting] = useState(false)
 
   const toggleUserSelection = (userId: string) => {
     const newSelected = new Set(selectedUsers)
@@ -248,6 +225,7 @@ export default function UsersPage() {
     if (selectedUsers.size === 0) return
     
     setBulkAssigning(true)
+    setBulkError(null)
     try {
       const userIds = Array.from(selectedUsers)
       
@@ -293,11 +271,13 @@ export default function UsersPage() {
       }
       
       setShowBulkModal(false)
+      setSelecting(false)
       setSelectedUsers(new Set())
       setSelectedProgram(null)
       setSelectedNutrition(null)
     } catch (err) {
       console.error('Bulk assign failed:', err)
+      setBulkError('That did not save. Try again.')
     } finally {
       setBulkAssigning(false)
     }
@@ -327,444 +307,174 @@ export default function UsersPage() {
     return <AppLoading />
   }
 
+  const allPicked = filteredUsers.length > 0 && selectedUsers.size === filteredUsers.length
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelectedUsers(new Set())
+  }
+
   return (
-    <div className="space-y-4 lg:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-bold text-white">Clients</h1>
-          <p className="text-zinc-400 text-sm lg:text-base mt-1">
-            {tab === 'self_serve'
-              ? 'People who bought a program from the landing page'
-              : 'Clients you coach and program personally'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 lg:gap-3">
-          <button
-            onClick={fetchUsers}
-            disabled={loading}
-            className="flex items-center gap-2 px-2.5 lg:px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg lg:rounded-xl transition-colors disabled:opacity-50"
-          >
+    <>
+      <AdminHeader
+        title="Clients"
+        subtitle={tab === 'self_serve' ? 'Bought a program on the website' : 'You coach and program these'}
+        action={
+          <Link href="/users/new" className={PILL}>
+            <UserPlus className="w-4 h-4" />
+            Add client
+          </Link>
+        }
+      />
+
+      <div className="space-y-4">
+        <SearchField value={search} onChange={setSearch} placeholder="Search by name or email" />
+
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <Pills
+              options={[
+                { value: 'coached', label: 'My clients', count: coachedCount },
+                { value: 'self_serve', label: 'Program members', count: selfServeCount },
+              ]}
+              value={tab}
+              onChange={(t) => {
+                setTab(t)
+                setSelectedUsers(new Set())
+              }}
+            />
+          </div>
+          <button type="button" onClick={fetchUsers} disabled={loading} aria-label="Refresh" className="w-9 h-9 shrink-0 rounded-full bg-white/[0.08] text-zinc-300 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50">
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <Link
-            href="/users/new"
-            className="flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-black px-3 lg:px-4 py-2 rounded-lg lg:rounded-xl text-sm lg:text-base font-medium transition-colors"
-          >
-            <UserPlus className="w-4 h-4 lg:w-5 lg:h-5" />
-            <span className="hidden sm:inline">Add</span> Client
-          </Link>
         </div>
-      </div>
 
-      {/* Roster tabs */}
-      <div className="flex gap-2 border-b border-zinc-800">
-        {([
-          { id: 'coached', label: 'My Clients', count: coachedCount },
-          { id: 'self_serve', label: 'Program Members', count: selfServeCount },
-        ] as const).map(t => (
-          <button
-            key={t.id}
-            onClick={() => {
-              setTab(t.id)
-              setSelectedUsers(new Set())
-            }}
-            className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-              tab === t.id
-                ? 'border-yellow-400 text-white'
-                : 'border-transparent text-zinc-400 hover:text-white'
-            }`}
-          >
-            {t.label}
-            <span className="ml-2 text-xs text-zinc-500">{t.count}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-2 lg:gap-4">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 lg:left-4 top-1/2 -translate-y-1/2 w-4 h-4 lg:w-5 lg:h-5 text-zinc-500" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search users by name or email..."
-            className="w-full pl-10 lg:pl-12 pr-4 py-2.5 lg:py-3 bg-zinc-900 border border-zinc-800 rounded-lg lg:rounded-xl text-sm lg:text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:border-transparent"
-          />
-        </div>
-      </div>
-
-      {/* Bulk Action Toolbar */}
-      {selectedUsers.size > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 bg-yellow-400/10 border border-yellow-400/30 rounded-xl p-3 sm:p-4">
-          <div className="flex items-center gap-2 flex-1">
-            <span className="w-8 h-8 bg-yellow-400 rounded-full flex items-center justify-center text-black font-bold text-sm shrink-0">
-              {selectedUsers.size}
-            </span>
-            <span className="text-white font-medium">users selected</span>
-            <button
-              onClick={() => setSelectedUsers(new Set())}
-              aria-label="Clear selection"
-              className="ml-auto sm:hidden p-2 text-zinc-400 hover:text-white transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              onClick={() => openBulkModal('program')}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-lg transition-colors"
-            >
-              <Dumbbell className="w-4 h-4" />
-              Assign Program
-            </button>
-            <button
-              onClick={() => openBulkModal('nutrition')}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-green-500 hover:bg-green-600 text-white font-medium rounded-lg transition-colors"
-            >
-              <Apple className="w-4 h-4" />
-              Assign Nutrition
-            </button>
-          </div>
-          <button
-            onClick={() => setSelectedUsers(new Set())}
-            aria-label="Clear selection"
-            className="hidden sm:inline-flex p-2 text-zinc-400 hover:text-white transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      )}
-
-      {/* Users — mobile card view (sm:hidden) */}
-      {filteredUsers.length > 0 && (
-        <div className="space-y-2 sm:hidden">
-          {filteredUsers.map((user) => (
-            <div
-              key={user.id}
-              className={`relative bg-zinc-900 border rounded-xl p-3 transition-colors ${
-                selectedUsers.has(user.id) ? 'border-yellow-400/40 bg-yellow-400/5' : 'border-zinc-800'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={selectedUsers.has(user.id)}
-                  onChange={() => toggleUserSelection(user.id)}
-                  className="mt-3 w-5 h-5 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-800 shrink-0"
-                />
-                <Link
-                  href={`/users/${user.slug || user.id}`}
-                  className="flex items-start gap-3 flex-1 min-w-0"
-                >
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-500 flex items-center justify-center text-black font-medium shrink-0">
-                    {user.full_name?.[0]?.toUpperCase() || user.email[0].toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-white truncate">{user.full_name || 'No name set'}</p>
-                    <p className="text-xs text-zinc-500 truncate">{user.email}</p>
-                    <div className="mt-1.5">
-                      {user.access_paused ? (
-                        <span className="badge bg-orange-500/15 text-orange-400 border border-orange-500/30 inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          Paused
-                        </span>
-                      ) : user.password_changed ? (
-                        <span className="badge badge-success">Active</span>
-                      ) : (
-                        <span className="badge badge-warning inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          Pending
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-                <button
-                  onClick={() => handleDeleteUser(user.id, user.full_name || user.email)}
-                  disabled={deletingUser === user.id}
-                  aria-label="Delete client"
-                  className="p-2.5 -mr-1 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors disabled:opacity-50 shrink-0"
-                >
-                  {deletingUser === user.id ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
-              {!user.password_changed && (
-                <div className="mt-3 pl-8 ml-3">
-                  <ResendInviteButton userId={user.id} />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Empty state — shown on all viewports when the active tab has no rows */}
-      {filteredUsers.length === 0 && (
-        <div className="card p-6 lg:p-12 text-center">
-          <div className="w-12 h-12 lg:w-16 lg:h-16 rounded-full bg-zinc-800 flex items-center justify-center mx-auto mb-3 lg:mb-4">
-            <UserPlus className="w-6 h-6 lg:w-8 lg:h-8 text-zinc-500" />
-          </div>
-          {search.trim() ? (
-            <>
-              <h3 className="text-lg lg:text-xl font-semibold text-white mb-2">No matches</h3>
-              <p className="text-zinc-400 text-sm lg:text-base">
-                Nothing in this tab matches &ldquo;{search.trim()}&rdquo;
-              </p>
-            </>
+        {filteredUsers.length === 0 ? (
+          search.trim() ? (
+            <Empty icon={<Users className="w-7 h-7" />} title="No matches" detail={`Nobody here matches "${search.trim()}".`} />
           ) : tab === 'self_serve' ? (
-            <>
-              <h3 className="text-lg lg:text-xl font-semibold text-white mb-2">No program members yet</h3>
-              <p className="text-zinc-400 text-sm lg:text-base">
-                People who buy a rehab program from the landing page land here automatically.
+            <Empty icon={<Users className="w-7 h-7" />} title="No program members yet" detail="People who buy a rehab program on the website land here by themselves." />
+          ) : (
+            <Empty icon={<UserPlus className="w-7 h-7" />} title="No clients yet" detail="Add your first client to get started.">
+              <Link href="/users/new" className={PILL}>Add client</Link>
+            </Empty>
+          )
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 px-1 min-h-9">
+              <p className="text-sm text-zinc-400">
+                {selecting ? `${selectedUsers.size} selected` : `${filteredUsers.filter((u) => u.password_changed && !u.access_paused).length} active, ${filteredUsers.filter((u) => !u.password_changed).length} still to join`}
               </p>
+              <div className="flex items-center gap-4 text-sm font-medium text-yellow-400">
+                {selecting && <button type="button" onClick={toggleSelectAll} className="py-2">{allPicked ? 'Select none' : 'Select all'}</button>}
+                <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className="py-2">{selecting ? 'Done' : 'Select'}</button>
+              </div>
+            </div>
+
+            <List>
+              {filteredUsers.map((user) => {
+                const name = user.full_name || user.email
+                const picked = selectedUsers.has(user.id)
+                const tag = user.access_paused ? <Tag tone="red">Paused</Tag> : user.password_changed ? null : <Tag tone="yellow">Not joined yet</Tag>
+                if (selecting) {
+                  return (
+                    <button key={user.id} type="button" role="checkbox" aria-checked={picked} onClick={() => toggleUserSelection(user.id)} className="w-full flex items-center gap-3 px-4 py-3.5 text-left">
+                      <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${picked ? 'bg-yellow-400 text-black' : 'bg-white/10 text-transparent'}`}>
+                        <Check className="w-5 h-5" strokeWidth={2.6} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium text-white truncate">{name}</span>
+                        <span className="block text-[13px] text-zinc-400 truncate mt-0.5">{user.email}</span>
+                      </span>
+                      {tag}
+                    </button>
+                  )
+                }
+                return (
+                  <div key={user.id} className="flex items-center">
+                    <div className="flex-1 min-w-0">
+                      <Row
+                        href={`/users/${user.slug || user.id}`}
+                        leading={<Avatar name={name} />}
+                        title={name}
+                        subtitle={user.email}
+                        right={
+                          <span className="flex items-center gap-3">
+                            <span className="hidden lg:inline text-[13px] text-zinc-500">Joined {new Date(user.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                            {tag}
+                          </span>
+                        }
+                      />
+                    </div>
+                    {!user.password_changed && (
+                      <div className="shrink-0 pr-4">
+                        <ResendInviteButton userId={user.id} />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </List>
+          </>
+        )}
+      </div>
+
+      {/* What to do with the people picked, above the tab bar. */}
+      {selecting && selectedUsers.size > 0 && (
+        <div className="sticky bottom-28 z-30 mt-4 mx-auto max-w-md rounded-[28px] bg-[rgba(24,24,24,0.94)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] p-2 flex gap-2">
+          <button type="button" onClick={() => openBulkModal('program')} className={`${PILL} flex-1 h-12`}>
+            <Dumbbell className="w-4 h-4" />
+            Give a program
+          </button>
+          <button type="button" onClick={() => openBulkModal('nutrition')} className={`${PILL_QUIET} flex-1 h-12`}>
+            <Apple className="w-4 h-4" />
+            Nutrition plan
+          </button>
+        </div>
+      )}
+
+      <Sheet open={showBulkModal} onClose={() => setShowBulkModal(false)} title={`${bulkAction === 'program' ? 'Give a program' : 'Give a nutrition plan'} to ${selectedUsers.size} ${selectedUsers.size === 1 ? 'client' : 'clients'}`}>
+        <div className="space-y-4">
+          {bulkAction === 'program' ? (
+            <>
+              <Field label="Program">
+                <select value={selectedProgram || ''} onChange={(e) => setSelectedProgram(e.target.value || null)} className={SELECT}>
+                  <option value="">Choose a program</option>
+                  {/* The two libraries stay visually separate here too, so a
+                      sellable rehab program is never picked by accident. */}
+                  <optgroup label="Client programs">
+                    {programs.filter(p => p.program_kind !== 'catalog').map(p => (
+                      <option key={p.id} value={p.id}>{p.name} ({p.category})</option>
+                    ))}
+                  </optgroup>
+                  {programs.some(p => p.program_kind === 'catalog') && (
+                    <optgroup label="Rehab catalog">
+                      {programs.filter(p => p.program_kind === 'catalog').map(p => (
+                        <option key={p.id} value={p.id}>{p.name} ({p.category})</option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </Field>
+              <Field label="How many weeks">
+                <input type="number" inputMode="numeric" min="1" max="52" value={bulkDuration} onChange={(e) => setBulkDuration(parseInt(e.target.value) || 4)} className={INPUT} />
+              </Field>
             </>
           ) : (
-            <>
-              <h3 className="text-lg lg:text-xl font-semibold text-white mb-2">No clients yet</h3>
-              <p className="text-zinc-400 text-sm lg:text-base mb-4 lg:mb-6">Get started by adding your first client</p>
-              <Link
-                href="/users/new"
-                className="inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-black px-4 lg:px-6 py-2.5 lg:py-3 rounded-lg lg:rounded-xl text-sm lg:text-base font-medium transition-colors"
-              >
-                <UserPlus className="w-4 h-4 lg:w-5 lg:h-5" />
-                Add Your First User
-              </Link>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Users Table — hidden on mobile, shown sm+ */}
-      {filteredUsers.length > 0 && (
-        <div className="card hidden sm:block">
-          <div className="table-container">
-            <table>
-              <thead>
-                <tr>
-                  <th className="w-12 hidden sm:table-cell">
-                    <input
-                      type="checkbox"
-                      checked={selectedUsers.size === filteredUsers.length && filteredUsers.length > 0}
-                      onChange={toggleSelectAll}
-                      className="w-4 h-4 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-700"
-                    />
-                  </th>
-                  <th>User</th>
-                  <th className="hidden md:table-cell">Email</th>
-                  <th className="hidden sm:table-cell">Status</th>
-                  <th className="hidden lg:table-cell">Invite</th>
-                  <th className="hidden lg:table-cell">Joined</th>
-                  <th className="w-12"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user) => (
-                  <tr key={user.id} className={selectedUsers.has(user.id) ? 'bg-yellow-400/5' : ''}>
-                    <td className="hidden sm:table-cell">
-                      <input
-                        type="checkbox"
-                        checked={selectedUsers.has(user.id)}
-                        onChange={() => toggleUserSelection(user.id)}
-                        className="w-4 h-4 rounded border-zinc-600 text-yellow-400 focus:ring-yellow-400 focus:ring-offset-0 bg-zinc-700"
-                      />
-                    </td>
-                    <td>
-                      <Link href={`/users/${user.slug || user.id}`} className="flex items-center gap-2 sm:gap-3 group">
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-yellow-400 to-yellow-500 flex items-center justify-center text-black font-medium text-sm sm:text-base group-hover:ring-2 group-hover:ring-yellow-400/50 transition-all flex-shrink-0">
-                          {user.full_name?.[0]?.toUpperCase() || user.email[0].toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="font-medium text-white group-hover:text-yellow-400 transition-colors truncate">{user.full_name || 'No name set'}</p>
-                          <p className="text-xs text-zinc-500 truncate">@{user.slug || user.email}</p>
-                        </div>
-                      </Link>
-                    </td>
-                    <td className="hidden md:table-cell">
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-zinc-500" />
-                        <span className="truncate">{user.email || 'No email'}</span>
-                      </div>
-                    </td>
-                    <td className="hidden sm:table-cell">
-                      {user.access_paused ? (
-                        <span className="badge bg-orange-500/15 text-orange-400 border border-orange-500/30 flex items-center gap-1 w-fit">
-                          <Clock className="w-3 h-3" />
-                          Paused
-                        </span>
-                      ) : user.password_changed ? (
-                        <span className="badge badge-success">Active</span>
-                      ) : (
-                        <span className="badge badge-warning flex items-center gap-1 w-fit">
-                          <Clock className="w-3 h-3" />
-                          Pending invite
-                        </span>
-                      )}
-                    </td>
-                    <td className="hidden lg:table-cell">
-                      {user.password_changed ? (
-                        <span className="text-zinc-500 text-xs">Accepted</span>
-                      ) : (
-                        <ResendInviteButton userId={user.id} />
-                      )}
-                    </td>
-                    <td className="hidden lg:table-cell text-zinc-500">
-                      {new Date(user.created_at).toLocaleDateString()}
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-1 sm:gap-2">
-                        <Link
-                          href={`/users/${user.slug || user.id}`}
-                          className="p-1.5 sm:p-2 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </Link>
-                        <button 
-                          onClick={() => handleDeleteUser(user.id, user.full_name || user.email)}
-                          disabled={deletingUser === user.id}
-                          className="p-1.5 sm:p-2 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors disabled:opacity-50"
-                        >
-                          {deletingUser === user.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+            <Field label="Nutrition plan" hint="This replaces the plan they have now.">
+              <select value={selectedNutrition || ''} onChange={(e) => setSelectedNutrition(e.target.value || null)} className={SELECT}>
+                <option value="">Choose a plan</option>
+                {nutritionPlans.map(p => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </select>
+            </Field>
+          )}
+          {bulkError && <p role="alert" className="text-[15px] text-red-300 px-1">{bulkError}</p>}
+          <button type="button" onClick={handleBulkAssign} disabled={bulkAssigning || (bulkAction === 'program' ? !selectedProgram : !selectedNutrition)} className={BUTTON}>
+            {bulkAssigning ? 'Saving' : `Give to ${selectedUsers.size} ${selectedUsers.size === 1 ? 'client' : 'clients'}`}
+          </button>
         </div>
-      )}
-
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-2 lg:gap-4">
-        <div className="card p-3 lg:p-4 text-center">
-          <p className="text-xl lg:text-2xl font-bold text-white">{users.length}</p>
-          <p className="text-zinc-400 text-xs lg:text-sm">Total Clients</p>
-        </div>
-        <div className="card p-3 lg:p-4 text-center">
-          <p className="text-xl lg:text-2xl font-bold text-green-500">{users.filter(u => u.is_active).length}</p>
-          <p className="text-zinc-400 text-xs lg:text-sm">Active</p>
-        </div>
-        <div className="card p-3 lg:p-4 text-center">
-          <p className="text-xl lg:text-2xl font-bold text-red-500">{users.filter(u => !u.is_active).length}</p>
-          <p className="text-zinc-400 text-xs lg:text-sm">Inactive</p>
-        </div>
-      </div>
-
-      {/* Bulk Action Modal */}
-      {showBulkModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-zinc-900 rounded-2xl border border-zinc-800 w-full max-w-md">
-            <div className="flex items-center justify-between p-6 border-b border-zinc-800">
-              <div className="flex items-center gap-3">
-                {bulkAction === 'program' ? (
-                  <Dumbbell className="w-5 h-5 text-yellow-400" />
-                ) : (
-                  <Apple className="w-5 h-5 text-green-400" />
-                )}
-                <div>
-                  <h3 className="text-lg font-semibold text-white">
-                    Bulk Assign {bulkAction === 'program' ? 'Program' : 'Nutrition'}
-                  </h3>
-                  <p className="text-sm text-zinc-500">
-                    Assigning to {selectedUsers.size} user{selectedUsers.size !== 1 ? 's' : ''}
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => setShowBulkModal(false)} className="p-2 hover:bg-zinc-800 rounded-lg transition-colors">
-                <X className="w-5 h-5 text-zinc-400" />
-              </button>
-            </div>
-            
-            <div className="p-6 space-y-4">
-              {bulkAction === 'program' ? (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-2">Select Program</label>
-                    <select
-                      value={selectedProgram || ''}
-                      onChange={(e) => setSelectedProgram(e.target.value || null)}
-                      className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                    >
-                      <option value="">Choose a program...</option>
-                      {/* The two libraries stay visually separate here too, so a
-                          sellable rehab program is never picked by accident. */}
-                      <optgroup label="Client Programs">
-                        {programs.filter(p => p.program_kind !== 'catalog').map(p => (
-                          <option key={p.id} value={p.id}>{p.name} ({p.category})</option>
-                        ))}
-                      </optgroup>
-                      {programs.some(p => p.program_kind === 'catalog') && (
-                        <optgroup label="Rehab Catalog">
-                          {programs.filter(p => p.program_kind === 'catalog').map(p => (
-                            <option key={p.id} value={p.id}>{p.name} ({p.category})</option>
-                          ))}
-                        </optgroup>
-                      )}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-zinc-400 mb-2">Duration (weeks)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="52"
-                      value={bulkDuration}
-                      onChange={(e) => setBulkDuration(parseInt(e.target.value) || 4)}
-                      className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                    />
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <label className="block text-sm font-medium text-zinc-400 mb-2">Select Nutrition Plan</label>
-                  <select
-                    value={selectedNutrition || ''}
-                    onChange={(e) => setSelectedNutrition(e.target.value || null)}
-                    className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-green-400"
-                  >
-                    <option value="">Choose a plan...</option>
-                    {nutritionPlans.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-3 p-6 border-t border-zinc-800">
-              <button
-                onClick={() => setShowBulkModal(false)}
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleBulkAssign}
-                disabled={bulkAssigning || (bulkAction === 'program' ? !selectedProgram : !selectedNutrition)}
-                className={`flex items-center gap-2 px-6 py-2 font-medium rounded-xl transition-colors ${
-                  bulkAction === 'program'
-                    ? 'bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black'
-                    : 'bg-green-500 hover:bg-green-600 disabled:bg-green-500/50 text-white'
-                }`}
-              >
-                {bulkAssigning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                Assign to {selectedUsers.size} Users
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      </Sheet>
+    </>
   )
 }

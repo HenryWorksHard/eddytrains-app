@@ -37,6 +37,8 @@ import dynamic from 'next/dynamic'
 import UserSchedule from './UserSchedule'
 import UserProgressGallery from './UserProgressGallery'
 import AppLoading from '@/components/AppLoading'
+import { apiFetch } from '@/app/lib/api'
+import { Empty, Field, INPUT, PILL, PILL_DANGER, PILL_QUIET, Toggle } from '@/components/admin/ui'
 import ClientTabs, { TabType } from './components/ClientTabs'
 import ProfileTab from './components/ProfileTab'
 import BMRCalculator from '@/components/BMRCalculator'
@@ -1100,7 +1102,7 @@ export default function UserProfilePage() {
     setError(null)
 
     try {
-      const response = await fetch(`/api/users/${userId}`, { method: 'DELETE' })
+      const response = await apiFetch(`/api/users/${encodeURIComponent(userId)}`, { method: 'DELETE' })
       const data = await response.json()
       
       if (!response.ok) {
@@ -1119,24 +1121,17 @@ export default function UserProfilePage() {
 
   const permissionOptions = [
     { key: 'programs', name: 'Programs', icon: Dumbbell, color: 'text-yellow-400', bg: 'bg-yellow-500/10' },
-    { key: 'nutrition', name: 'Nutrition', icon: Apple, color: 'text-green-400', bg: 'bg-green-500/10' },
+    { key: 'nutrition', name: 'Nutrition', icon: Apple, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
   ]
+
+  const auDay = (d: string) => new Date(d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
 
   const getCategoryColor = (category?: string) => {
     switch (category?.toLowerCase()) {
-      case 'strength': return 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+      case 'strength': return 'bg-yellow-400/10 text-yellow-400 border-yellow-400/20'
       case 'cardio': return 'bg-red-500/10 text-red-400 border-red-500/20'
       case 'hyrox': return 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'
       default: return 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
-    }
-  }
-
-  const getDifficultyColor = (difficulty?: string) => {
-    switch (difficulty?.toLowerCase()) {
-      case 'beginner': return 'bg-green-500/10 text-green-400'
-      case 'intermediate': return 'bg-yellow-500/10 text-yellow-400'
-      case 'advanced': return 'bg-red-500/10 text-red-400'
-      default: return 'bg-zinc-500/10 text-zinc-400'
     }
   }
 
@@ -1155,17 +1150,7 @@ export default function UserProfilePage() {
 
   if (!user) {
     return (
-      <div className="max-w-4xl">
-        <Link href="/users" className="inline-flex items-center gap-2 text-zinc-400 hover:text-white mb-4">
-          <ArrowLeft className="w-4 h-4" />
-          Back to Users
-        </Link>
-        <div className="card p-8 text-center">
-          <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-white mb-2">User not found</h2>
-          <p className="text-zinc-400">This user may have been deleted.</p>
-        </div>
-      </div>
+      <Empty icon={<AlertCircle className="w-7 h-7" />} title="Client not found" detail="They may have been deleted." />
     )
   }
 
@@ -1758,14 +1743,6 @@ export default function UserProfilePage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="mb-8">
-        <Link href="/users" className="inline-flex items-center gap-2 text-zinc-400 hover:text-white mb-4 transition-colors">
-          <ArrowLeft className="w-4 h-4" />
-          Back to Users
-        </Link>
-      </div>
-
       {error && (
         <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400 mb-6">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
@@ -1774,159 +1751,64 @@ export default function UserProfilePage() {
       )}
 
       {success && (
-        <div className="flex items-center gap-3 bg-green-500/10 border border-green-500/20 rounded-xl p-4 text-green-400 mb-6">
+        <div className="flex items-center gap-3 bg-yellow-400/10 border border-yellow-400/20 rounded-xl p-4 text-yellow-400 mb-6">
           <Check className="w-5 h-5 flex-shrink-0" />
           <p className="text-sm">Updated successfully!</p>
         </div>
       )}
 
-      {/* Profile Header Card */}
-      <div className="card p-6 mb-6">
-        <div className="flex items-start gap-6">
-          {user.profile_picture_url ? (
-            <div className="w-20 h-20 rounded-2xl overflow-hidden flex-shrink-0 relative">
-              <SignedPhoto src={signAvatar(user.profile_picture_url)} alt={user.full_name || 'Profile'} eager />
-            </div>
-          ) : (
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-yellow-400 to-yellow-500 flex items-center justify-center text-black text-3xl font-bold flex-shrink-0">
-              {user.full_name?.[0]?.toUpperCase() || user.email[0].toUpperCase()}
-            </div>
-          )}
-          
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-3 mb-2">
-              {editMode ? (
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="text-2xl font-bold bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1 text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                  placeholder="Full Name"
-                />
-              ) : (
-                <h1 className="text-2xl font-bold text-white">{user.full_name || 'No name set'}</h1>
-              )}
-              {user.password_changed ? (
-                <span className="badge badge-success">Active</span>
-              ) : user.status === 'pending' ? (
-                <span className="badge badge-warning flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  Pending
-                </span>
-              ) : (
-                <span className="badge badge-info">Invited</span>
-              )}
-            </div>
-            
-            <div className="flex flex-wrap items-center gap-4 text-sm text-zinc-400">
-              <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4" />
-                {editMode ? (
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1 text-white text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                    placeholder="Email"
-                  />
-                ) : (
-                  <span>{user.email}</span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4" />
-                <span>Joined {new Date(user.created_at).toLocaleDateString()}</span>
-              </div>
-              {user.slug && (
-                <div className="flex items-center gap-2">
-                  <UserIcon className="w-4 h-4" />
-                  <span className="text-xs font-mono text-zinc-500">@{user.slug}</span>
-                </div>
-              )}
-            </div>
-
-            {!user.password_changed && (
-              <div className="mt-3 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-yellow-400" />
-                <span className="text-sm text-yellow-400 font-medium">Pending invite</span>
-                <span className="text-xs text-zinc-500">— client hasn&apos;t accepted yet</span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex-shrink-0 flex flex-col sm:flex-row gap-2">
-            {editMode ? (
-              <div className="flex gap-2">
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl transition-colors disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save
-                </button>
-                <button
-                  onClick={() => { setEditMode(false); setFullName(user.full_name || ''); setEmail(user.email || '') }}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setEditMode(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-              >
-                <Edit2 className="w-4 h-4" />
-                Edit
-              </button>
-            )}
+      {/* Who this is */}
+      {editMode ? (
+        <div className="rounded-3xl bg-white/[0.075] p-5 mb-5 space-y-4">
+          <Field label="Name">
+            <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className={INPUT} placeholder="Full name" />
+          </Field>
+          <Field label="Email">
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} placeholder="Email" />
+          </Field>
+          <div className="flex gap-2">
+            <button type="button" onClick={handleSave} disabled={saving} className={PILL}>{saving ? 'Saving' : 'Save'}</button>
+            <button type="button" onClick={() => { setEditMode(false); setFullName(user.full_name || ''); setEmail(user.email || '') }} className={PILL_QUIET}>Cancel</button>
           </div>
         </div>
-      </div>
+      ) : (
+        <header className="px-1 mb-5 flex items-center gap-4">
+          <div className="w-16 h-16 shrink-0 rounded-full overflow-hidden relative bg-white/10 text-white flex items-center justify-center text-[24px] font-semibold">
+            {user.profile_picture_url ? (
+              <SignedPhoto src={signAvatar(user.profile_picture_url)} alt={user.full_name || 'Profile'} eager />
+            ) : (
+              (user.full_name?.[0] || user.email[0]).toUpperCase()
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[26px] font-bold tracking-tight text-white leading-tight break-words">{user.full_name || 'No name set'}</h1>
+            <p className="text-[15px] text-zinc-400 mt-0.5 break-all">{user.email}</p>
+            <p className="text-[13px] text-zinc-500 mt-0.5">
+              {user.password_changed ? 'Joined' : 'Invited'} {new Date(user.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {!user.password_changed && <span className="text-yellow-400">, has not joined yet</span>}
+            </p>
+          </div>
+          <button type="button" onClick={() => setEditMode(true)} className={`${PILL_QUIET} shrink-0`}>
+            <Edit2 className="w-4 h-4" />
+            Edit
+          </button>
+        </header>
+      )}
 
       {/* Pause access toggle — clients only. Lets the trainer lock out a
           client who hasn't paid their off-platform PT invoice. Doesn't touch
           the trainer's Stripe subscription or any other client. */}
       {user.role === 'client' && (
-        <div className={`card p-4 mb-6 border ${user.access_paused ? 'border-orange-500/40 bg-orange-500/5' : 'border-zinc-800'}`}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <Lock className={`w-4 h-4 ${user.access_paused ? 'text-orange-400' : 'text-zinc-500'}`} />
-                <h3 className="text-white font-semibold">Pause app access</h3>
-                {user.access_paused && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 font-medium">
-                    Paused
-                  </span>
-                )}
-              </div>
-              <p className="text-sm text-zinc-400">
-                Locks the client out of the app until you re-enable. Use for unpaid sessions.
-              </p>
-              {user.access_paused && user.access_paused_at && (
-                <p className="text-xs text-orange-300 mt-2">
-                  Access paused since {new Date(user.access_paused_at).toLocaleDateString()}
-                </p>
-              )}
-            </div>
-            <button
-              onClick={handleTogglePause}
-              disabled={pausing}
-              role="switch"
-              aria-checked={!!user.access_paused}
-              aria-label="Pause app access"
-              className={`relative w-12 h-7 rounded-full transition-colors flex-shrink-0 disabled:opacity-50 ${
-                user.access_paused ? 'bg-orange-500' : 'bg-zinc-700'
-              }`}
-            >
-              <div
-                className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                  user.access_paused ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
+        <div className={`rounded-3xl px-5 py-4 mb-5 flex items-center gap-4 ${user.access_paused ? 'bg-red-500/10' : 'bg-white/[0.075]'}`}>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-white">Pause app access</p>
+            <p className="text-[13px] text-zinc-400 mt-0.5">
+              {user.access_paused
+                ? `Locked out${user.access_paused_at ? ` since ${new Date(user.access_paused_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}` : ''}. Turn off to let them back in.`
+                : 'Locks them out until you turn it off. For unpaid sessions.'}
+            </p>
           </div>
+          <Toggle label="Pause app access" on={!!user.access_paused} disabled={pausing} onChange={() => handleTogglePause()} />
         </div>
       )}
 
@@ -1949,7 +1831,7 @@ export default function UserProfilePage() {
             <p className="text-sm text-zinc-400">Total Programs</p>
           </div>
           <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
-            <p className="text-2xl font-bold text-green-500">{clientPrograms.filter(p => p.is_active).length}</p>
+            <p className="text-2xl font-bold text-yellow-400">{clientPrograms.filter(p => p.is_active).length}</p>
             <p className="text-sm text-zinc-400">Active</p>
           </div>
           <div className="bg-zinc-800/50 rounded-xl p-4 text-center">
@@ -1968,7 +1850,7 @@ export default function UserProfilePage() {
       {/* Program Access */}
       <div className="card p-6 mb-6">
         <div className="flex items-center gap-3 mb-4">
-          <Shield className="w-5 h-5 text-purple-400" />
+          <Shield className="w-5 h-5 text-yellow-400" />
           <h2 className="text-lg font-semibold text-white">Program Access</h2>
         </div>
         
@@ -2011,7 +1893,7 @@ export default function UserProfilePage() {
                   </p>
                 </div>
                 <div className={`w-10 h-6 rounded-full transition-colors flex items-center ${
-                  isEnabled ? 'bg-green-500 justify-end' : 'bg-zinc-700 justify-start'
+                  isEnabled ? 'bg-yellow-400 justify-end' : 'bg-zinc-700 justify-start'
                 }`}>
                   <div className="w-5 h-5 bg-white rounded-full mx-0.5 shadow" />
                 </div>
@@ -2025,7 +1907,7 @@ export default function UserProfilePage() {
       <div className="card p-6 mb-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <UserIcon className="w-5 h-5 text-blue-400" />
+            <UserIcon className="w-5 h-5 text-yellow-400" />
             <h2 className="text-lg font-semibold text-white">Client Information</h2>
           </div>
           {editingClientInfo ? (
@@ -2125,25 +2007,25 @@ export default function UserProfilePage() {
         <>
           {/* Assigned Programs */}
       <div className="card p-6">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <Dumbbell className="w-5 h-5 text-yellow-400" />
-            <h2 className="text-lg font-semibold text-white">Assigned Programs</h2>
+            <h2 className="text-lg font-semibold text-white">Programs</h2>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={openCloneModal}
-              className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
+              className={PILL_QUIET}
             >
               <UserIcon className="w-4 h-4" />
-              Clone from User
+              Copy a client
             </button>
             <button
               onClick={openAssignModal}
-              className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-medium rounded-xl transition-colors"
+              className={PILL}
             >
               <Plus className="w-4 h-4" />
-              Assign Program
+              Give a program
             </button>
           </div>
         </div>
@@ -2164,12 +2046,12 @@ export default function UserProfilePage() {
                     href={`/programs/${cp.program_id}/edit`}
                     className="flex items-center gap-4 flex-1 min-w-0 hover:opacity-80 transition-opacity"
                   >
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${getCategoryColor(cp.program?.category)}`}>
-                      <Icon className="w-6 h-6" />
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-white/10 text-yellow-400 flex items-center justify-center">
+                      <Icon className="w-5 h-5" />
                     </div>
                     
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                         <p className="font-medium text-white">{cp.program?.name || 'Unknown Program'}</p>
                         {cp.is_active && (
                           <span className="px-2 py-0.5 text-xs font-medium bg-yellow-400/20 text-yellow-400 rounded-full">Active</span>
@@ -2177,7 +2059,7 @@ export default function UserProfilePage() {
                         {/* Purchased programs expire on their end_date by
                             themselves; assigned ones don't. Worth seeing. */}
                         {cp.source === 'purchased' && (
-                          <span className="px-2 py-0.5 text-xs font-medium bg-emerald-400/15 text-emerald-400 rounded-full">
+                          <span className="px-2 py-0.5 text-xs font-medium bg-yellow-400/15 text-yellow-400 rounded-full">
                             Purchased
                           </span>
                         )}
@@ -2185,35 +2067,18 @@ export default function UserProfilePage() {
                       {cp.phase_name && (
                         <p className="text-sm text-yellow-400/80 mb-1">{cp.phase_name}</p>
                       )}
-                      <div className="flex items-center gap-3 text-sm text-zinc-400">
-                        <span className={`px-2 py-0.5 rounded text-xs ${getDifficultyColor(cp.program?.difficulty)}`}>
-                          {cp.program?.difficulty || 'Unknown'}
-                        </span>
-                        <span>{cp.duration_weeks} weeks</span>
-                        <span>•</span>
-                        <span>Started {new Date(cp.start_date).toLocaleDateString()}</span>
-                        {cp.source === 'purchased' && cp.end_date && (
-                          <>
-                            <span>•</span>
-                            <span className={cp.end_date < new Date().toISOString().split('T')[0] ? 'text-zinc-500' : ''}>
-                              {cp.end_date < new Date().toISOString().split('T')[0] ? 'Lapsed' : 'Access until'}{' '}
-                              {new Date(cp.end_date).toLocaleDateString()}
-                            </span>
-                          </>
-                        )}
-                      </div>
+                      <p className="text-[13px] text-zinc-400">
+                        {[
+                          `${cp.duration_weeks} weeks`,
+                          `${auDay(cp.start_date)}${cp.end_date && cp.source !== 'purchased' ? ` to ${auDay(cp.end_date)}` : ''}`,
+                          cp.source === 'purchased' && cp.end_date
+                            ? `${cp.end_date < new Date().toISOString().split('T')[0] ? 'lapsed' : 'access until'} ${auDay(cp.end_date)}`
+                            : null,
+                        ].filter(Boolean).join(', ')}
+                      </p>
                     </div>
                   </Link>
 
-                  <div className="text-right text-sm">
-                    {cp.end_date && (
-                      <>
-                        <p className="text-zinc-400">Ends</p>
-                        <p className="text-white">{new Date(cp.end_date).toLocaleDateString()}</p>
-                      </>
-                    )}
-                  </div>
-                  
                   {/* Unassign button */}
                   <button
                     onClick={async () => {
@@ -2276,7 +2141,7 @@ export default function UserProfilePage() {
       <div className="card p-6 mt-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
-            <Apple className="w-5 h-5 text-green-400" />
+            <Apple className="w-5 h-5 text-yellow-400" />
             <h2 className="text-lg font-semibold text-white">Nutrition Plan</h2>
           </div>
           {!clientNutrition && (
@@ -2285,7 +2150,7 @@ export default function UserProfilePage() {
                 fetchAvailableNutritionPlans()
                 setShowNutritionModal(true)
               }}
-              className="flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white font-medium rounded-xl transition-colors"
+              className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-xl transition-colors"
             >
               <Plus className="w-4 h-4" />
               Assign Plan
@@ -2295,19 +2160,19 @@ export default function UserProfilePage() {
         
         {/* Client Self-Created Plan */}
         {clientSelfNutrition && (
-          <div className="bg-purple-500/5 border border-purple-500/20 rounded-xl p-4 mb-4">
+          <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-4 mb-4">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 text-xs rounded-full">Created by client</span>
+                  <span className="px-2 py-0.5 bg-yellow-400/20 text-yellow-400 text-xs rounded-full">Created by client</span>
                 </div>
-                <p className="text-2xl font-bold text-purple-400">{clientSelfNutrition.calories} cal</p>
+                <p className="text-2xl font-bold text-yellow-400">{clientSelfNutrition.calories} cal</p>
               </div>
             </div>
             
             <div className="grid grid-cols-3 gap-3">
               <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-blue-400 font-bold">{clientSelfNutrition.protein}g</p>
+                <p className="text-yellow-400 font-bold">{clientSelfNutrition.protein}g</p>
                 <p className="text-zinc-500 text-xs">Protein</p>
               </div>
               <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
@@ -2324,14 +2189,14 @@ export default function UserProfilePage() {
 
         {/* Trainer-Assigned Plan */}
         {clientNutrition ? (
-          <div className="bg-green-500/5 border border-green-500/20 rounded-xl p-4">
+          <div className="bg-yellow-400/5 border border-yellow-400/20 rounded-xl p-4">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 bg-green-500/20 text-green-400 text-xs rounded-full">Assigned by trainer</span>
+                  <span className="px-2 py-0.5 bg-yellow-400/20 text-yellow-400 text-xs rounded-full">Assigned by trainer</span>
                   <span className="text-zinc-400 text-sm">{clientNutrition.plan_name}</span>
                 </div>
-                <p className="text-2xl font-bold text-green-400">{clientNutrition.calories} cal</p>
+                <p className="text-2xl font-bold text-yellow-400">{clientNutrition.calories} cal</p>
               </div>
               <button
                 onClick={removeNutritionPlan}
@@ -2344,7 +2209,7 @@ export default function UserProfilePage() {
             
             <div className="grid grid-cols-3 gap-3">
               <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
-                <p className="text-blue-400 font-bold">{clientNutrition.protein}g</p>
+                <p className="text-yellow-400 font-bold">{clientNutrition.protein}g</p>
                 <p className="text-zinc-500 text-xs">Protein</p>
               </div>
               <div className="bg-zinc-800/50 rounded-lg p-3 text-center">
@@ -2372,7 +2237,7 @@ export default function UserProfilePage() {
                 fetchAvailableNutritionPlans()
                 setShowNutritionModal(true)
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white font-medium rounded-xl transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-xl transition-colors"
             >
               <Plus className="w-4 h-4" />
               Assign Nutrition Plan
@@ -2398,7 +2263,7 @@ export default function UserProfilePage() {
                 onClick={() => { setCustomNutritionMode(false); setSelectedNutritionPlan(null) }}
                 className={`flex-1 py-2 px-4 rounded-lg font-medium transition-colors ${
                   !customNutritionMode
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-yellow-400 text-black'
                     : 'bg-zinc-800 text-zinc-400 hover:text-white'
                 }`}
               >
@@ -2408,7 +2273,7 @@ export default function UserProfilePage() {
                 onClick={() => { setCustomNutritionMode(true); setSelectedNutritionPlan(null) }}
                 className={`flex-1 py-2 px-4 rounded-lg font-medium transition-colors ${
                   customNutritionMode
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-yellow-400 text-black'
                     : 'bg-zinc-800 text-zinc-400 hover:text-white'
                 }`}
               >
@@ -2428,12 +2293,12 @@ export default function UserProfilePage() {
                         onClick={() => setSelectedNutritionPlan(plan.id)}
                         className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
                           selectedNutritionPlan === plan.id
-                            ? 'border-green-400 bg-green-400/10'
+                            ? 'border-yellow-400 bg-yellow-400/10'
                             : 'border-zinc-700 hover:border-zinc-600 bg-zinc-800/50'
                         }`}
                       >
-                        <div className="w-10 h-10 rounded-lg bg-green-500/10 flex items-center justify-center">
-                          <Apple className="w-5 h-5 text-green-400" />
+                        <div className="w-10 h-10 rounded-lg bg-yellow-400/10 flex items-center justify-center">
+                          <Apple className="w-5 h-5 text-yellow-400" />
                         </div>
                         <div className="flex-1">
                           <p className="font-medium text-white">{plan.name}</p>
@@ -2442,7 +2307,7 @@ export default function UserProfilePage() {
                           </p>
                         </div>
                         {selectedNutritionPlan === plan.id && (
-                          <Check className="w-5 h-5 text-green-400" />
+                          <Check className="w-5 h-5 text-yellow-400" />
                         )}
                       </div>
                     ))}
@@ -2470,7 +2335,7 @@ export default function UserProfilePage() {
                         type="number"
                         value={customCalories}
                         onChange={(e) => setCustomCalories(parseInt(e.target.value) || 0)}
-                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-green-400"
+                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                       />
                     </div>
                     <div>
@@ -2479,7 +2344,7 @@ export default function UserProfilePage() {
                         type="number"
                         value={customProtein}
                         onChange={(e) => setCustomProtein(parseInt(e.target.value) || 0)}
-                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-green-400"
+                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                       />
                     </div>
                     <div>
@@ -2488,7 +2353,7 @@ export default function UserProfilePage() {
                         type="number"
                         value={customCarbs}
                         onChange={(e) => setCustomCarbs(parseInt(e.target.value) || 0)}
-                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-green-400"
+                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                       />
                     </div>
                     <div>
@@ -2497,7 +2362,7 @@ export default function UserProfilePage() {
                         type="number"
                         value={customFats}
                         onChange={(e) => setCustomFats(parseInt(e.target.value) || 0)}
-                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-green-400"
+                        className="w-full px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                       />
                     </div>
                   </div>
@@ -2513,7 +2378,7 @@ export default function UserProfilePage() {
                   onChange={(e) => setNutritionNotes(e.target.value)}
                   placeholder="Any special instructions for this client..."
                   rows={2}
-                  className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-green-400 resize-none"
+                  className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-yellow-400 resize-none"
                 />
               </div>
             </div>
@@ -2528,7 +2393,7 @@ export default function UserProfilePage() {
               <button
                 onClick={assignNutritionPlan}
                 disabled={(!customNutritionMode && !selectedNutritionPlan) || assigningNutrition}
-                className="flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 disabled:bg-green-500/50 text-white font-medium rounded-xl transition-colors"
+                className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 disabled:bg-yellow-400/50 text-black font-medium rounded-xl transition-colors"
               >
                 {assigningNutrition ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                 Assign Plan
@@ -2545,38 +2410,20 @@ export default function UserProfilePage() {
         <UserSchedule userId={user.id} />
       )}
 
-      {/* Danger Zone - Always visible */}
-      <div className="card p-6 border-red-500/20 mt-6">
-        <h2 className="text-lg font-semibold text-red-400 mb-4">Danger Zone</h2>
-        <p className="text-zinc-400 text-sm mb-4">
-          Deleting this client will remove their account and all training data.
-          This action cannot be undone.
-        </p>
-        
+      {/* Deleting, always at the bottom */}
+      <div className="mt-8">
         {!showDeleteConfirm ? (
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-xl transition-colors"
-          >
+          <button type="button" onClick={() => setShowDeleteConfirm(true)} className={PILL_DANGER}>
             <Trash2 className="w-4 h-4" />
-            Delete User
+            Delete client
           </button>
         ) : (
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="flex items-center gap-2 px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-xl transition-colors disabled:opacity-50"
-            >
-              {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-              Confirm Delete
-            </button>
-            <button
-              onClick={() => setShowDeleteConfirm(false)}
-              className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl transition-colors"
-            >
-              Cancel
-            </button>
+          <div className="rounded-3xl bg-red-500/10 p-5">
+            <p className="text-[15px] text-red-200">This deletes {user.full_name || 'this client'}&apos;s account and all of their training. It cannot be undone.</p>
+            <div className="flex gap-2 mt-4">
+              <button type="button" onClick={handleDelete} disabled={deleting} className="h-10 px-4 rounded-full bg-red-500 text-white text-[14px] font-semibold disabled:opacity-50">{deleting ? 'Deleting' : 'Delete for good'}</button>
+              <button type="button" onClick={() => setShowDeleteConfirm(false)} className={PILL_QUIET}>Keep them</button>
+            </div>
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 
 export const metadata = {
-  title: 'Privacy Policy — CMPD Fitness',
+  title: 'Privacy Policy, CMPD Fitness',
   description: 'How CMPD Fitness collects, uses, and protects your data.',
 }
 
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         </div>
 
         <h1 className="text-3xl font-bold text-white mb-2">Privacy Policy</h1>
-        <p className="text-sm text-zinc-400 mb-10">Last updated: 11 December 2026</p>
+        <p className="text-sm text-zinc-400 mb-10">Last updated: 25 December 2026</p>
 
         <div className="space-y-8 leading-relaxed text-zinc-300">
           <section>
@@ -66,6 +66,12 @@ export default function PrivacyPage() {
               We use your data to provide the training service: to show you your program, track
               your progress over time, and share your training data with your trainer if you
               signed up through one. We do not run advertising or profiling on your data.
+            </p>
+            <p className="mt-3">
+              We email you about your account and your program. Now and then we may also send
+              training tips or an offer from CMPD. Every tip and offer has a one-click unsubscribe,
+              and you can stop one and keep the other. Turning them off never affects your account
+              or your program emails.
             </p>
           </section>
 

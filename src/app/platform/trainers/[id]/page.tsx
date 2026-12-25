@@ -1,14 +1,16 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
-import Link from 'next/link'
+import { useParams } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
-import {
-  ArrowLeft, Users, Mail, Calendar, Building2, CreditCard,
-  Dumbbell, User, MoreVertical, Loader2
-} from 'lucide-react'
+import { Building2, Calendar, CircleCheck, CreditCard, Users } from 'lucide-react'
+import AdminHeader from '@/components/AdminHeader'
 import AppLoading from '@/components/AppLoading'
+import { Avatar, Empty, List, Row, Section, Tag, Tile } from '@/components/admin/ui'
+import { apiFetch } from '@/app/lib/api'
+import { STATUS } from '../../OrgSheets'
+
+const ICON = 'w-[22px] h-[22px]'
 
 interface Trainer {
   id: string
@@ -39,7 +41,6 @@ interface OrgInfo {
 
 export default function TrainerDetailPage() {
   const params = useParams()
-  const router = useRouter()
   const trainerId = params.id as string
   const supabase = createClient()
 
@@ -59,7 +60,7 @@ export default function TrainerDetailPage() {
     setLoading(true)
     try {
       // Single admin-client call returns profile + email + org + company + clients
-      const response = await fetch(`/api/trainers/${trainerId}`)
+      const response = await apiFetch(`/api/trainers/${trainerId}`)
       if (!response.ok) {
         console.error('Trainer not found:', await response.text())
         setTrainer(null)
@@ -117,163 +118,43 @@ export default function TrainerDetailPage() {
     return <AppLoading />
   }
 
-  if (!trainer) {
-    return (
-      <div className="text-center py-12">
-        <p className="text-zinc-400">Trainer not found</p>
-        <Link href="/platform/trainers" className="text-yellow-400 hover:underline mt-2 inline-block">
-          Back to trainers
-        </Link>
-      </div>
-    )
-  }
+  if (!trainer) return <Empty icon={<Users className="w-7 h-7" />} title="Trainer not found" detail="They may have been removed." />
+
+  const date = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+  const plan = companyName ?? `${orgInfo?.subscription_tier ? orgInfo.subscription_tier.charAt(0).toUpperCase() + orgInfo.subscription_tier.slice(1) : 'Own business'}`
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={() => router.back()}
-          className="p-2 hover:bg-zinc-800 rounded-lg transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5 text-zinc-400" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-white">{trainer.full_name || 'Unnamed Trainer'}</h1>
-          <p className="text-zinc-400">{trainer.email}</p>
-        </div>
-      </div>
-
-      {/* Trainer Info Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Type */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
-            {companyName ? <Building2 className="w-4 h-4" /> : <CreditCard className="w-4 h-4" />}
-            <span>Account Type</span>
-          </div>
-          <p className="text-white font-medium">
-            {companyName ? (
-              <span className="text-blue-400">{companyName}</span>
-            ) : (
-              <span className="text-green-400 capitalize">{orgInfo?.subscription_tier || 'Solo'} Trainer</span>
-            )}
-          </p>
-        </div>
-
-        {/* Status */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
-            <CreditCard className="w-4 h-4" />
-            <span>Status</span>
-          </div>
-          <span className={`px-2 py-1 rounded-full text-sm font-medium ${
-            orgInfo?.subscription_status === 'active' 
-              ? 'bg-green-500/20 text-green-400'
-              : orgInfo?.subscription_status === 'trialing'
-              ? 'bg-yellow-500/20 text-yellow-400'
-              : 'bg-red-500/20 text-red-400'
-          }`}>
-            {orgInfo?.subscription_status || 'Unknown'}
-          </span>
-        </div>
-
-        {/* Clients */}
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-zinc-400 text-sm mb-2">
-            <Users className="w-4 h-4" />
-            <span>Total Clients</span>
-          </div>
-          <p className="text-2xl font-bold text-white">{clients.length}</p>
-        </div>
-      </div>
-
-      {/* Joined Date */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-        <div className="flex items-center gap-2 text-zinc-400 text-sm mb-1">
-          <Calendar className="w-4 h-4" />
-          <span>Joined</span>
-        </div>
-        <p className="text-white">
-          {new Date(trainer.created_at).toLocaleDateString('en-AU', { 
-            day: 'numeric', month: 'long', year: 'numeric' 
-          })}
-        </p>
-      </div>
-
-      {/* Clients List */}
-      <div>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <Users className="w-5 h-5 text-yellow-400" />
-          Clients ({clients.length})
-        </h2>
-
+    <>
+      <AdminHeader title={trainer.full_name || 'No name'} subtitle={trainer.email} />
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Tile title={String(clients.length)} subtitle={clients.length === 1 ? 'client' : 'clients'} icon={<Users className={ICON} />} />
+        <Tile title={plan} subtitle={companyName ? 'company' : 'plan'} icon={companyName ? <Building2 className={ICON} /> : <CreditCard className={ICON} />} />
+        <Tile title={STATUS[orgInfo?.subscription_status ?? ''] ?? 'Not set'} subtitle="status" icon={<CircleCheck className={ICON} />} />
+        <Tile title={date(trainer.created_at).replace(/^(\d)/, 'Since $1')} subtitle="on CMPD" icon={<Calendar className={ICON} />} />
+      </section>
+      <Section title="Clients">
         {clients.length === 0 ? (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-12 text-center">
-            <User className="w-12 h-12 text-zinc-600 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-white mb-2">No clients yet</h3>
-            <p className="text-zinc-400">This trainer hasn't added any clients</p>
-          </div>
+          <Empty icon={<Users className="w-7 h-7" />} title="No clients yet" detail="They show up here once this trainer adds them." />
         ) : (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-zinc-800/50">
-                <tr>
-                  <th className="text-left text-xs font-medium text-zinc-400 uppercase tracking-wider px-6 py-4">Client</th>
-                  <th className="text-left text-xs font-medium text-zinc-400 uppercase tracking-wider px-6 py-4">Status</th>
-                  <th className="text-left text-xs font-medium text-zinc-400 uppercase tracking-wider px-6 py-4">Active Program</th>
-                  <th className="text-left text-xs font-medium text-zinc-400 uppercase tracking-wider px-6 py-4">Joined</th>
-                  <th className="text-right text-xs font-medium text-zinc-400 uppercase tracking-wider px-6 py-4"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {clients.map((client) => (
-                  <tr key={client.id} className="hover:bg-zinc-800/30 transition-colors">
-                    <td className="px-6 py-4">
-                      <div>
-                        <p className="font-medium text-white">{client.full_name || 'No name'}</p>
-                        <p className="text-sm text-zinc-500">{client.email}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                        client.is_active 
-                          ? 'bg-green-500/20 text-green-400'
-                          : 'bg-red-500/20 text-red-400'
-                      }`}>
-                        {client.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      {client.activeProgram ? (
-                        <div className="flex items-center gap-2">
-                          <Dumbbell className="w-4 h-4 text-yellow-400" />
-                          <span className="text-white">{client.activeProgram}</span>
-                        </div>
-                      ) : (
-                        <span className="text-zinc-500">No active program</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-zinc-400 text-sm">
-                      {new Date(client.created_at).toLocaleDateString('en-AU', { 
-                        day: 'numeric', month: 'short', year: 'numeric' 
-                      })}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <Link
-                        href={`/users/${client.id}`}
-                        className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-sm rounded-lg transition-colors"
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <List>
+            {clients.map((c) => (
+              <Row
+                key={c.id}
+                href={`/users/${c.id}`}
+                leading={<Avatar name={c.full_name || c.email} />}
+                title={c.full_name || c.email}
+                subtitle={c.activeProgram ?? 'No program right now'}
+                right={
+                  <span className="flex items-center gap-3">
+                    <span className="hidden sm:inline text-[13px] text-zinc-500">{date(c.created_at)}</span>
+                    {!c.is_active && <Tag tone="red">Inactive</Tag>}
+                  </span>
+                }
+              />
+            ))}
+          </List>
         )}
-      </div>
-    </div>
+      </Section>
+    </>
   )
 }
