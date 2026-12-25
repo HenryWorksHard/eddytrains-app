@@ -92,14 +92,16 @@ export function renderCampaign(c: CampaignInput, to: { firstName: string | null;
     const signOff = blocks.length > 1 && last.kind === 'p' && last.text.length <= 40
     blocks.splice(signOff ? -1 : blocks.length, 0, { kind: 'button', label: c.button_label, href: c.button_url })
   }
+  const subject = merge(c.subject, to.firstName)
+  blocks.unshift({ kind: 'title', text: subject })
   const page = `${getAppUrl()}/email-preferences?t=${to.token}`
   const why = 'You are getting this because you have trained with CMPD or asked for a free guide at cmpdcollective.com.'
   return {
-    subject: merge(c.subject, to.firstName),
+    subject,
     html: emailHtml(
       blocks,
       `${why}<br>
-                    <a href="${page}&amp;off=1" style="color:#a1a1aa;">Unsubscribe</a> in one click, or <a href="${page}" style="color:#a1a1aa;">choose what you get</a>.<br>
+                    <a href="${page}&amp;off=1" style="color:inherit; text-decoration:underline;">Unsubscribe</a> in one click, or <a href="${page}" style="color:inherit; text-decoration:underline;">choose what you get</a>.<br>
                     CMPD Collective, contact@cmpdcollective.com`,
     ),
     text: emailText(blocks, [why, `Unsubscribe: ${page}&off=1`, `Choose what you get: ${page}`, 'CMPD Collective, contact@cmpdcollective.com']),
