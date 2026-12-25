@@ -14,7 +14,8 @@ import { bareAddress, emailHtml, emailText, type Block } from './email-blocks'
 //
 // Written in Eddy's voice and signed by him, because replies come to a real
 // inbox (the reply-to on /platform/emails) and a reply is the best sign
-// someone is close to buying. Eddy reviews this copy before it goes live.
+// someone is close to buying. The guides' exercises are Eddy's pick and are not
+// all in week one of the program, so never write that they are.
 //
 // Every email carries a one-click unsubscribe (link and List-Unsubscribe
 // header) and says who sent it and why, as the Spam Act 2003 requires.
@@ -82,8 +83,8 @@ export const GUIDE_INFO: Record<GuideSlug, GuideInfo> = {
     weeks: 8,
     price: '159.99',
     mistake: {
-      title: 'Endless band walks',
-      body: 'Hips get strong the same way everything else does: load through range. A band around your knees builds very little after the first few weeks.',
+      title: 'Stopping at band work',
+      body: 'The crab walks in your guide are a good start. But hips get strong the same way everything else does, with load through range, and a band around your knees builds very little after the first few weeks.',
     },
   },
   neck: {
@@ -153,11 +154,11 @@ function content(step: number, lead: GuideEmailLead): { subject: string; blocks:
         subject: `Here is ${lower(g.title)}`,
         blocks: [
           { kind: 'p', text: hi },
-          { kind: 'p', text: `Here is ${lower(g.title)}: four exercises from week one of ${g.program}, how to do each one, where you should feel it, and how often.` },
+          { kind: 'p', text: `Here is ${lower(g.title)}: four exercises to get you ready for ${g.program}, how to do each one, where you should feel it, and how often.` },
           { kind: 'image', src: l.picture, alt: `The four exercises in ${lower(g.title)}`, href: l.guide, width: 480, height: 468 },
           { kind: 'button', label: 'Open the guide', href: l.guide },
           { kind: 'link', label: 'Or save the PDF, with a tick sheet for your first four sessions', href: l.pdf },
-          { kind: 'p', text: 'Do them twice a week for the next two weeks, with at least two days between. Keep the pain rule in mind: up to about 4 out of 10 during a set is fine, as long as it settles within a day and is no worse the next morning.' },
+          { kind: 'p', text: 'Do them twice a week for the next two weeks, on non-consecutive days. One rest day between sessions is enough. Keep the pain rule in mind: up to about 4 out of 10 during a set is fine, as long as it settles within a day and is no worse the next morning.' },
           { kind: 'p', text: `Over the next ten days I will send you a few short emails about ${g.topic}. If you have a question, just reply. It comes straight to me.` },
           { kind: 'p', text: 'Eddy' },
         ],
