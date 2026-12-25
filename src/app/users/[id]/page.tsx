@@ -320,6 +320,31 @@ export default function UserProfilePage() {
     }
   }
 
+  // Turns the client's whole Nutrition page on or off: targets, meal log and
+  // AI estimates. Off shows it locked in their app and keeps what they logged.
+  const [savingNutrition, setSavingNutrition] = useState(false)
+  const handleToggleNutrition = async () => {
+    if (!user || savingNutrition) return
+    const next = !permissions.nutrition
+    setSavingNutrition(true)
+    setError(null)
+    setPermissions((p) => ({ ...p, nutrition: next }))
+    try {
+      const res = await apiFetch(`/api/users/${user.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ permissions: { nutrition: next } }),
+      })
+      if (!res.ok) throw new Error(`status ${res.status}`)
+    } catch (err) {
+      console.error('Nutrition toggle failed:', err)
+      setPermissions((p) => ({ ...p, nutrition: !next }))
+      setError(`Could not turn nutrition ${next ? 'on' : 'off'}. Try again.`)
+    } finally {
+      setSavingNutrition(false)
+    }
+  }
+
   useEffect(() => {
     fetchUser()
   }, [userId])
@@ -1050,7 +1075,7 @@ export default function UserProfilePage() {
       const response = await fetch(`/api/users/${userId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ full_name: fullName, email, permissions })
+        body: JSON.stringify({ full_name: fullName, email })
       })
 
       const data = await response.json()
@@ -1121,7 +1146,6 @@ export default function UserProfilePage() {
 
   const permissionOptions = [
     { key: 'programs', name: 'Programs', icon: Dumbbell, color: 'text-yellow-400', bg: 'bg-yellow-500/10' },
-    { key: 'nutrition', name: 'Nutrition', icon: Apple, color: 'text-yellow-400', bg: 'bg-yellow-400/10' },
   ]
 
   const auDay = (d: string) => new Date(d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -1812,6 +1836,21 @@ export default function UserProfilePage() {
         </div>
       )}
 
+      {/* Nutrition on or off, clients only. */}
+      {user.role === 'client' && (
+        <div className="rounded-3xl px-5 py-4 mb-5 flex items-center gap-4 bg-white/[0.075]">
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-white">Nutrition</p>
+            <p className="text-[13px] text-zinc-400 mt-0.5">
+              {permissions.nutrition
+                ? 'On. They have the Nutrition page, with the meal log and AI calorie counter. They can set their own height, weight and targets.'
+                : 'Off. They see Nutrition locked, with a note to contact you. Anything they logged is kept.'}
+            </p>
+          </div>
+          <Toggle label="Nutrition" on={permissions.nutrition} disabled={savingNutrition} onChange={() => handleToggleNutrition()} />
+        </div>
+      )}
+
       {/* Tab Navigation */}
       <ClientTabs activeTab={activeTab} setActiveTab={setActiveTab} />
 
@@ -1869,7 +1908,7 @@ export default function UserProfilePage() {
                     const response = await fetch(`/api/users/${user.id}`, {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ permissions: newPermissions })
+                      body: JSON.stringify({ permissions: { [opt.key]: !isEnabled } })
                     })
                     if (!response.ok) throw new Error('Failed to update')
                     setSuccess(true)

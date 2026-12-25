@@ -92,7 +92,7 @@ export default function NewUserPage() {
     { key: 'cardio', name: 'Cardio', icon: Heart, desc: 'Access to cardio and conditioning programs' },
     { key: 'hyrox', name: 'HYROX', icon: Zap, desc: 'Access to HYROX-specific training' },
     { key: 'hybrid', name: 'Hybrid', icon: Zap, desc: 'Access to hybrid strength + cardio programs' },
-    { key: 'nutrition', name: 'Nutrition', icon: Apple, desc: 'Access to nutrition plans and guides' },
+    { key: 'nutrition', name: 'Nutrition', icon: Apple, desc: 'Targets, meal log and AI calorie counter' },
   ]
 
   if (success) {

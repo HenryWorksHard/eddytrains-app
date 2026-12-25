@@ -130,16 +130,16 @@ export async function PATCH(
     // company_admin account, or demote the owner to client.
     const isSelf = ctx.userId === userId
     const callerRank = roleRank(ctx.role)
-    // The client page always sends email and permissions, even unchanged, so
-    // only a real change counts; otherwise a name-only save between two
-    // coaches of equal rank was refused.
+    // The client page always sends email, even unchanged, so only a real
+    // change counts; otherwise a name-only save between two coaches of equal
+    // rank was refused.
     const emailChanges =
       email !== undefined && String(email).trim().toLowerCase() !== String(profile.email ?? '').trim().toLowerCase()
     const roleChanges = newRole !== undefined && newRole !== profile.role
     const permissionsChange =
       permissions !== undefined && permissions !== null && (
-        !!permissions.programs !== !!profile.can_access_strength ||
-        !!permissions.nutrition !== !!profile.can_access_nutrition
+        (permissions.programs !== undefined && !!permissions.programs !== !!profile.can_access_strength) ||
+        (permissions.nutrition !== undefined && !!permissions.nutrition !== !!profile.can_access_nutrition)
       )
     const touchesAccount = emailChanges || roleChanges || permissionsChange
     if (touchesAccount && !isSelf && ctx.role !== 'super_admin' && callerRank <= roleRank(profile.role)) {
@@ -184,15 +184,18 @@ export async function PATCH(
       updateData.role = newRole
     }
 
-    // Permissions: only trainer-role+.
+    // Permissions: only trainer-role+. Each switch sends just itself, and what
+    // isn't sent stays as it is.
     if (permissions) {
       if (!callerIsTrainer) return forbidden()
-      const hasPrograms = permissions.programs || false
-      updateData.can_access_strength = hasPrograms
-      updateData.can_access_cardio = hasPrograms
-      updateData.can_access_hyrox = hasPrograms
-      updateData.can_access_hybrid = hasPrograms
-      updateData.can_access_nutrition = permissions.nutrition || false
+      if (permissions.programs !== undefined) {
+        const hasPrograms = !!permissions.programs
+        updateData.can_access_strength = hasPrograms
+        updateData.can_access_cardio = hasPrograms
+        updateData.can_access_hyrox = hasPrograms
+        updateData.can_access_hybrid = hasPrograms
+      }
+      if (permissions.nutrition !== undefined) updateData.can_access_nutrition = !!permissions.nutrition
     }
 
     // Change the sign-in email first, so a rejected address (taken, invalid)

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { clearHomeSnapshots } from '@/app/dashboard/homeData'
+import { clearNutritionAccess } from './nutrition-access'
 
 // Central sign-out helper. Wraps supabase.auth.signOut() with a follow-up
 // POST to /api/auth/sign-out-cleanup that clears the two HttpOnly cookies
@@ -16,6 +17,7 @@ import { clearHomeSnapshots } from '@/app/dashboard/homeData'
 export async function signOutAndClear(supabase: SupabaseClient): Promise<void> {
   // The copy of Home kept on the phone for fast cold starts goes too.
   clearHomeSnapshots()
+  clearNutritionAccess()
   try {
     await supabase.auth.signOut()
   } catch (e) {

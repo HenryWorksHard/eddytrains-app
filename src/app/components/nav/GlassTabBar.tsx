@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { LucideIcon } from 'lucide-react'
+import { Lock, type LucideIcon } from 'lucide-react'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
 
 export type TabItem = {
@@ -11,6 +11,8 @@ export type TabItem = {
   label: string
   icon: LucideIcon
   match: (pathname: string) => boolean
+  /** Set when the tab is locked: it shows a lock, and a tap calls this instead of opening the screen. */
+  onLocked?: () => void
 }
 
 // The floating glass pill at the bottom of every screen (Dec 2026 redesign).
@@ -42,8 +44,28 @@ export default function GlassTabBar({ tabs }: { tabs: TabItem[] }) {
       style={{ bottom: 'max(calc(env(safe-area-inset-bottom) - 0.5rem), 0.75rem)' }}
     >
       <div className="pointer-events-auto w-full max-w-sm h-16 rounded-full bg-white/[0.08] backdrop-blur-2xl ring-1 ring-inset ring-white/10 flex items-center justify-around">
-        {tabs.map(({ href, label, icon: Icon, match }) => {
+        {tabs.map(({ href, label, icon: Icon, match, onLocked }) => {
           const active = tapped ? tapped === href : match(pathname)
+          if (onLocked) {
+            return (
+              <button
+                key={href}
+                type="button"
+                data-haptic
+                onClick={onLocked}
+                aria-label={`${label}, locked`}
+                className="flex flex-col items-center justify-center gap-0.5 h-full px-5 text-zinc-600 transition-colors tap-target active:scale-95"
+              >
+                <span className="relative">
+                  <Icon className="w-[22px] h-[22px]" />
+                  <span className="absolute -top-1.5 -right-2.5 w-[17px] h-[17px] rounded-full bg-zinc-700 text-white flex items-center justify-center">
+                    <Lock className="w-[10px] h-[10px]" strokeWidth={2.6} />
+                  </span>
+                </span>
+                <span className="text-[11px] font-medium">{label}</span>
+              </button>
+            )
+          }
           return (
             <Link
               key={href}
