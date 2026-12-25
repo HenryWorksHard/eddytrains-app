@@ -163,7 +163,7 @@ export default function DangerZone() {
 
         {message && (
           <div className={`mb-4 p-3 rounded-lg text-sm ${
-            message.type === 'success' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+            message.type === 'success' ? 'bg-yellow-400/20 text-yellow-400' : 'bg-red-500/20 text-red-400'
           }`}>
             {message.text}
           </div>
@@ -198,7 +198,7 @@ export default function DangerZone() {
 
       {message && (
         <div className={`mb-4 p-3 rounded-lg text-sm ${
-          message.type === 'success' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+          message.type === 'success' ? 'bg-yellow-400/20 text-yellow-400' : 'bg-red-500/20 text-red-400'
         }`}>
           {message.text}
         </div>

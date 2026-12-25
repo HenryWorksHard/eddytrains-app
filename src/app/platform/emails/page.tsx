@@ -1,8 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Mail, ExternalLink, RefreshCw, Check } from 'lucide-react'
+import { Mail, RefreshCw } from 'lucide-react'
+import AdminHeader from '@/components/AdminHeader'
 import AppLoading from '@/components/AppLoading'
+import { Empty, INPUT, List, PILL_QUIET, Pills, Section, Tag, Toggle } from '@/components/admin/ui'
+import { apiFetch } from '@/app/lib/api'
 
 type TemplateSetting = {
   name: string
@@ -35,17 +38,8 @@ function relativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString()
 }
 
-function statusPill(status: string | null | undefined) {
-  const s = (status || 'unknown').toLowerCase()
-  let cls = 'bg-zinc-700/40 text-zinc-300'
-  if (s.includes('deliver')) cls = 'bg-green-500/10 text-green-400'
-  else if (s.includes('open')) cls = 'bg-blue-500/10 text-blue-400'
-  else if (s.includes('click')) cls = 'bg-purple-500/10 text-purple-400'
-  else if (s.includes('bounce') || s.includes('fail')) cls = 'bg-red-500/10 text-red-400'
-  else if (s.includes('complain')) cls = 'bg-orange-500/10 text-orange-400'
-  else if (s.includes('sent') || s.includes('queue')) cls = 'bg-yellow-400/10 text-yellow-400'
-  return <span className={`px-2 py-1 rounded text-xs ${cls}`}>{s}</span>
-}
+/** "client_invite" as "Client invite". */
+const labelOf = (name: string) => (name.charAt(0).toUpperCase() + name.slice(1)).replace(/_/g, ' ').replace('followups', 'follow-ups')
 
 export default function EmailsPage() {
   const [loading, setLoading] = useState(true)
@@ -63,7 +57,7 @@ export default function EmailsPage() {
 
   async function loadReplyTo() {
     try {
-      const res = await fetch('/api/admin/email-settings/reply-to', { cache: 'no-store' })
+      const res = await apiFetch('/api/admin/email-settings/reply-to', { cache: 'no-store' })
       const json = await res.json()
       if (res.ok) {
         setReplyTo(json.reply_to || '')
@@ -82,7 +76,7 @@ export default function EmailsPage() {
     setReplyToSaving(true)
     setReplyTo(next) // optimistic
     try {
-      const res = await fetch('/api/admin/email-settings/reply-to', {
+      const res = await apiFetch('/api/admin/email-settings/reply-to', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reply_to: next }),
@@ -103,7 +97,7 @@ export default function EmailsPage() {
   }
 
   async function loadTemplates() {
-    const res = await fetch('/api/admin/email-settings', { cache: 'no-store' })
+    const res = await apiFetch('/api/admin/email-settings', { cache: 'no-store' })
     const json = await res.json()
     if (res.ok) setTemplates(json.data || [])
   }
@@ -111,7 +105,7 @@ export default function EmailsPage() {
   async function loadEmails() {
     setRefreshingEmails(true)
     try {
-      const res = await fetch('/api/admin/emails?limit=50', { cache: 'no-store' })
+      const res = await apiFetch('/api/admin/emails?limit=50', { cache: 'no-store' })
       const json = await res.json()
       setEmails(json.data || [])
       setEmailsError(json.error || null)
@@ -134,7 +128,7 @@ export default function EmailsPage() {
     setSavingName(name)
     setTemplates(ts => ts.map(t => (t.name === name ? { ...t, enabled: nextEnabled } : t)))
     try {
-      const res = await fetch(`/api/admin/email-settings/${encodeURIComponent(name)}`, {
+      const res = await apiFetch(`/api/admin/email-settings/${encodeURIComponent(name)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: nextEnabled }),
@@ -152,179 +146,88 @@ export default function EmailsPage() {
 
   if (loading) return <AppLoading />
 
-  return (
-    <div className="max-w-6xl">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-3">
-          <Mail className="w-6 h-6 text-yellow-400" />
-          Email notifications
-        </h1>
-        <p className="text-zinc-400">Toggle transactional templates and review recent sends.</p>
-      </div>
+  const shown = emails.filter((e) => templateFilter === 'all' || e.tags?.find((t) => t.name === 'template')?.value === templateFilter)
 
-      {/* Reply-to address */}
-      <div className="mb-10">
-        <h2 className="text-lg font-semibold text-white mb-2">Reply-to address</h2>
-        <p className="text-zinc-400 text-sm mb-4">
-          Where client replies to any transactional email land. Changes apply immediately to new sends.
-        </p>
-        <div className="bg-zinc-900 rounded-xl border border-zinc-800 p-5">
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+  return (
+    <>
+      <AdminHeader title="Account emails" subtitle="What the app sends by itself. Emails you write are in Contacts." />
+
+      <div className="lg:grid lg:grid-cols-2 lg:gap-x-6 lg:items-start">
+        <Section title="Turned on" className="">
+          {templates.length === 0 ? (
+            <Empty icon={<Mail className="w-7 h-7" />} title="No emails set up" />
+          ) : (
+            <List>
+              {templates.map((t) => (
+                <div key={t.name} className="flex items-center gap-4 px-4 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-medium text-white">{labelOf(t.name)}</p>
+                    {t.description && <p className="text-[13px] text-zinc-400 mt-0.5">{t.description}</p>}
+                  </div>
+                  <Toggle label={labelOf(t.name)} on={t.enabled} disabled={savingName === t.name} onChange={(on) => toggleTemplate(t.name, on)} />
+                </div>
+              ))}
+            </List>
+          )}
+        </Section>
+
+        <Section title="Replies go to" className="mt-7 lg:mt-0">
+          <div className="flex gap-2">
             <input
               type="email"
               value={replyToInput}
               onChange={(e) => setReplyToInput(e.target.value)}
               placeholder="contact@cmpdcollective.com"
-              className="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-sm placeholder-zinc-600 focus:outline-none focus:border-yellow-400 transition-colors font-mono"
+              aria-label="Replies go to"
+              className={INPUT}
             />
             <button
+              type="button"
               onClick={saveReplyTo}
               disabled={replyToSaving || !replyToInput.trim() || replyToInput.trim() === replyTo}
-              className="px-4 py-2 bg-yellow-400 hover:bg-yellow-300 disabled:bg-zinc-700 disabled:text-zinc-500 text-black font-semibold rounded-lg text-sm transition-colors"
+              className="shrink-0 px-5 rounded-full bg-yellow-400 text-black text-[15px] font-semibold active:scale-95 transition-transform disabled:opacity-40"
             >
-              {replyToSaving ? 'Saving...' : 'Save'}
-            </button>
-            {replyToSavedAt && (
-              <span className="inline-flex items-center gap-1 text-green-400 text-sm">
-                <Check className="w-4 h-4" />
-                Saved
-              </span>
-            )}
-          </div>
-          {replyToError && (
-            <p className="mt-2 text-red-400 text-sm">{replyToError}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Templates */}
-      <div className="mb-10">
-        <h2 className="text-lg font-semibold text-white mb-4">Templates</h2>
-        <div className="bg-zinc-900 rounded-xl border border-zinc-800 divide-y divide-zinc-800">
-          {templates.length === 0 && (
-            <div className="p-6 text-zinc-500 text-sm">No templates configured.</div>
-          )}
-          {templates.map(t => (
-            <div key={t.name} className="flex items-start justify-between gap-4 p-5">
-              <div className="flex-1">
-                <p className="text-white font-medium font-mono text-sm">{t.name}</p>
-                {t.description && (
-                  <p className="text-zinc-400 text-sm mt-1">{t.description}</p>
-                )}
-              </div>
-              <button
-                onClick={() => toggleTemplate(t.name, !t.enabled)}
-                disabled={savingName === t.name}
-                aria-label={`Toggle ${t.name}`}
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-                  t.enabled ? 'bg-yellow-400' : 'bg-zinc-700'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-                    t.enabled ? 'translate-x-5' : 'translate-x-0.5'
-                  }`}
-                />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Recent sends */}
-      <div>
-        <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-          <h2 className="text-lg font-semibold text-white">Recent sends</h2>
-          <div className="flex items-center gap-2">
-            <label htmlFor="template-filter" className="text-zinc-400 text-sm">
-              Filter by template
-            </label>
-            <select
-              id="template-filter"
-              value={templateFilter}
-              onChange={(e) => setTemplateFilter(e.target.value)}
-              className="px-3 py-1.5 bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-lg text-sm focus:outline-none focus:border-yellow-400"
-            >
-              <option value="all">All templates</option>
-              {templates.map((t) => (
-                <option key={t.name} value={t.name}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={loadEmails}
-              disabled={refreshingEmails}
-              className="flex items-center gap-2 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-sm disabled:opacity-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${refreshingEmails ? 'animate-spin' : ''}`} />
-              Refresh
+              {replyToSaving ? 'Saving' : replyToSavedAt ? 'Saved' : 'Save'}
             </button>
           </div>
-        </div>
+          <p className={`text-[13px] mt-2 px-1 ${replyToError ? 'text-red-300' : 'text-zinc-500'}`}>
+            {replyToError ?? 'When a client replies to any email from the app, it lands here.'}
+          </p>
+        </Section>
+      </div>
 
-        {emailsError && (
-          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-red-400 text-sm">
-            Resend API: {emailsError}
-          </div>
-        )}
-
-        <div className="bg-zinc-900 rounded-xl border border-zinc-800 overflow-hidden overflow-x-auto">
-          <table className="w-full min-w-[700px]">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left p-4 text-zinc-400 font-medium text-sm">To</th>
-                <th className="text-left p-4 text-zinc-400 font-medium text-sm">Subject</th>
-                <th className="text-left p-4 text-zinc-400 font-medium text-sm">Status</th>
-                <th className="text-left p-4 text-zinc-400 font-medium text-sm">Sent</th>
-                <th className="text-left p-4 text-zinc-400 font-medium text-sm"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {emails
-                .filter((e) => {
-                  if (templateFilter === 'all') return true
-                  const tag = e.tags?.find((t) => t.name === 'template')?.value
-                  return tag === templateFilter
-                })
-                .map(e => {
-                const to = Array.isArray(e.to) ? e.to.join(', ') : e.to
+      <Section
+        title="Recently sent"
+        right={
+          <button type="button" onClick={loadEmails} disabled={refreshingEmails} className={PILL_QUIET}>
+            <RefreshCw className={`w-4 h-4 ${refreshingEmails ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        }
+      >
+        <Pills options={[{ value: 'all', label: 'All' }, ...templates.map((t) => ({ value: t.name, label: labelOf(t.name) }))]} value={templateFilter} onChange={setTemplateFilter} />
+        {emailsError && <p className="rounded-3xl bg-red-500/10 text-red-200 text-[15px] p-4 mt-4">Resend did not answer: {emailsError}</p>}
+        <div className="mt-4">
+          {shown.length === 0 ? (
+            !emailsError && <Empty icon={<Mail className="w-7 h-7" />} title="Nothing sent lately" detail={templateFilter === 'all' ? undefined : 'No recent emails of this kind.'} />
+          ) : (
+            <List>
+              {shown.map((e) => {
+                const status = (e.last_event || 'sent').toLowerCase()
                 return (
-                  <tr key={e.id} className="border-b border-zinc-800 hover:bg-zinc-800/50">
-                    <td className="p-4 text-zinc-200 text-sm">{to}</td>
-                    <td className="p-4 text-white text-sm">{e.subject}</td>
-                    <td className="p-4">{statusPill(e.last_event)}</td>
-                    <td className="p-4 text-zinc-400 text-sm" title={e.created_at}>
-                      {relativeTime(e.created_at)}
-                    </td>
-                    <td className="p-4">
-                      <a
-                        href={`https://resend.com/emails/${e.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-yellow-400 hover:text-yellow-300 text-sm"
-                      >
-                        Resend
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </td>
-                  </tr>
+                  <a key={e.id} href={`https://resend.com/emails/${e.id}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-4 py-3.5 active:bg-white/[0.05] transition-colors">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-medium text-white truncate">{e.subject}</span>
+                      <span className="block text-[13px] text-zinc-400 truncate mt-0.5">{Array.isArray(e.to) ? e.to.join(', ') : e.to}, {relativeTime(e.created_at)}</span>
+                    </span>
+                    <Tag tone={/bounce|fail|complain/.test(status) ? 'red' : /open|click/.test(status) ? 'yellow' : 'plain'}>{status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ')}</Tag>
+                  </a>
                 )
               })}
-            </tbody>
-          </table>
-          {emails.length === 0 && !emailsError && (
-            <div className="p-8 text-center text-zinc-500 text-sm">No recent sends.</div>
+            </List>
           )}
-          {emails.length > 0 &&
-            templateFilter !== 'all' &&
-            emails.filter((e) => e.tags?.find((t) => t.name === 'template')?.value === templateFilter).length === 0 && (
-              <div className="p-8 text-center text-zinc-500 text-sm">
-                No recent sends match this template.
-              </div>
-            )}
         </div>
-      </div>
-    </div>
+      </Section>
+    </>
   )
 }

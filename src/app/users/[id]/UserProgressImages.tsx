@@ -79,7 +79,7 @@ export default function UserProgressImages({ userId, userName }: UserProgressIma
       {/* Trigger Button */}
       <button
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-2 px-4 py-2 bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 border border-purple-500/20 rounded-xl transition-colors"
+        className="flex items-center gap-2 px-4 py-2 bg-yellow-400/10 hover:bg-yellow-400/20 text-yellow-400 border border-yellow-400/20 rounded-xl transition-colors"
       >
         <Camera className="w-4 h-4" />
         Progress Images
@@ -92,8 +92,8 @@ export default function UserProgressImages({ userId, userName }: UserProgressIma
             {/* Header */}
             <div className="flex items-center justify-between p-6 border-b border-zinc-800 flex-shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center">
-                  <Camera className="w-5 h-5 text-purple-400" />
+                <div className="w-10 h-10 rounded-xl bg-yellow-400/10 flex items-center justify-center">
+                  <Camera className="w-5 h-5 text-yellow-400" />
                 </div>
                 <div>
                   <h3 className="text-xl font-semibold text-white">Progress Images</h3>
@@ -112,7 +112,7 @@ export default function UserProgressImages({ userId, userName }: UserProgressIma
             <div className="p-6 overflow-y-auto flex-1">
               {loading ? (
                 <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
+                  <Loader2 className="w-8 h-8 animate-spin text-yellow-400" />
                 </div>
               ) : images.length === 0 ? (
                 <div className="text-center py-12">
@@ -143,7 +143,7 @@ export default function UserProgressImages({ userId, userName }: UserProgressIma
                       <button
                         key={img.id}
                         onClick={() => setSelectedIndex(idx)}
-                        className="group relative aspect-[3/4] rounded-xl overflow-hidden bg-zinc-800 hover:ring-2 hover:ring-purple-400 transition-all"
+                        className="group relative aspect-[3/4] rounded-xl overflow-hidden bg-zinc-800 hover:ring-2 hover:ring-yellow-400 transition-all"
                       >
                         <Image
                           src={img.image_url}

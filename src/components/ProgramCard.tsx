@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
-import Link from 'next/link'
+import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/app/lib/supabase/client'
-import { Dumbbell, Users, Clock, Edit2, Trash2, Copy, X } from 'lucide-react'
+import { Copy, Dumbbell, Edit2, MoreHorizontal, Trash2 } from 'lucide-react'
+import { BUTTON, Field, INPUT, IconBubble, List, Row, Sheet, Tag } from '@/components/admin/ui'
 
 interface Program {
   id: string
@@ -16,13 +16,9 @@ interface Program {
   is_active: boolean
 }
 
-const difficultyBadges: Record<string, string> = {
-  beginner: 'badge-info',
-  intermediate: 'badge-info',
-  advanced: 'badge-info',
-}
-
-export default function ProgramCard({ program }: { program: Program }) {
+/** One program in a list: tap to edit, with copy and delete behind the dots. */
+export default function ProgramCard({ program, onIt = 0, note }: { program: Program; onIt?: number; note?: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false)
   const router = useRouter()
   const supabase = createClient()
   const [showDuplicateModal, setShowDuplicateModal] = useState(false)
@@ -172,120 +168,43 @@ export default function ProgramCard({ program }: { program: Program }) {
     }
   }
 
+  const facts = [
+    program.duration_weeks ? `${program.duration_weeks} ${program.duration_weeks === 1 ? 'week' : 'weeks'}` : null,
+    program.difficulty ? program.difficulty.charAt(0).toUpperCase() + program.difficulty.slice(1) : null,
+    onIt ? `${onIt} ${onIt === 1 ? 'client' : 'clients'} on it` : null,
+  ].filter(Boolean)
+
   return (
-    <>
-      <div className="card p-6 group">
-        <div className="flex items-start justify-between mb-4">
-          <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
-            <Dumbbell className="w-6 h-6 text-yellow-400" />
-          </div>
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button
-              onClick={() => setShowDuplicateModal(true)}
-              className="p-2 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-yellow-400 transition-colors"
-              title="Duplicate program"
-            >
-              <Copy className="w-4 h-4" />
-            </button>
-            <Link
-              href={`/programs/${program.id}/edit`}
-              className="p-2 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
-              title="Edit program"
-            >
-              <Edit2 className="w-4 h-4" />
-            </Link>
-            <button
-              onClick={handleDelete}
-              className="p-2 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors"
-              title="Delete program"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <h3 className="text-xl font-semibold text-white mb-2">{program.name}</h3>
-        <p className="text-zinc-400 text-sm mb-4 line-clamp-2">
-          {program.description || 'No description'}
-        </p>
-
-        <div className="flex flex-wrap gap-2 mb-4">
-          <span className="badge badge-info capitalize">{program.category}</span>
-          <span className={`badge ${difficultyBadges[program.difficulty] || 'badge-info'} capitalize`}>
-            {program.difficulty}
-          </span>
-          {!program.is_active && (
-            <span className="badge badge-error">Inactive</span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-4 text-sm text-zinc-500">
-          {program.duration_weeks && (
-            <div className="flex items-center gap-1">
-              <Clock className="w-4 h-4" />
-              {program.duration_weeks} weeks
-            </div>
-          )}
-          <div className="flex items-center gap-1">
-            <Users className="w-4 h-4" />
-            0 enrolled
-          </div>
-        </div>
+    <div className="flex items-center">
+      <div className="flex-1 min-w-0">
+        <Row
+          href={`/programs/${program.id}/edit`}
+          leading={<IconBubble><Dumbbell className="w-[22px] h-[22px]" /></IconBubble>}
+          title={program.name}
+          subtitle={facts.join(', ') || program.description || undefined}
+          right={note || !program.is_active ? <span className="flex gap-2">{note}{!program.is_active && <Tag tone="red">Off</Tag>}</span> : undefined}
+        />
       </div>
+      <button type="button" onClick={() => setMenuOpen(true)} aria-label={`More for ${program.name}`} className="shrink-0 w-11 h-11 mr-2 rounded-full flex items-center justify-center text-zinc-400 active:bg-white/10">
+        <MoreHorizontal className="w-5 h-5" />
+      </button>
 
-      {/* Duplicate Modal */}
-      {showDuplicateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md mx-4">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-xl font-semibold text-white">Duplicate Program</h3>
-              <button
-                onClick={() => setShowDuplicateModal(false)}
-                className="p-1 text-zinc-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={program.name}>
+        {program.description && <p className="text-[15px] text-zinc-400 px-1 -mt-2 mb-4">{program.description}</p>}
+        <List>
+          <Row href={`/programs/${program.id}/edit`} leading={<Edit2 className="w-5 h-5 text-yellow-400" />} title="Edit" />
+          <Row onClick={() => { setMenuOpen(false); setShowDuplicateModal(true) }} leading={<Copy className="w-5 h-5 text-yellow-400" />} title="Duplicate" />
+          <Row onClick={() => { setMenuOpen(false); void handleDelete() }} leading={<Trash2 className="w-5 h-5 text-red-300" />} title={<span className="text-red-300">Delete</span>} />
+        </List>
+      </Sheet>
 
-            <p className="text-zinc-400 text-sm mb-4">
-              Create a copy of "{program.name}" with all workouts and exercises.
-            </p>
-
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-zinc-400 mb-2">
-                New Program Name
-              </label>
-              <input
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="w-full px-4 py-3 bg-zinc-800 border border-zinc-700 rounded-xl text-white focus:outline-none focus:border-yellow-400"
-                placeholder="Enter new program name"
-                autoFocus
-              />
-              {error && (
-                <p className="text-red-400 text-sm mt-2">{error}</p>
-              )}
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowDuplicateModal(false)}
-                className="flex-1 px-4 py-3 border border-zinc-700 text-zinc-300 rounded-xl hover:bg-zinc-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDuplicate}
-                disabled={duplicating}
-                className="flex-1 px-4 py-3 bg-yellow-400 text-black font-semibold rounded-xl hover:bg-yellow-300 transition-colors disabled:opacity-50"
-              >
-                {duplicating ? 'Duplicating...' : 'Duplicate'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      <Sheet open={showDuplicateModal} onClose={() => setShowDuplicateModal(false)} title="Duplicate program">
+        <Field label="Name of the copy" hint={`Every workout and exercise in ${program.name} comes with it.`}>
+          <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} className={INPUT} autoFocus />
+        </Field>
+        {error && <p role="alert" className="text-[15px] text-red-300 mt-3 px-1">{error}</p>}
+        <button type="button" onClick={handleDuplicate} disabled={duplicating} className={`${BUTTON} mt-5`}>{duplicating ? 'Copying' : 'Duplicate'}</button>
+      </Sheet>
+    </div>
   )
 }

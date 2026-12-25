@@ -8,6 +8,7 @@ import { Building2, Upload, Save, X, Loader2, Lock } from 'lucide-react'
 import AppLoading from '@/components/AppLoading'
 import { useMe } from '@/hooks/useMe'
 import Image from 'next/image'
+import AdminHeader from '@/components/AdminHeader'
 
 export default function OrganisationPage() {
   const router = useRouter()
@@ -190,24 +191,13 @@ export default function OrganisationPage() {
   return (
     <AdminShell>
         <div className="max-w-2xl">
-          <div className="flex items-center gap-3 mb-8">
-            <Building2 className="w-8 h-8 text-yellow-400" />
-            <div>
-              <h1 className="text-2xl font-bold text-white">Organisation</h1>
-              <p className="text-zinc-400">
-                {isCompanyTrainer 
-                  ? 'Your company branding (managed by company admin)'
-                  : 'Manage your branding and organisation details'
-                }
-              </p>
-            </div>
-          </div>
+          <AdminHeader title="Organisation" subtitle={isCompanyTrainer ? 'Looked after by your company admin' : 'Your logo, name and colour'} />
 
           {/* Read-only notice for company trainers */}
           {isCompanyTrainer && (
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 mb-6 flex items-center gap-3">
-              <Lock className="w-5 h-5 text-blue-400" />
-              <p className="text-blue-400 text-sm">
+            <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-xl p-4 mb-6 flex items-center gap-3">
+              <Lock className="w-5 h-5 text-yellow-400" />
+              <p className="text-yellow-400 text-sm">
                 These settings are managed by your company admin. Contact them to make changes.
               </p>
             </div>
@@ -294,7 +284,7 @@ export default function OrganisationPage() {
                     value={formData.slug}
                     onChange={(e) => setFormData({ ...formData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })}
                     disabled={!canEdit}
-                    className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-1 min-w-0 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>

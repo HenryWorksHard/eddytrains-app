@@ -166,7 +166,7 @@ export default function BMRCalculator({ onApply }: Props) {
             >
               {activityLevels.map((level) => (
                 <option key={level.value} value={level.value}>
-                  {level.label} — {level.desc}
+                  {level.label}, {level.desc}
                 </option>
               ))}
             </select>
@@ -182,7 +182,7 @@ export default function BMRCalculator({ onApply }: Props) {
             >
               {goals.map((g) => (
                 <option key={g.value} value={g.value}>
-                  {g.label} — {g.desc}
+                  {g.label}, {g.desc}
                 </option>
               ))}
             </select>
@@ -225,7 +225,7 @@ export default function BMRCalculator({ onApply }: Props) {
               <div className="h-px bg-zinc-700 my-2" />
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <div className="text-blue-400 font-bold">{result.protein}g</div>
+                  <div className="text-yellow-400 font-bold">{result.protein}g</div>
                   <div className="text-xs text-zinc-500">Protein</div>
                 </div>
                 <div>

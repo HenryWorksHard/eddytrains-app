@@ -53,7 +53,7 @@ export default function ProfileTab({ clientId }: ProfileTabProps) {
       {/* Profile Picture */}
       <div className="card p-6">
         <div className="flex items-center gap-3 mb-4">
-          <User className="w-5 h-5 text-blue-400" />
+          <User className="w-5 h-5 text-yellow-400" />
           <h3 className="text-lg font-semibold text-white">Profile Picture</h3>
         </div>
         

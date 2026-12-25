@@ -27,28 +27,12 @@ interface ExerciseSelectorProps {
   programType?: string // 'strength' | 'cardio' | 'hyrox' | 'hybrid'
 }
 
-// Keyed by muscle-group id, not by `category`. The badge used to read
+// The badge names the muscle group, not `category`. It used to read
 // `exercise.category` against these keys, but the library's category column
 // holds the exercise TYPE ("strength" for 1,296 of 1,463 rows), so almost
 // every badge fell through to the grey default and said "strength". The body
 // part is the useful thing to see while scanning a list, and it comes from
 // primaryMuscles.
-const groupColors: Record<string, string> = {
-  chest: 'bg-red-500/20 text-red-400 border-red-500/30',
-  back: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  shoulders: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
-  biceps: 'bg-pink-500/20 text-pink-400 border-pink-500/30',
-  triceps: 'bg-orange-500/20 text-orange-400 border-orange-500/30',
-  forearms: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
-  quads: 'bg-green-500/20 text-green-400 border-green-500/30',
-  hamstrings: 'bg-lime-500/20 text-lime-400 border-lime-500/30',
-  calves: 'bg-teal-500/20 text-teal-400 border-teal-500/30',
-  glutes: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
-  core: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  neck: 'bg-sky-500/20 text-sky-400 border-sky-500/30',
-  fullbody: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
-  cardio: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-}
 
 // The library is the same for everybody and only changes through a migration,
 // so it is fetched once per page load rather than once per modal. Building a
@@ -364,7 +348,7 @@ export default function ExerciseSelector({ onSelect, onSelectSuperset, onClose, 
                         {(() => {
                           const g = groupOf(exercise)
                           return (
-                            <span className={`text-xs px-2 py-0.5 rounded-full border ${g ? groupColors[g.id] : 'bg-zinc-700 text-zinc-400'}`}>
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">
                               {g ? g.label : exercise.category}
                             </span>
                           )

@@ -6,7 +6,7 @@ import useSWR, { useSWRConfig } from 'swr'
 import { Check, Eye, Send } from 'lucide-react'
 import AdminHeader from '@/components/AdminHeader'
 import AppLoading from '@/components/AppLoading'
-import { BUTTON, BUTTON_QUIET, Field, INPUT, PILL_QUIET, Section, Sheet } from '@/components/admin/ui'
+import { BUTTON, BUTTON_QUIET, Field, INPUT, PILL_QUIET, SELECT, Section, Sheet } from '@/components/admin/ui'
 import { GROUPS, GUIDE_GROUPS, TOPIC_INFO, audienceFor, findGroup, type Contact, type ContactTopic } from '@/app/lib/contacts-shared'
 import { call, people } from '../api'
 import { sendAll, type Progress } from '../send'
@@ -141,7 +141,7 @@ function Composer() {
 
       <div className="space-y-4">
         <Field label="Who gets it">
-          <select value={d.audience} onChange={(e) => set({ audience: e.target.value })} className={INPUT}>
+          <select value={d.audience} onChange={(e) => set({ audience: e.target.value })} className={SELECT}>
             {SENDABLE.map((g) => (
               <option key={g.value} value={g.value}>{g.label}</option>
             ))}

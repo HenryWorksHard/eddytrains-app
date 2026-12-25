@@ -440,7 +440,7 @@ export default function CoachSessionPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'completed': return 'bg-green-500/20 border-green-500/50 text-green-400'
+      case 'completed': return 'bg-yellow-400/20 border-yellow-400/50 text-yellow-400'
       case 'skipped': return 'bg-red-500/20 border-red-500/50 text-red-400'
       case 'upcoming': return 'bg-yellow-500/20 border-yellow-500/50 text-yellow-400'
       default: return 'bg-zinc-800/50 border-zinc-700 text-zinc-500'
@@ -588,8 +588,8 @@ export default function CoachSessionPage() {
     return (
       <div className="max-w-2xl mx-auto">
         <div className="card p-12 text-center">
-          <div className="w-20 h-20 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-6">
-            <Trophy className="w-10 h-10 text-green-400" />
+          <div className="w-20 h-20 rounded-full bg-yellow-400/20 flex items-center justify-center mx-auto mb-6">
+            <Trophy className="w-10 h-10 text-yellow-400" />
           </div>
           <h1 className="text-2xl font-bold text-white mb-2">Session Complete!</h1>
           <p className="text-zinc-400 mb-6">
@@ -633,7 +633,7 @@ export default function CoachSessionPage() {
           <button
             onClick={completeSession}
             disabled={saving}
-            className="flex items-center gap-2 px-4 py-2 bg-green-500 hover:bg-green-600 text-white font-medium rounded-xl transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-medium rounded-xl transition-colors disabled:opacity-50"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
             Complete
@@ -690,7 +690,7 @@ export default function CoachSessionPage() {
                       isSkipped
                         ? 'bg-zinc-800 text-zinc-500'
                         : isComplete
-                        ? 'bg-green-500/20 text-green-400'
+                        ? 'bg-yellow-400/20 text-yellow-400'
                         : 'bg-yellow-400/10 text-yellow-400'
                     }`}>
                       {isSkipped ? <Ban className="w-4 h-4" /> : isComplete ? <Check className="w-4 h-4" /> : index + 1}
@@ -854,7 +854,7 @@ export default function CoachSessionPage() {
           <button
             onClick={completeSession}
             disabled={saving || completedExercises.size === 0}
-            className="w-full py-4 bg-green-500 hover:bg-green-600 disabled:bg-zinc-800 disabled:text-zinc-500 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 touch-feedback tap-target"
+            className="w-full py-4 bg-yellow-400 hover:bg-yellow-300 disabled:bg-zinc-800 disabled:text-zinc-500 text-black font-bold rounded-xl transition-colors flex items-center justify-center gap-2 touch-feedback tap-target"
           >
             {saving ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -1022,7 +1022,7 @@ export default function CoachSessionPage() {
                     
                     <div className="flex items-center justify-center gap-4 mt-3 pt-3 border-t border-zinc-800">
                       <div className="flex items-center gap-1">
-                        <div className="w-2 h-2 rounded-full bg-green-500" />
+                        <div className="w-2 h-2 rounded-full bg-yellow-400" />
                         <span className="text-zinc-400 text-xs">Complete</span>
                       </div>
                       <div className="flex items-center gap-1">

@@ -276,7 +276,7 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
       <div className="card p-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-green-400" />
+            <TrendingUp className="w-5 h-5 text-yellow-400" />
             Tonnage
           </h3>
           <div className="flex rounded-lg overflow-hidden border border-zinc-700">
@@ -297,12 +297,12 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
           </div>
         </div>
         
-        <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-6 text-center">
+        <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-xl p-6 text-center">
           {loadingTonnage ? (
-            <Loader2 className="w-8 h-8 animate-spin text-green-400 mx-auto" />
+            <Loader2 className="w-8 h-8 animate-spin text-yellow-400 mx-auto" />
           ) : (
             <>
-              <p className="text-4xl font-bold text-green-400">{formatTonnage(tonnage)} kg</p>
+              <p className="text-4xl font-bold text-yellow-400">{formatTonnage(tonnage)} kg</p>
               <p className="text-sm text-zinc-400 mt-1">{getPeriodLabel(tonnagePeriod)}</p>
             </>
           )}
@@ -311,12 +311,12 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
 
       {/* Exercise Progression */}
       <div className="card p-6">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
             <TrendingUp className="w-5 h-5 text-yellow-400" />
             <h3 className="text-lg font-semibold text-white">Exercise Progression</h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Exercise Selector */}
             <div className="relative">
               <button
@@ -327,7 +327,7 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
                 <ChevronDown className={`w-4 h-4 transition-transform ${exerciseDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {exerciseDropdownOpen && (
-                <div className="absolute right-0 mt-1 w-64 max-h-64 overflow-y-auto bg-zinc-800 border border-zinc-700 rounded-lg shadow-xl z-50">
+                <div className="absolute left-0 sm:left-auto sm:right-0 mt-1 w-64 max-h-64 overflow-y-auto bg-zinc-800 border border-zinc-700 rounded-lg shadow-xl z-50">
                   {exercises.map((exercise) => (
                     <button
                       key={exercise.id}
@@ -500,7 +500,7 @@ export default function ProgressTab({ clientId, clientName = 'Client' }: Progres
       {/* Progress Pictures */}
       <div className="card p-6">
         <div className="flex items-center gap-3 mb-4">
-          <Camera className="w-5 h-5 text-purple-400" />
+          <Camera className="w-5 h-5 text-yellow-400" />
           <h3 className="text-lg font-semibold text-white">Progress Pictures</h3>
         </div>
         <UserProgressGallery userId={clientId} />

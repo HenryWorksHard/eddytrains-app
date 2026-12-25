@@ -10,6 +10,7 @@ import {
   X, Settings2, ChevronUp, Dumbbell
 } from 'lucide-react'
 import AppLoading from '@/components/AppLoading'
+import AdminHeader from '@/components/AdminHeader'
 
 interface Client {
   id: string
@@ -73,15 +74,6 @@ interface ExerciseCustomization {
   intensity_type: string
   intensity_value: string
   rest_bracket: string
-}
-
-const categoryColors: Record<string, string> = {
-  strength: 'bg-blue-500',
-  cardio: 'bg-green-500',
-  hyrox: 'bg-yellow-500',
-  hybrid: 'bg-purple-500',
-  nutrition: 'bg-pink-500',
-  recovery: 'bg-cyan-500',
 }
 
 function SchedulesPageContent() {
@@ -533,11 +525,7 @@ function SchedulesPageContent() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-white">Program Scheduler</h1>
-        <p className="text-zinc-400 mt-1">Schedule and manage client training programs</p>
-      </div>
+      <AdminHeader title="Schedules" subtitle="When each client's program runs" />
 
       {/* Client Selector */}
       <div className="card p-6">
@@ -688,11 +676,9 @@ function SchedulesPageContent() {
                       <div className="flex items-center gap-4 mt-1 text-sm text-zinc-500">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
-                          {formatDate(cp.start_date)} → {cp.end_date ? formatDate(cp.end_date) : '...'}
+                          {formatDate(cp.start_date)} to {cp.end_date ? formatDate(cp.end_date) : '...'}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full text-xs capitalize ${
-                          categoryColors[cp.program?.category || 'strength']
-                        } bg-opacity-20 text-white`}>
+                        <span className="px-2 py-0.5 rounded-full text-xs capitalize bg-white/10 text-zinc-300">
                           {cp.program?.category}
                         </span>
                       </div>
@@ -813,8 +799,8 @@ function SchedulesPageContent() {
                               : 'border-zinc-700 hover:border-zinc-600 bg-zinc-800/50'
                           }`}
                         >
-                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${categoryColors[program.category]} bg-opacity-20`}>
-                            <Dumbbell className="w-5 h-5 text-white" />
+                          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-white/10">
+                            <Dumbbell className="w-5 h-5 text-yellow-400" />
                           </div>
                           <div className="flex-1">
                             <p className="font-medium text-white">{program.name}</p>

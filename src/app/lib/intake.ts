@@ -58,3 +58,9 @@ export function answerList(payload: IntakeAnswerPayload | null | undefined): Int
   if (!payload || !Array.isArray(payload.fields)) return []
   return payload.fields.filter((f) => f && typeof f.label === 'string')
 }
+
+/** ["lower-back", "hip"] as "Lower back, hip". */
+export function areaList(areas: string[]): string {
+  const text = areas.join(', ').replace(/-/g, ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

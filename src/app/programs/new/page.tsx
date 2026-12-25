@@ -2,15 +2,17 @@
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft, Save, Loader2, ChevronDown } from 'lucide-react'
+import { ChevronDown, Dumbbell, HeartPulse, Loader2, Save, Timer, Zap } from 'lucide-react'
+import AdminShell from '@/components/AdminShell'
+import AdminHeader from '@/components/AdminHeader'
+import { IconBubble, List, PILL, Row } from '@/components/admin/ui'
 import WorkoutBuilder, { Workout } from '@/components/WorkoutBuilder'
 
 const categories = [
-  { value: 'strength', label: 'Strength Training', icon: 'S', description: 'Build muscle and increase strength' },
-  { value: 'cardio', label: 'Cardio', icon: 'C', description: 'Improve cardiovascular fitness' },
-  { value: 'hyrox', label: 'Hyrox', icon: 'H', description: 'Train for Hyrox competitions' },
-  { value: 'hybrid', label: 'Hybrid', icon: 'HY', description: 'Combine strength and cardio' },
+  { value: 'strength', label: 'Strength Training', icon: Dumbbell, description: 'Build muscle and increase strength' },
+  { value: 'cardio', label: 'Cardio', icon: HeartPulse, description: 'Improve cardiovascular fitness' },
+  { value: 'hyrox', label: 'Hyrox', icon: Timer, description: 'Train for Hyrox competitions' },
+  { value: 'hybrid', label: 'Hybrid', icon: Zap, description: 'Combine strength and cardio' },
 ]
 
 const difficulties = [
@@ -119,39 +121,20 @@ function CreateProgramForm() {
   // Step 1: Category Selection
   if (!category) {
     return (
-      <div className="portal-page max-w-4xl mx-auto space-y-8 px-4 py-8 lg:py-12">
-        {/* Header */}
-        <div className="flex items-center gap-4">
-          <Link
-            href="/programs"
-            className="p-2 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-white">Create Program</h1>
-            <p className="text-zinc-400 mt-1">First, select the program type</p>
-          </div>
-        </div>
-
-        {/* Category Cards */}
-        <div className="grid md:grid-cols-2 gap-4">
+      <AdminShell>
+        <AdminHeader title="New program" subtitle="Pick the kind of training" />
+        <List>
           {categories.map(cat => (
-            <button
+            <Row
               key={cat.value}
-              type="button"
               onClick={() => setCategory(cat.value)}
-              className="p-6 bg-zinc-900 border border-zinc-800 hover:border-yellow-400/50 rounded-2xl text-left transition-all hover:bg-zinc-800/50 group"
-            >
-              <div className="text-4xl mb-3">{cat.icon}</div>
-              <h3 className="text-xl font-semibold text-white group-hover:text-yellow-400 transition-colors">
-                {cat.label}
-              </h3>
-              <p className="text-zinc-500 text-sm mt-1">{cat.description}</p>
-            </button>
+              leading={<IconBubble><cat.icon className="w-[22px] h-[22px]" /></IconBubble>}
+              title={cat.label}
+              subtitle={cat.description}
+            />
           ))}
-        </div>
-      </div>
+        </List>
+      </AdminShell>
     )
   }
 
@@ -159,39 +142,23 @@ function CreateProgramForm() {
   const selectedCategory = categories.find(c => c.value === category)
 
   return (
-    <form onSubmit={handleSubmit} className="portal-page max-w-5xl mx-auto space-y-8 px-4 py-8 lg:py-12">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <button
-            type="button"
-            onClick={() => setCategory(null)}
-            className="p-2 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
+    <AdminShell>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <AdminHeader
+        title="New program"
+        subtitle={
+          <>
+            {selectedCategory?.label}{' '}
+            <button type="button" onClick={() => setCategory(null)} className="text-yellow-400 font-medium">Change</button>
+          </>
+        }
+        action={
+          <button type="submit" disabled={saving} className={PILL}>
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {saving ? 'Saving' : 'Save'}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">{selectedCategory?.icon}</span>
-              <h1 className="text-3xl font-bold text-white">New {selectedCategory?.label} Program</h1>
-            </div>
-            <p className="text-zinc-400 mt-1">Configure your program details and workouts</p>
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 disabled:bg-yellow-400/50 text-black px-6 py-2.5 rounded-xl font-medium transition-colors"
-        >
-          {saving ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          ) : (
-            <Save className="w-5 h-5" />
-          )}
-          {saving ? 'Saving...' : 'Save Program'}
-        </button>
-      </div>
+        }
+      />
 
       {/* Error Message */}
       {error && (
@@ -352,6 +319,6 @@ function CreateProgramForm() {
         <WorkoutBuilder workouts={workouts} onChange={setWorkouts} programType={category || undefined} />
       </div>
     </form>
+    </AdminShell>
   )
 }
-// trigger deploy Tue Feb  3 15:21:00 ACDT 2026

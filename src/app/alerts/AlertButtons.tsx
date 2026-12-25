@@ -58,7 +58,7 @@ export function MarkReadButton({ notificationId }: { notificationId: string }) {
     <button
       onClick={handleMarkRead}
       disabled={loading}
-      className="p-2 text-zinc-400 hover:text-green-400 hover:bg-green-500/10 rounded-lg transition-colors disabled:opacity-50"
+      className="p-2 text-zinc-400 hover:text-yellow-400 hover:bg-yellow-400/10 rounded-lg transition-colors disabled:opacity-50"
       title="Mark as read"
     >
       <Check className="w-4 h-4" />

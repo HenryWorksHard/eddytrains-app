@@ -105,7 +105,7 @@ export default function OnboardingBanner({
               {isWelcome ? 'Welcome to CMPD' : 'Getting Started'}
             </h2>
             <div className="flex items-center gap-4">
-              <span className="text-sm text-blue-400 font-medium">
+              <span className="text-sm text-yellow-400 font-medium">
                 {trialDaysRemaining} days left
               </span>
               <span className="text-sm text-zinc-400">
@@ -115,7 +115,7 @@ export default function OnboardingBanner({
           </div>
           <p className="text-zinc-300 mb-4">
             {isWelcome 
-              ? <>Your account is ready. You have <span className="text-yellow-400 font-semibold">full access</span> to all features for 14 days — explore everything, then pick a plan that fits.</>
+              ? <>Your account is ready. You have <span className="text-yellow-400 font-semibold">full access</span> to all features for 14 days. Explore everything, then pick a plan that fits.</>
               : <>Complete these steps to get the most out of your trial. Full access to all features.</>
             }
           </p>
@@ -129,11 +129,11 @@ export default function OnboardingBanner({
                   key={item.label}
                   href={item.href} 
                   className={`flex items-center gap-3 transition-all duration-300 group ${
-                    item.complete ? 'text-green-400' : 'text-zinc-300 hover:text-white'
+                    item.complete ? 'text-yellow-400' : 'text-zinc-300 hover:text-white'
                   } ${!visibleItems[index] ? 'opacity-0 scale-75 h-0 overflow-hidden' : 'opacity-100 scale-100'}`}
                 >
                   {item.complete ? (
-                    <CheckCircle className="w-5 h-5 text-green-400" />
+                    <CheckCircle className="w-5 h-5 text-yellow-400" />
                   ) : (
                     <span className="w-5 h-5 rounded-full border-2 border-zinc-600 group-hover:border-yellow-500 flex items-center justify-center text-xs"></span>
                   )}

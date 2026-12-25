@@ -185,11 +185,15 @@ export function Tag({ children, tone = 'plain' }: { children: ReactNode; tone?: 
 /** Small pill buttons, for the top of a page and inside sheets. */
 export const PILL = 'h-10 px-4 rounded-full bg-yellow-400 text-black text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-transform disabled:opacity-50'
 export const PILL_QUIET = 'h-10 px-4 rounded-full bg-white/10 text-white text-[14px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-transform disabled:opacity-50'
+export const PILL_DANGER = 'h-10 px-4 rounded-full bg-red-500/15 text-red-300 text-[14px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95 transition-transform disabled:opacity-50'
 /** The big buttons at the end of a sheet or a form. */
 export const BUTTON = 'w-full h-14 rounded-full bg-yellow-400 text-black font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50'
 export const BUTTON_QUIET = 'w-full h-14 rounded-full bg-white/10 text-white font-semibold text-[17px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-50'
 
 export const INPUT = 'w-full rounded-2xl bg-white/[0.08] px-4 py-3.5 text-[16px] text-white placeholder-zinc-500 outline-none focus:ring-1 focus:ring-yellow-400/60'
+
+/** A select in the same shape, with the arrow inset instead of against the edge. */
+export const SELECT = `${INPUT} appearance-none pr-11 bg-no-repeat bg-[length:18px] bg-[position:right_1rem_center] bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23a1a1aa'%20stroke-width='2.2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E")]`
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
