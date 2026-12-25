@@ -6,15 +6,15 @@ _Last reviewed: 2026-12-25 (audit)_
 
 - `migrations/`: applied to production.
 - `migrations/pending/`: **not** applied. Two are left:
-  - `20260919_rls_flatten_workout_tables.sql`: makes saving a set faster. Checks
-    itself and changes nothing if any person's visible rows would differ.
+  - `20261226_close_open_tables.sql`: closes tables any signed-in account could
+    read or change. Checks itself and rolls back if anyone's view is wrong.
   - `20261027_drop_pascal.sql`: removes the last of an old feature the app no
     longer reads. Permanent, no rush.
 
 When one is applied, move it up a folder and say so in its first lines.
 
-Checked 25 Dec 2026: signed out, all 50 tables return nothing, and every
-storage bucket is private.
+Checked 26 Dec 2026: signed out, all 50 tables return nothing, and every
+storage bucket is private. Signed in is what the pending file above fixes.
 
 ## TL;DR
 

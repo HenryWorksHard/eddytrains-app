@@ -1,8 +1,6 @@
 -- ============================================================================
--- PENDING — NOT APPLIED. Blocked by the auto-mode safety check on 2026-09-19
--- as a shared-resource change; needs Louis's go-ahead to apply.
--- Apply with the Supabase MCP apply_migration (it is self-verifying and
--- all-or-nothing), then move this file up one directory.
+-- APPLIED. Run by hand in the SQL editor, so it is not in the migrations log.
+-- Confirmed live on 26 Dec 2026: its functions and policies are all there.
 -- ============================================================================
 --
 -- Perf: flatten RLS on the three hot workout tables.
