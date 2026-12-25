@@ -160,6 +160,9 @@ function UpdatePasswordForm() {
 
       if (updateError) throw updateError
 
+      // A new password ends this account's sessions on every other device.
+      await supabase.auth.signOut({ scope: 'others' }).catch(() => {})
+
       // Mark password as changed in profile
       const user = await getVerifiedUser(supabase)
       if (user) {

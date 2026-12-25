@@ -7,6 +7,8 @@ import { HelpCircle, Instagram, LogOut, Shield, type LucideIcon } from 'lucide-r
 import { createClient } from '../../lib/supabase/client'
 import { signOutAndClear } from '../../lib/auth-helpers'
 import { acquireLoader, releaseLoader } from '@/components/loaderOverlay'
+import { useAccounts } from '../../lib/accounts'
+import AccountSwitcher from './AccountSwitcher'
 
 export type MenuTile = { href: string; label: string; icon: LucideIcon }
 export type MenuLink = MenuTile & { external?: boolean }
@@ -23,8 +25,8 @@ export const MENU_CHIP =
 
 /**
  * The menu: a sheet that slides up from the bottom (Dec 2026 redesign), with
- * the main places as big tiles in thumb reach, the rest as small links, then
- * sign out. Clients (SlideOutMenu) and coaches and admins (AdminShell) open
+ * who's signed in (and their other accounts) first, the main places as big
+ * tiles in thumb reach, the rest as small links, then sign out. Clients (SlideOutMenu) and coaches and admins (AdminShell) open
  * the same sheet with different tiles.
  */
 export default function MenuSheet({
@@ -47,17 +49,15 @@ export default function MenuSheet({
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
-  const handleSignOut = async () => {
-    // signOutAndClear also POSTs to /api/auth/sign-out-cleanup which
-    // deletes the impersonation + profile-cache cookies that
-    // supabase.auth.signOut() doesn't touch (audit fix, 2026-08-23). A super
-    // admin who signs out while viewing as a trainer must not hand that on
-    // to the next person on this browser.
-    await signOutAndClear(supabase)
-    // A full page load, not router.push: the in-memory SWR cache would
-    // otherwise survive, and the next person to sign in on this phone would
-    // briefly see this account's Home, meals and workout.
-    window.location.replace('/login')
+  const accounts = useAccounts()
+  const several = (accounts?.others.length ?? 0) > 0
+
+  // Also drops viewing-as and other leftovers, and opens the next account on
+  // this device if there is one (see signOutAndClear).
+  const [signingOut, setSigningOut] = useState(false)
+  const handleSignOut = async (all: boolean) => {
+    setSigningOut(true)
+    await signOutAndClear(supabase, { all })
   }
 
   // Close when the route changes
@@ -123,7 +123,7 @@ export default function MenuSheet({
         aria-modal="true"
         aria-label="Menu"
         aria-hidden={!isOpen}
-        className={`fixed left-0 right-0 bottom-0 z-[71] rounded-t-[34px] bg-[rgba(24,24,24,0.72)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] px-[18px] pt-3 transition-transform duration-300 ease-out ${
+        className={`fixed left-0 right-0 bottom-0 z-[71] max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[34px] bg-[rgba(24,24,24,0.72)] backdrop-blur-2xl ring-1 ring-inset ring-white/[0.08] px-[18px] pt-3 transition-transform duration-300 ease-out ${
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
         style={{ paddingBottom: 'max(calc(env(safe-area-inset-bottom) + 0.5rem), 1.5rem)' }}
@@ -134,6 +134,8 @@ export default function MenuSheet({
           aria-label="Close menu"
           className="block mx-auto mb-[18px] w-10 h-[5px] rounded-full bg-white/25"
         />
+
+        <AccountSwitcher accounts={accounts} />
 
         <div className="grid grid-cols-2 gap-2.5">
           {tiles.map(({ href, label, icon: Icon }) => {
@@ -178,15 +180,26 @@ export default function MenuSheet({
           )}
         </div>
 
-        <div className="flex justify-center mt-5">
+        <div className="flex justify-center gap-2 mt-5">
           <button
             type="button"
-            onClick={handleSignOut}
-            className="h-11 px-4 inline-flex items-center gap-2.5 text-zinc-400 font-medium active:text-white"
+            onClick={() => handleSignOut(false)}
+            disabled={signingOut}
+            className="h-11 px-4 inline-flex items-center gap-2.5 text-zinc-400 font-medium active:text-white disabled:opacity-50"
           >
             <LogOut className="w-5 h-5" />
             Sign out
           </button>
+          {several && (
+            <button
+              type="button"
+              onClick={() => handleSignOut(true)}
+              disabled={signingOut}
+              className="h-11 px-4 inline-flex items-center text-zinc-400 font-medium active:text-white disabled:opacity-50"
+            >
+              Sign out of all
+            </button>
+          )}
         </div>
       </div>
     </>,

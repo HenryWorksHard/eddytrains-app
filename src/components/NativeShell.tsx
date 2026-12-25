@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation';
 import { mutate } from 'swr';
 import { isNative, primeNativeChrome } from '@/lib/native';
 import { rehydrateReminders } from '@/lib/native/reminders';
+import { ACCOUNT_CHANGED_KEY } from '@/app/lib/accounts';
 
 export default function NativeShell() {
   const [offline, setOffline] = useState(false);
@@ -30,6 +31,18 @@ export default function NativeShell() {
     (window as Window & { __cmpdMounted?: boolean }).__cmpdMounted = true;
     void primeNativeChrome();
     void rehydrateReminders();
+  }, []);
+
+  // Switched account in another tab: this one is signed in as that account
+  // now too, so it moves over rather than saving the old account's screen as
+  // the new one. (The tab that switched doesn't hear its own event.)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== ACCOUNT_CHANGED_KEY || !e.newValue) return;
+      window.location.replace(e.newValue.startsWith('/platform|') ? '/platform' : '/dashboard');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   // Connectivity. The native Network plugin is more truthful than
