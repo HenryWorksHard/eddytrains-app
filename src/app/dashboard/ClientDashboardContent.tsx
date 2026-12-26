@@ -7,6 +7,8 @@ import type { GoalSummary, MealDay } from './homeData'
 import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
 import WorkoutCalendar from '../components/WorkoutCalendar'
+import ProgramEnded from '../components/ProgramEnded'
+import type { EndedProgram } from '../lib/entitlements'
 
 interface Workout {
   workoutId: string
@@ -30,6 +32,8 @@ interface DashboardClientProps {
   firstName: string
   workoutsByDay: Record<number, Workout[]>
   programCount: number
+  /** A bought program that has run out, when nothing else is live. */
+  ended?: EndedProgram | null
   completedWorkouts: string[] // Array of "workoutId:clientProgramId" strings
   scheduleByDay: Record<number, WorkoutSchedule[]>
   scheduleByWeekAndDay?: Record<number, Record<number, WorkoutSchedule[]>>
@@ -127,7 +131,7 @@ function Ring({ percent, size = 48, stroke = 5, icon }: { percent: number; size?
   )
 }
 
-export default function DashboardClient({ firstName, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null, goalsData, mealDay }: DashboardClientProps) {
+export default function DashboardClient({ firstName, ended, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null, goalsData, mealDay }: DashboardClientProps) {
   const completedSet = new Set(completedWorkouts)
   // False for the server render and the hydration pass (dates and the
   // greeting depend on the phone's clock), true on every client render after
@@ -275,6 +279,8 @@ export default function DashboardClient({ firstName, workoutsByDay, completedWor
               </span>
               <LinkPendingLoader />
             </Link>
+          ) : ended ? (
+            <ProgramEnded ended={ended} />
           ) : (
             <div className="flex items-center gap-4 rounded-[28px] bg-white/[0.075] p-5">
               <span className="w-12 h-12 shrink-0 rounded-full bg-white/10 text-zinc-400 flex items-center justify-center">

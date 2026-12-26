@@ -131,6 +131,7 @@ export default function ClientDashboard() {
           firstName={data.firstName}
           workoutsByDay={data.workoutsByDay}
           programCount={data.programCount}
+          ended={data.ended}
           completedWorkouts={data.completedWorkouts}
           scheduleByDay={data.scheduleByDay}
           scheduleByWeekAndDay={data.scheduleByWeekAndDay}
