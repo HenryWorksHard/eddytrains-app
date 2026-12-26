@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '../../lib/supabase/client'
 import BottomNav from '../../components/BottomNav'
 import CmpdLoader from '@/components/CmpdLoader'
-import { entitlementOrFilter } from '@/app/lib/entitlements'
+import { entitlementOrFilter, notStarted } from '@/app/lib/entitlements'
 import { formatDateToString, parseLocalDate } from '@/app/lib/dateUtils'
 
 export default function TodayWorkoutPage() {
@@ -35,6 +35,7 @@ export default function TodayWorkoutPage() {
         .select(`
           id,
           start_date,
+          source,
           programs (
             program_workouts (
               id,
@@ -52,6 +53,8 @@ export default function TodayWorkoutPage() {
 
       if (clientPrograms) {
         for (const cp of clientPrograms) {
+          // Bought and not begun: nothing is due yet, and Home says when.
+          if (notStarted(cp, today)) continue
           const program = (Array.isArray(cp.programs) ? cp.programs[0] : cp.programs) as {
             program_workouts?: {
               id: string

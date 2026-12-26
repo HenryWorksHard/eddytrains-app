@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight, CircleCheck, Play } from 'lucide-react'
 import { createClient } from '../lib/supabase/client'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
+import ProgramStarting from '../components/ProgramStarting'
 
 interface WorkoutSchedule {
   dayOfWeek: number
@@ -33,10 +34,12 @@ interface ScheduleClientProps {
   completedWorkouts: Record<string, boolean>
   upcomingPrograms: UpcomingProgram[]
   programStartDate?: string
+  /** clientProgramId to start date, for bought programs only. */
+  boughtStarts?: Record<string, string>
   maxWeek?: number
 }
 
-export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, completedWorkouts, upcomingPrograms, programStartDate, maxWeek = 1 }: ScheduleClientProps) {
+export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, completedWorkouts, upcomingPrograms, programStartDate, boughtStarts, maxWeek = 1 }: ScheduleClientProps) {
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [today, setToday] = useState(new Date())
@@ -89,8 +92,18 @@ export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, co
     return Math.min(weekNum, maxWeek) // Cap at max week
   }
 
-  // Get workouts for a specific date (considering week number)
+  // Get workouts for a specific date. A bought program has no training days
+  // before it starts; one they did early still shows.
   const getWorkoutsForDate = (date: Date): WorkoutSchedule[] => {
+    const key = formatDateLocal(date)
+    return scheduledOn(date).filter((w) => {
+      const start = boughtStarts?.[w.clientProgramId]
+      return !start || key >= start || completedWorkouts[`${key}:${w.workoutId}`] === true
+    })
+  }
+
+  // What the program's week has on this day of the week.
+  const scheduledOn = (date: Date): WorkoutSchedule[] => {
     const weekNum = getWeekForDate(date)
     const dayOfWeek = date.getDay()
     
@@ -205,7 +218,13 @@ export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, co
   }
 
   const weekDates = getWeekDates()
+  // By the phone's date: the server's is still yesterday in the morning here.
+  const upcoming = upcomingPrograms.filter((p) => p.startDate > formatDateLocal(today))
   const calendarDays = getCalendarDays()
+  // Bought and not begun, with nothing else on this week: say when at the top,
+  // rather than leave seven rest days to explain themselves.
+  const soon = upcoming.find((p) => boughtStarts?.[p.id])
+  const emptyWeek = weekDates.every((d) => getWorkoutsForDate(d).length === 0)
 
   // Calendar cell look for each status. One accent: yellow for done and
   // today, plain white/zinc for everything else.
@@ -245,6 +264,12 @@ export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, co
         <header className="px-1 pt-2">
           <h1 className="text-[26px] lg:text-[32px] font-bold tracking-tight text-white leading-tight">Schedule</h1>
         </header>
+
+        {soon && emptyWeek && (
+          <div className="mt-5">
+            <ProgramStarting starting={{ name: soon.programName, start_date: soon.startDate, first: null }} today={formatDateLocal(today)} small />
+          </div>
+        )}
 
         {/* Weekly schedule */}
         <section className="mt-7">
@@ -422,11 +447,11 @@ export default function ScheduleClient({ scheduleByDay, scheduleByWeekAndDay, co
         </section>
 
         {/* Upcoming programs */}
-        {upcomingPrograms.length > 0 && (
+        {upcoming.length > 0 && (
           <section className="mt-9">
             <h2 className="text-[17px] font-semibold text-white px-1 mb-3">Upcoming programs</h2>
             <div className="space-y-2.5">
-              {upcomingPrograms.map((program) => (
+              {upcoming.map((program) => (
                 <div 
                   key={program.id}
                   className="rounded-3xl bg-white/[0.075] p-4"

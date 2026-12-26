@@ -45,7 +45,7 @@ export default function LogPage() {
   // LogClient reads useSearchParams, which needs a Suspense boundary.
   return (
     <Suspense fallback={null}>
-      <LogClient scheduleByDay={data.scheduleByDay} fadeIn={fadeIn} />
+      <LogClient scheduleByDay={data.scheduleByDay} starting={data.starting} fadeIn={fadeIn} />
     </Suspense>
   )
 }

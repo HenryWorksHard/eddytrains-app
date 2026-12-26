@@ -36,7 +36,7 @@ interface WorkoutCalendarProps {
    *  present, the calendar computes each program's own current week
    *  instead of one global week — matches the dashboard's Today card for
    *  multi-program clients (re-audit fix 2026-08-26). */
-  programWeekMeta?: Record<string, { startDate: string | null; maxWeek: number }>
+  programWeekMeta?: Record<string, { startDate: string | null; maxWeek: number; bought?: boolean }>
 }
 
 interface WorkoutLogDetail {
@@ -122,7 +122,8 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
     const dateStart = new Date(date)
     dateStart.setHours(0, 0, 0, 0)
     if (dateStart < programStart) return 1
-    const diffDays = Math.floor((dateStart.getTime() - programStart.getTime()) / (1000 * 60 * 60 * 24))
+    // Round, for the same daylight-saving reason as above.
+    const diffDays = Math.round((dateStart.getTime() - programStart.getTime()) / (1000 * 60 * 60 * 24))
     const rawWeek = Math.floor(diffDays / 7) + 1
     return meta.maxWeek > 0 ? Math.min(rawWeek, meta.maxWeek) : rawWeek
   }
@@ -148,6 +149,10 @@ export default function WorkoutCalendar({ scheduleByDay, scheduleByWeekAndDay, c
         const entries = scheduleByWeekAndDay[weekNum]?.[dayOfWeek] || []
         for (const entry of entries) {
           const entryWeek = entry.weekNumber ?? weekNum
+          // A bought program has no training days before it starts. One they
+          // did early still shows.
+          const meta = programWeekMeta[entry.clientProgramId]
+          if (meta?.bought && meta.startDate && formatDateLocal(date) < meta.startDate && !isWorkoutCompleted(date, entry, false)) continue
           if (entryWeek === weekForProgramOnDate(entry.clientProgramId, date)) {
             out.push(entry)
           }

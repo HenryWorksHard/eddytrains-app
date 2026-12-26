@@ -2,7 +2,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '../../lib/supabase/server'
 import { formatDateToString, parseLocalDate } from '../../lib/dateUtils'
 import { NextRequest, NextResponse } from 'next/server'
-import { entitlementOrFilter } from '@/app/lib/entitlements'
+import { entitlementOrFilter, notStarted } from '@/app/lib/entitlements'
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient()
@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       id,
       program_id,
       start_date,
+      source,
       duration_weeks,
       programs (
         id,
@@ -120,6 +121,8 @@ export async function GET(request: NextRequest) {
   // current-week workouts (or legacy rows with null week_number). Skip
   // finisher children.
   const scheduleByDay: Record<number, any[]> = {}
+  // The next bought program to begin, so an empty day can say when it does.
+  let starting: { name: string; start_date: string } | null = null
 
   for (let i = 0; i < 7; i++) {
     scheduleByDay[i] = []
@@ -129,6 +132,10 @@ export async function GET(request: NextRequest) {
     for (const cp of clientPrograms) {
       const programData = cp.programs as any
       const program = Array.isArray(programData) ? programData[0] : programData
+      if (notStarted(cp, todayStr)) {
+        if (program && (!starting || cp.start_date < starting.start_date)) starting = { name: program.name, start_date: cp.start_date }
+        continue
+      }
       const cpCurrentWeek = currentWeekForProgram(cp.id, cp.start_date ?? null)
 
       if (program?.program_workouts) {
@@ -174,6 +181,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     scheduleByDay,
+    starting,
     currentWeek,
     maxWeek,
     programStartDate,

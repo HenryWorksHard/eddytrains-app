@@ -2,7 +2,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '../../lib/supabase/server'
 import { formatDateToString, parseLocalDate } from '../../lib/dateUtils'
 import { NextRequest, NextResponse, after } from 'next/server'
-import { entitlementOrFilter, lastEndedProgram } from '@/app/lib/entitlements'
+import { entitlementOrFilter, lastEndedProgram, notStarted, type StartingProgram } from '@/app/lib/entitlements'
 
 // Calendar history window: previous month + current month + next month.
 // 3 months is enough for typical streak walks (~60-90 days back) and
@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
         id,
         program_id,
         start_date,
+        source,
         duration_weeks,
         programs (
           id,
@@ -145,7 +146,12 @@ export async function GET(request: NextRequest) {
   // independently. Audit fix (2026-08-23): previously a single currentWeek
   // (from the earliest program's start) selected across ALL programs, so a
   // brand-new second program would show its Week-N template on day one.
-  const programMeta = new Map<string, { startDate: string | null; maxWeek: number }>()
+  const programMeta = new Map<string, { startDate: string | null; maxWeek: number; bought: boolean }>()
+
+  // Bought programs whose week one is still to come. They stay in the calendar
+  // from their start date, but nothing in them is due today or this week.
+  const waiting = new Set<string>()
+  let starting: StartingProgram | null = null
 
   scheduleByWeekAndDay[1] = {}
   for (let i = 0; i < 7; i++) {
@@ -164,18 +170,36 @@ export async function GET(request: NextRequest) {
           id: string
           name: string
           day_of_week: number | null
+          order_index?: number | null
           parent_workout_id?: string | null
           week_number?: number | null
           workout_exercises?: { id: string }[]
         }[]
       } | null
 
+      if (program && upStartDate && notStarted(up, todayStr)) {
+        waiting.add(up.id)
+        if (!starting || upStartDate < starting.start_date) {
+          // Monday first, as the training week runs.
+          const first = (program.program_workouts || [])
+            .filter((w) => !w.parent_workout_id && w.day_of_week !== null && (w.week_number || 1) === 1)
+            .sort((a, b) => ((a.day_of_week! + 6) % 7) - ((b.day_of_week! + 6) % 7) || (a.order_index ?? 0) - (b.order_index ?? 0))[0]
+          starting = {
+            name: program.name,
+            start_date: upStartDate,
+            first: first
+              ? { workoutId: first.id, workoutName: first.name, clientProgramId: up.id, exerciseCount: first.workout_exercises?.length || 0 }
+              : null,
+          }
+        }
+      }
+
       if (program?.program_workouts) {
         for (const workout of program.program_workouts) {
           if (workout.parent_workout_id) continue
 
           if (workout.day_of_week !== null) {
-            scheduledDays.add(workout.day_of_week)
+            if (!waiting.has(up.id)) scheduledDays.add(workout.day_of_week)
             const weekNum = workout.week_number || 1
             maxWeek = Math.max(maxWeek, weekNum)
 
@@ -184,6 +208,7 @@ export async function GET(request: NextRequest) {
             programMeta.set(up.id, {
               startDate: upStartDate,
               maxWeek: Math.max(prevMeta?.maxWeek ?? 1, weekNum),
+              bought: up.source === 'purchased',
             })
 
             if (!scheduleByWeekAndDay[weekNum]) {
@@ -241,6 +266,7 @@ export async function GET(request: NextRequest) {
   const workoutsByDay: Record<number, WorkoutData[]> = {}
   for (let i = 0; i < 7; i++) workoutsByDay[i] = []
   for (const [clientProgramId] of programMeta) {
+    if (waiting.has(clientProgramId)) continue
     const wk = currentWeekForProgram(clientProgramId)
     const weekSchedule = scheduleByWeekAndDay[wk]
     if (!weekSchedule) continue
@@ -421,6 +447,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ended: programCount === 0 ? await lastEndedProgram(supabase, user.id) : null,
+    starting,
     firstName,
     workoutsByDay,
     scheduleByWeekAndDay,
@@ -439,7 +466,7 @@ export async function GET(request: NextRequest) {
     programWeekMeta: Object.fromEntries(
       Array.from(programMeta.entries()).map(([cpId, m]) => [
         cpId,
-        { startDate: m.startDate, maxWeek: m.maxWeek },
+        { startDate: m.startDate, maxWeek: m.maxWeek, bought: m.bought },
       ])
     ),
     // Streak data — eliminates the separate /api/workouts/streak round-trip.

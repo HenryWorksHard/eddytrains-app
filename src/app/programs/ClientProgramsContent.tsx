@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react'
+import { daysBetween, formatDateToString, longDay } from '../lib/dateUtils'
+import { notStarted } from '../lib/entitlements'
 
 interface ProgramWorkout {
   id: string
@@ -24,6 +26,7 @@ interface ClientProgram {
   duration_weeks: number
   phase_name: string | null
   is_active: boolean
+  source?: string | null
   program: {
     id: string
     name: string
@@ -43,6 +46,7 @@ const dayAbbrev = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
 export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: ProgramsClientProps) {
   const [expandedPrograms, setExpandedPrograms] = useState<Set<string>>(new Set())
+  const today = formatDateToString(new Date())
 
   const toggleProgram = (programId: string) => {
     const newExpanded = new Set(expandedPrograms)
@@ -55,22 +59,19 @@ export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: P
   }
 
   const getProgress = (cp: ClientProgram) => {
-    const start = new Date(cp.start_date)
-    const end = cp.end_date ? new Date(cp.end_date) : null
-    const now = new Date()
-    
-    if (!end) return null
-    
-    const totalDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
-    const daysElapsed = Math.ceil((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
-    const weeksElapsed = Math.ceil(daysElapsed / 7)
+    if (!cp.end_date) return null
+
+    // Whole days on the phone's own calendar, counting today, so a week turns
+    // over at midnight as it does on Home. Counting hours from UTC midnight
+    // left Monday morning in last week until about 10:30am in Adelaide.
+    const totalDays = daysBetween(cp.start_date, cp.end_date) + 1
+    const day = Math.max(1, daysBetween(cp.start_date, today) + 1)
     const totalWeeks = cp.duration_weeks || Math.ceil(totalDays / 7)
-    
+
     return {
-      week: Math.min(weeksElapsed, totalWeeks),
+      week: Math.min(Math.ceil(day / 7), totalWeeks),
       totalWeeks,
-      percentage: Math.min(Math.round((daysElapsed / totalDays) * 100), 100),
-      daysRemaining: Math.max(0, totalDays - daysElapsed)
+      percentage: Math.min(Math.round((day / totalDays) * 100), 100),
     }
   }
 
@@ -78,7 +79,9 @@ export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: P
     <div className="space-y-4">
       {clientPrograms.map((cp) => {
         const prog = cp.program
-        const cpProgress = getProgress(cp)
+        // Bought, and week one is still to come: say when, and count nothing.
+        const waiting = notStarted(cp, today)
+        const cpProgress = waiting ? null : getProgress(cp)
         const cpWorkouts = programWorkoutsMap[cp.program_id] || []
         const isExpanded = expandedPrograms.has(cp.id)
         
@@ -96,7 +99,7 @@ export default function ProgramsClient({ clientPrograms, programWorkoutsMap }: P
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5 text-[13px]">
-                    <span className="font-semibold text-yellow-400">Active</span>
+                    <span className="font-semibold text-yellow-400">{waiting ? `Starts ${longDay(cp.start_date)}` : 'Active'}</span>
                     {cpProgress && (
                       <span className="text-zinc-500 tabular-nums">
                         Week {cpProgress.week}/{cpProgress.totalWeeks}

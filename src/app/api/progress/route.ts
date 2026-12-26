@@ -1,6 +1,7 @@
 import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { createClient } from '../../lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { formatDateToString } from '../../lib/dateUtils'
 import { estimateOneRm } from '../../lib/tonnage'
 import { entitlementOrFilter } from '@/app/lib/entitlements'
 
@@ -108,6 +109,8 @@ export async function GET(request: NextRequest) {
     supabase
       .from('client_programs')
       .select(`
+        start_date,
+        source,
         programs (
           program_workouts (
             day_of_week,
@@ -178,15 +181,18 @@ export async function GET(request: NextRequest) {
   // Month recap: how many workouts done vs how many scheduled days so far.
   const monthCompletionsCount = monthCompletions.length
 
-  const scheduledDows = new Set<number>()
+  // A bought program's days count from the day it starts, not before.
+  const scheduled: { from: string; dows: Set<number> }[] = []
   for (const cp of programsResult.data || []) {
+    const dows = new Set<number>()
+    scheduled.push({ from: (cp.source === 'purchased' && cp.start_date) || '', dows })
     const programData = cp.programs as unknown
     const program = (Array.isArray(programData) ? programData[0] : programData) as {
       program_workouts?: { day_of_week: number | null; parent_workout_id: string | null }[]
     } | null
     program?.program_workouts?.forEach((w) => {
       if (w.parent_workout_id) return
-      if (w.day_of_week !== null) scheduledDows.add(w.day_of_week)
+      if (w.day_of_week !== null) dows.add(w.day_of_week)
     })
   }
 
@@ -195,7 +201,8 @@ export async function GET(request: NextRequest) {
   const cursor = new Date(monthStart)
   const todayLocal = new Date(nowInTz.getFullYear(), nowInTz.getMonth(), nowInTz.getDate())
   while (cursor <= todayLocal) {
-    if (scheduledDows.has(cursor.getDay())) scheduledSoFar++
+    const key = formatDateToString(cursor)
+    if (scheduled.some((p) => key >= p.from && p.dows.has(cursor.getDay()))) scheduledSoFar++
     cursor.setDate(cursor.getDate() + 1)
   }
 

@@ -8,7 +8,8 @@ import LinkPendingLoader from '@/components/LinkPendingLoader'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
 import WorkoutCalendar from '../components/WorkoutCalendar'
 import ProgramEnded from '../components/ProgramEnded'
-import type { EndedProgram } from '../lib/entitlements'
+import ProgramStarting from '../components/ProgramStarting'
+import type { EndedProgram, StartingProgram } from '../lib/entitlements'
 
 interface Workout {
   workoutId: string
@@ -34,6 +35,8 @@ interface DashboardClientProps {
   programCount: number
   /** A bought program that has run out, when nothing else is live. */
   ended?: EndedProgram | null
+  /** A bought program whose week one is still to come. */
+  starting?: StartingProgram | null
   completedWorkouts: string[] // Array of "workoutId:clientProgramId" strings
   scheduleByDay: Record<number, WorkoutSchedule[]>
   scheduleByWeekAndDay?: Record<number, Record<number, WorkoutSchedule[]>>
@@ -41,7 +44,7 @@ interface DashboardClientProps {
   completionsByDate?: Record<string, { workout_id: string; client_program_id: string | null; workout_log_id: string | null }>
   programStartDate?: string
   maxWeek?: number
-  programWeekMeta?: Record<string, { startDate: string | null; maxWeek: number }>
+  programWeekMeta?: Record<string, { startDate: string | null; maxWeek: number; bought?: boolean }>
   streak?: number
   longestStreak?: number
   lastProgressPhotoDate?: string | null
@@ -131,7 +134,7 @@ function Ring({ percent, size = 48, stroke = 5, icon }: { percent: number; size?
   )
 }
 
-export default function DashboardClient({ firstName, ended, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null, goalsData, mealDay }: DashboardClientProps) {
+export default function DashboardClient({ firstName, ended, starting, workoutsByDay, completedWorkouts, scheduleByDay, scheduleByWeekAndDay, calendarCompletions, completionsByDate, programStartDate, maxWeek = 1, programWeekMeta, streak = 0, lastProgressPhotoDate = null, goalsData, mealDay }: DashboardClientProps) {
   const completedSet = new Set(completedWorkouts)
   // False for the server render and the hydration pass (dates and the
   // greeting depend on the phone's clock), true on every client render after
@@ -279,6 +282,8 @@ export default function DashboardClient({ firstName, ended, workoutsByDay, compl
               </span>
               <LinkPendingLoader />
             </Link>
+          ) : starting ? (
+            <ProgramStarting starting={starting} today={todayKey} />
           ) : ended ? (
             <ProgramEnded ended={ended} />
           ) : (
@@ -318,6 +323,9 @@ export default function DashboardClient({ firstName, ended, workoutsByDay, compl
               })}
             </div>
           )}
+
+          {/* Already training on another program: the new one gets a line */}
+          {starting && todayWorkouts.length > 0 && <ProgramStarting starting={starting} today={todayKey} small />}
         </section>
 
         {/* This week, Monday to Sunday */}
