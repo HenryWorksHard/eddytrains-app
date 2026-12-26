@@ -18,7 +18,7 @@ import {
   sumItems,
   type MealCategory,
 } from '@/app/lib/meal-items'
-import { hapticNotify, pickImage } from '@/lib/native'
+import { hapticNotify, photoProblem, pickImage } from '@/lib/native'
 import { MealDetails, MealToggle, loggedAt, macroLine, r, total, type Item, type Macros, type MealLog } from './meal-parts'
 import NutritionCalendar from './NutritionCalendar'
 
@@ -284,7 +284,14 @@ export default function MealTracker({ target }: { target: Macros | null }) {
   const addPhoto = async () => {
     if (photos.length >= MAX_PHOTOS) return
     setSheetError(null)
-    const blob = await pickImage('ask')
+    let blob: Blob | null
+    try {
+      blob = await pickImage('ask')
+    } catch (e) {
+      hapticNotify('error')
+      setSheetError(photoProblem(e))
+      return
+    }
     if (!blob) return
     const url = URL.createObjectURL(blob)
     urls.current.add(url)
@@ -316,7 +323,12 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     setStep('analyzing')
     setSheetError(null)
     try {
-      const images = photos.length ? await encodePhotos(photos) : []
+      const images = photos.length
+        ? await encodePhotos(photos).catch((e) => {
+            console.error('[MealTracker] photo could not be prepared', e)
+            return null
+          })
+        : []
       if (!images) {
         setSheetError(ERRORS.bad_image)
         setStep('photo')

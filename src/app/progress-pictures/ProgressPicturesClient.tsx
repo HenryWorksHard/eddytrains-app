@@ -4,7 +4,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createClient } from '../lib/supabase/client'
 import { compressImage } from '../lib/imageUtils'
-import { pickImage, hapticNotify, hapticImpact, shareImage } from '@/lib/native'
+import { photoProblem, pickImage, hapticNotify, hapticImpact, shareImage } from '@/lib/native'
 import BackButton from '../components/BackButton'
 import SignedPhoto from '../components/SignedPhoto'
 import { useSignedUrls } from '../lib/useSignedUrls'
@@ -226,7 +226,14 @@ export default function ProgressPicturesClient({ initialImages }: Props) {
 
   // Opens the native camera / library sheet on iOS, a file picker on the web.
   const startUpload = async () => {
-    const blob = await pickImage('ask')
+    let blob: Blob | null
+    try {
+      blob = await pickImage('ask')
+    } catch (e) {
+      hapticNotify('error')
+      alert(photoProblem(e))
+      return
+    }
     if (blob) await handleUpload(blob)
   }
 

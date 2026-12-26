@@ -94,6 +94,35 @@ export function hapticNotify(kind: 'success' | 'warning' | 'error'): void {
 
 export type ImageSourceChoice = 'camera' | 'photos' | 'ask';
 
+/** Why no photo came back, when it wasn't the person backing out. The message is written to be shown as it is. */
+export class PhotoPickError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PhotoPickError';
+  }
+}
+
+const PHOTO_PROBLEMS = {
+  denied:
+    "CMPD Fitness isn't allowed to use your camera or photos. Tap again to pick a photo another way, or allow it in iPhone Settings, Apps, CMPD Fitness.",
+  failed: "That photo couldn't be opened. Tap again to pick it another way, or try a different photo.",
+  unreadable:
+    "This browser can't open that photo. iPhone photos (HEIC) often don't open on a computer. Use a JPG or PNG, or add it from your phone.",
+};
+
+/** What to tell someone after pickImage() throws. */
+export function photoProblem(e: unknown): string {
+  return e instanceof PhotoPickError ? e.message : PHOTO_PROBLEMS.failed;
+}
+
+// Set once the native picker fails for real. The next tap then uses the web
+// view's own file picker, which needs no photo permission. It can't be opened
+// straight away: iOS only opens it from a tap.
+let nativePickerFailed = false;
+// When the native picker was opened, 0 when it isn't open. Its sheets cover
+// the page, so a tap that still lands long after means nothing ever opened.
+let nativePickerOpenedAt = 0;
+
 /**
  * Converts the plugin's base64 payload into a Blob.
  *
@@ -112,6 +141,7 @@ function base64ToBlob(base64: string, mime: string): Blob {
 
 /**
  * Picks one image and hands back a Blob, or null if the user backed out.
+ * Throws PhotoPickError when it didn't work, so the screen can say why.
  *
  * Native: the real iOS camera / photo sheet, with the permission prompts the
  * Info.plist strings describe. Web: a hidden `<input type="file">`, created
@@ -120,7 +150,12 @@ function base64ToBlob(base64: string, mime: string): Blob {
 export async function pickImage(
   source: ImageSourceChoice = 'ask',
 ): Promise<Blob | null> {
-  if (isNative()) {
+  if (nativePickerOpenedAt) {
+    if (Date.now() - nativePickerOpenedAt < 2000) return null; // a double tap
+    nativePickerFailed = true;
+  }
+  if (isNative() && !nativePickerFailed) {
+    nativePickerOpenedAt = Date.now();
     try {
       const { Camera, CameraResultType, CameraSource } = await import(
         '@capacitor/camera'
@@ -143,48 +178,70 @@ export async function pickImage(
         width: 2000,
         correctOrientation: true,
       });
-      if (!photo.base64String) return null;
+      if (!photo.base64String) throw new Error('No image data');
       return base64ToBlob(photo.base64String, `image/${photo.format || 'jpeg'}`);
     } catch (e) {
-      // The plugin throws on cancel as well as on denial, and the two are
-      // indistinguishable. Treat both as "no photo" rather than an error.
-      console.debug('[native] camera returned no photo', e);
-      return null;
+      // The plugin rejects for a cancel ("User cancelled photos app") as well
+      // as for real failures: access denied, a photo that won't load from
+      // iCloud, a picture it can't convert. Only the cancel is silent.
+      const reason = e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e);
+      if (/cancel/i.test(reason)) return null;
+      console.warn('[native] camera returned no photo:', reason);
+      nativePickerFailed = true;
+      throw new PhotoPickError(/denied/i.test(reason) ? PHOTO_PROBLEMS.denied : PHOTO_PROBLEMS.failed);
+    } finally {
+      nativePickerOpenedAt = 0;
     }
   }
 
-  return pickImageViaInput();
+  const file = await pickImageViaInput();
+  if (file && !(await opensAsImage(file))) throw new PhotoPickError(PHOTO_PROBLEMS.unreadable);
+  return file;
 }
+
+/** Whether this browser can draw the file. Chrome can't open an iPhone's HEIC. */
+function opensAsImage(file: Blob): Promise<boolean> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const done = (opens: boolean) => {
+      URL.revokeObjectURL(url);
+      resolve(opens);
+    };
+    const img = new Image();
+    img.onload = () => done(img.naturalWidth > 0);
+    img.onerror = () => done(false);
+    img.src = url;
+  });
+}
+
+let openInput: HTMLInputElement | null = null;
 
 /** The web path: a throwaway file input. */
 function pickImageViaInput(): Promise<Blob | null> {
   return new Promise((resolve) => {
     if (typeof document === 'undefined') return resolve(null);
 
+    openInput?.remove();
     const input = document.createElement('input');
+    openInput = input;
     input.type = 'file';
     input.accept = 'image/*';
     input.style.display = 'none';
     document.body.appendChild(input);
 
-    let settled = false;
     const finish = (value: Blob | null) => {
-      if (settled) return;
-      settled = true;
       input.remove();
+      if (openInput === input) openInput = null;
       resolve(value);
     };
 
     input.addEventListener('change', () => finish(input.files?.[0] ?? null));
-    // A cancelled picker fires no `change` in most browsers. `cancel` covers
-    // the ones that support it; the focus fallback covers the rest, so the
-    // promise cannot hang forever and leave a button spinning.
+    // Never guess a cancel from the window getting focus back. The picker
+    // closes first and the photo can land seconds later, while the phone
+    // converts it or fetches it from iCloud, and guessing dropped it. A
+    // browser too old for `cancel` just leaves this waiting, which is
+    // harmless: nothing shows as busy until a photo arrives.
     input.addEventListener('cancel', () => finish(null));
-    window.addEventListener(
-      'focus',
-      () => setTimeout(() => finish(input.files?.[0] ?? null), 400),
-      { once: true },
-    );
 
     input.click();
   });
