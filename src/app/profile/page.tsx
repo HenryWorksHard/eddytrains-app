@@ -7,7 +7,7 @@ import { mutate as swrMutate } from 'swr'
 import { createClient } from '../lib/supabase/client'
 import { signOutAndClear } from '../lib/auth-helpers'
 import { compressImage } from '../lib/imageUtils'
-import { pickImage, hapticNotify } from '@/lib/native'
+import { photoProblem, pickImage, preparePhotoPicker, hapticNotify } from '@/lib/native'
 import WorkoutReminders from '@/components/WorkoutReminders'
 import BottomNav from '../components/BottomNav'
 import { SlideOutMenu, HamburgerButton } from '../components/SlideOutMenu'
@@ -80,6 +80,8 @@ export default function ProfilePage() {
   const avatarSrc = savedPictureUrl ? signedAvatar(savedPictureUrl) : null
   const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null)
   const avatarFailed = !!avatarSrc && failedAvatarSrc === avatarSrc
+
+  useEffect(() => { void preparePhotoPicker() }, [])
 
   useEffect(() => {
     async function loadProfile() {
@@ -166,7 +168,14 @@ export default function ProfilePage() {
   }
 
   const startPfpUpload = async () => {
-    const blob = await pickImage('ask')
+    let blob: Blob | null
+    try {
+      blob = await pickImage('ask')
+    } catch (e) {
+      hapticNotify('error')
+      alert(photoProblem(e))
+      return
+    }
     if (blob) await handlePfpUpload(blob)
   }
 
