@@ -132,6 +132,7 @@ export default function ClientDashboard() {
           workoutsByDay={data.workoutsByDay}
           programCount={data.programCount}
           ended={data.ended}
+          starting={data.starting}
           completedWorkouts={data.completedWorkouts}
           scheduleByDay={data.scheduleByDay}
           scheduleByWeekAndDay={data.scheduleByWeekAndDay}

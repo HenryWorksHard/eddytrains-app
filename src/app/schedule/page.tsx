@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import BottomNav from '../components/BottomNav'
 import ScheduleClient from './ScheduleClient'
 import { COMPLETION_LOOKBACK_DAYS } from '../lib/constants'
-import { isExpired } from '@/app/lib/entitlements'
+import { isExpired, notStarted } from '@/app/lib/entitlements'
 
 // Force dynamic rendering - no caching
 export const revalidate = 60
@@ -163,8 +163,14 @@ export default async function SchedulePage() {
     completedWorkouts[`${c.scheduled_date}:any`] = true
   })
 
-  // Separate future programs for display
-  const futurePrograms = clientPrograms?.filter(cp => !cp.is_active && cp.start_date > todayStr) || []
+  // Separate future programs for display. A bought one is live from the day
+  // it's paid for, but until its first Monday it's still to come.
+  const futurePrograms = clientPrograms?.filter(cp => (!cp.is_active && cp.start_date > todayStr) || notStarted(cp, todayStr)) || []
+
+  // When each bought program starts, so the days before it are left alone.
+  const boughtStarts = Object.fromEntries(
+    clientPrograms.filter(cp => cp.source === 'purchased' && cp.start_date).map(cp => [cp.id, cp.start_date as string])
+  )
   
   const upcomingPrograms = futurePrograms.map(cp => {
     const programData = cp.programs as any
@@ -188,6 +194,7 @@ export default async function SchedulePage() {
         completedWorkouts={completedWorkouts}
         upcomingPrograms={upcomingPrograms}
         programStartDate={programStartDate}
+        boughtStarts={boughtStarts}
         maxWeek={maxWeek}
       />
       <BottomNav />

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { Check } from 'lucide-react'
 import { isNative } from '@/lib/native'
+import { longDay } from '../lib/dateUtils'
 import type { EndedProgram } from '../lib/entitlements'
 
 const noopSubscribe = () => () => {}
@@ -14,8 +15,6 @@ const noopSubscribe = () => () => {}
  */
 export default function ProgramEnded({ ended }: { ended: EndedProgram }) {
   const inBrowser = useSyncExternalStore(noopSubscribe, () => !isNative(), () => false)
-  const day = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-    .format(new Date(`${ended.end_date}T00:00:00Z`))
   return (
     <div className="rounded-[28px] bg-white/[0.075] p-6 text-center">
       <div className="w-14 h-14 rounded-full bg-yellow-400 text-black flex items-center justify-center mx-auto mb-4">
@@ -23,7 +22,7 @@ export default function ProgramEnded({ ended }: { ended: EndedProgram }) {
       </div>
       <h3 className="text-[19px] font-semibold text-white leading-snug">{ended.name} is finished</h3>
       <p className="text-zinc-400 text-[15px] mt-1.5">
-        Your access ended on {day}. Everything you logged is still in Progress.
+        Your access ended on {longDay(ended.end_date)}. Everything you logged is still in Progress.
       </p>
       {inBrowser && (
         <a

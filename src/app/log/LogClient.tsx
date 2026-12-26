@@ -9,6 +9,7 @@ import { createClient } from '../lib/supabase/client'
 import ExerciseLogger from './ExerciseLogger'
 import FloatingMenu from '../components/FloatingMenu'
 import BottomNav from '../components/BottomNav'
+import { longDay } from '../lib/dateUtils'
 
 interface ExerciseSet {
   setNumber: number
@@ -38,6 +39,8 @@ interface WorkoutSchedule {
 
 interface LogClientProps {
   scheduleByDay: Record<number, WorkoutSchedule[]>
+  /** A bought program whose week one is still to come. */
+  starting?: { name: string; start_date: string } | null
   // 'screen-in' when the log arrived after a loading state (useFadeInOnLoad).
   fadeIn?: string
 }
@@ -75,7 +78,7 @@ function getDayName(date: Date): string {
   return date.toLocaleDateString(undefined, { weekday: 'long' })
 }
 
-export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
+export default function LogClient({ scheduleByDay, starting, fadeIn }: LogClientProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const supabase = createClient()
@@ -596,13 +599,15 @@ export default function LogClient({ scheduleByDay, fadeIn }: LogClientProps) {
           // No workouts - either rest day (today) or no logged workout (past)
           <div className="rounded-3xl bg-white/[0.075] p-7 flex flex-col items-center text-center">
             <div className="w-14 h-14 bg-white/10 rounded-full flex items-center justify-center mb-4 text-zinc-400">
-              {isToday ? <Moon className="w-7 h-7" /> : <Calendar className="w-7 h-7" />}
+              {isToday && !starting ? <Moon className="w-7 h-7" /> : <Calendar className="w-7 h-7" />}
             </div>
             <h2 className="text-[17px] font-semibold text-white mb-1">
-              {isToday ? 'Rest day' : 'No workout logged'}
+              {!isToday ? 'No workout logged' : starting ? `${starting.name} starts ${longDay(starting.start_date)}` : 'Rest day'}
             </h2>
             <p className="text-zinc-400 text-[15px]">
-              {isToday 
+              {isToday && starting
+                ? 'Your sessions show up here from then.'
+                : isToday
                 ? `No workout scheduled for ${getDayName(selectedDate)}`
                 : `No workout was logged on ${getDayName(selectedDate)}`
               }

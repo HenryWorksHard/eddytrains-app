@@ -49,7 +49,7 @@ export function todayISO(): string {
  * first Monday after the sale (see lib/purchase-window), so someone buying on
  * a Wednesday would otherwise sit locked out for five days wondering what
  * they paid for. They get in immediately; the week clock still starts Monday,
- * because the week computation already floors a future start to week 1.
+ * and until then the client's screens say so (see notStarted).
  */
 export function entitlementOrFilter(today: string = todayISO()): string {
   return `source.eq.assigned,end_date.gte.${today},end_date.is.null`
@@ -70,6 +70,16 @@ export function isExpired(row: EntitlementRow, today: string = todayISO()): bool
   return row.source === 'purchased' && !!row.end_date && row.end_date < today
 }
 
+/**
+ * Bought, but week one is still to come. They're in, and nothing is due yet:
+ * the days before the start aren't training days, so they can't be missed.
+ * Assigned programs are left out on purpose. There the dates are the coach's
+ * plan, and `is_active` alone decides.
+ */
+export function notStarted(row: EntitlementRow, today: string = todayISO()): boolean {
+  return row.source === 'purchased' && !!row.start_date && row.start_date > today
+}
+
 /** The same rule as a predicate, for rows already in hand. */
 export function isEntitled(row: EntitlementRow, today: string = todayISO()): boolean {
   if (row.is_active === false) return false
@@ -86,6 +96,13 @@ export function programEnded(rows: EntitlementRow[], today: string = todayISO())
 }
 
 export type EndedProgram = { name: string; end_date: string }
+
+/** The next bought program to begin, for the "starts Monday" screens. */
+export type StartingProgram = {
+  name: string
+  start_date: string
+  first: { workoutId: string; workoutName: string; clientProgramId: string; exerciseCount: number } | null
+}
 
 /**
  * The last program they bought that has run out, for the "finished" screens.
