@@ -140,6 +140,21 @@ function base64ToBlob(base64: string, mime: string): Blob {
 }
 
 /**
+ * Call when a screen with a photo button opens. If photo access is off, the
+ * plugin refuses "Choose from library" outright, so go straight to the web
+ * view's picker, which needs no access. Asked ahead of the tap because iOS
+ * only opens that picker directly from one. Never prompts.
+ */
+export async function preparePhotoPicker(): Promise<void> {
+  if (!isNative() || nativePickerFailed) return;
+  await quietly('photo access check', async () => {
+    const { Camera } = await import('@capacitor/camera');
+    const { photos } = await Camera.checkPermissions();
+    if (photos === 'denied') nativePickerFailed = true;
+  });
+}
+
+/**
  * Picks one image and hands back a Blob, or null if the user backed out.
  * Throws PhotoPickError when it didn't work, so the screen can say why.
  *

@@ -4,7 +4,7 @@ import { getVerifiedUser } from '@/app/lib/auth-claims'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createClient } from '../lib/supabase/client'
 import { compressImage } from '../lib/imageUtils'
-import { photoProblem, pickImage, hapticNotify, hapticImpact, shareImage } from '@/lib/native'
+import { photoProblem, pickImage, preparePhotoPicker, hapticNotify, hapticImpact, shareImage } from '@/lib/native'
 import BackButton from '../components/BackButton'
 import SignedPhoto from '../components/SignedPhoto'
 import { useSignedUrls } from '../lib/useSignedUrls'
@@ -90,6 +90,8 @@ export default function ProgressPicturesClient({ initialImages }: Props) {
   }
 
   // Timer effect
+  useEffect(() => { void preparePhotoPicker() }, [])
+
   useEffect(() => {
     if (storyIndex === null) return
 

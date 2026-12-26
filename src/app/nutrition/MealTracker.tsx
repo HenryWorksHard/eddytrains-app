@@ -18,7 +18,7 @@ import {
   sumItems,
   type MealCategory,
 } from '@/app/lib/meal-items'
-import { hapticNotify, photoProblem, pickImage } from '@/lib/native'
+import { hapticNotify, photoProblem, pickImage, preparePhotoPicker } from '@/lib/native'
 import { MealDetails, MealToggle, loggedAt, macroLine, r, total, type Item, type Macros, type MealLog } from './meal-parts'
 import NutritionCalendar from './NutritionCalendar'
 
@@ -226,6 +226,8 @@ export default function MealTracker({ target }: { target: Macros | null }) {
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
+
+  useEffect(() => { void preparePhotoPicker() }, [])
 
   // Object URLs for the previews are freed when a photo is removed, when the
   // sheet closes, and on unmount.
